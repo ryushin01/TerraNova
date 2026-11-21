@@ -4,7 +4,7 @@ AI 코딩 에이전트(Codex, Claude Code 등)가 이 저장소에서 일할 때
 
 ## 1. 프로젝트 개요
 
-- 3D 지구 위에서 해수면 상승·화산·쓰나미·지진·소행성·태양 폭풍·산불·가뭄을 일으키고 거대 구조물로 막아 보는 웹 시뮬레이터입니다. 2026-11-20 EARTH_PLAN에서 이름을 바꿨습니다(1.0.1).
+- 3D 지구 위에서 해수면 상승·화산·쓰나미·지진·소행성·태양 폭풍·산불·가뭄을 일으키고 거대 구조물로 막아 보는 웹 시뮬레이터입니다. 실제 궤도의 위성과 전투기 편대·함대 훈련(위성·군사 탭)도 보여 줍니다. 2026-11-20 EARTH_PLAN에서 이름을 바꿨습니다(1.0.1).
 - 화면 축: 시뮬레이터(웹). 로그인 없음.
 - 운영: https://ryushin01.github.io/TerraNova/ · Storybook https://ryushin01.github.io/TerraNova/storybook/
 
@@ -15,6 +15,7 @@ AI 코딩 에이전트(Codex, Claude Code 등)가 이 저장소에서 일할 때
 - **FSD 2.1, pages-first.** 층 순서(위→아래): `app` → `pages` → `shared`. 시뮬레이터에서만 쓰는 코드는 모두 `src/pages/simulator` 슬라이스(`api`·`lib`·`model`·`ui`)에, 404는 `pages/not-found`, 여러 곳에서 쓰는 UI·유틸만 `shared`에 둡니다. `src/routes/`는 페이지를 연결만 합니다. `pnpm lint:fsd`(Steiger)로 검사하며 `src/routes`, `src/router.tsx`, 생성 파일은 뺍니다.
 - 성능 규칙: 패널은 `useWorld` 대신 `useWorldSampled`로 읽습니다. 3D 장면은 `useWorld.getState()`로 매 프레임 읽습니다. 크기가 매 프레임 바뀌는 도형은 `args`로 넘기지 않고 `scale`·정점 수정으로 바꿉니다. 마운트 뒤 바꾸는 셰이더 값은 `ref.current.uniforms`에 씁니다.
 - 고도 패치는 지구 셰이더 텍스처 16개 한도를 넘으면 안 됩니다(`detailPatches.test.ts`).
+- 위성·군사: 계산은 `model/military/`(실제 단위 km·초·m/s), 보이게 키운 배율은 `motion.ts`의 `DISPLAY` 한 곳에만 둡니다(화면의 "표시 배율"과 같은 값). 3D 모형은 운항 모형과 같은 재질을 써서 셰이더를 새로 컴파일하지 않고, 지구가 보인 뒤(`onReady`)에 올립니다. 군사 위성은 일반 유형 이름만 쓰고 위치는 설명용입니다.
 - 자세한 내용: `docs/development.md`(구조, 모델, 셰이더, 캐시, 언어, 글꼴, 테스트, 접근성), `docs/deployment.md`, `docs/data-sources.md`, `docs/performance.md`.
 
 ## 3. 설치·개발 명령
@@ -47,18 +48,17 @@ pnpm dev   # http://localhost:3000
 - CI(`.github/workflows/ci.yml`, PR·main 푸시) 순서: `lint` → `lint:fsd` → `format:check` → `typecheck` → `test` → Chromium 설치 → `test:storybook` → `build:all` → `test:e2e` → `lighthouse`.
 - 스토리 테스트와 E2E는 SwiftShader(소프트웨어 WebGL)로 돕니다. 처음 한 번 `pnpm exec playwright install chromium`.
 - 커밋 훅(husky 등)은 없으므로 PR 전에 위 검사를 직접 돌립니다.
-- **테스트 원칙: Testing Library.** 구현 세부가 아니라 사용자가 보는 동작을 검사하고, 요소는 역할·이름(`getByRole`)으로 찾습니다. 도구: 단위·컴포넌트는 Vitest + Testing Library(`@testing-library/react`·`user-event`), 3D 장면은 `@react-three/test-renderer`, 화면 흐름은 Playwright E2E, 접근성은 axe(`@axe-core/playwright`로 WCAG 2.2 AA, Storybook addon-a11y로 스토리마다).
+- 오프라인: `e2e/offline.spec.ts`가 서비스 워커를 막고 localhost 밖 요청을 모두 끊은 채 화면·탭이 뜨고 외부 요청이 0건인지, `data/today.json`까지 막으면 내장 스냅숏(`api/today-snapshot.json`)과 `role="status"` 안내가 나오는지 봅니다. 큰 변경 때 스냅숏을 `public/data/today.json`으로 갱신합니다.
+- **테스트 원칙: Testing Library.** 구현 세부가 아니라 사용자가 보는 동작을 검사하고, 요소는 역할·이름(`getByRole`)으로 찾습니다. 버그를 고치면 고치기 전에 실패하는 테스트를 함께 넣습니다. 도구: 단위·컴포넌트는 Vitest + Testing Library(`@testing-library/react`·`user-event`), 3D 장면은 `@react-three/test-renderer`, 화면 흐름은 Playwright E2E, 접근성은 axe(`@axe-core/playwright`로 WCAG 2.2 AA, Storybook addon-a11y로 스토리마다).
 
 ## 5. 코드 스타일
 
-- Prettier: 세미콜론 없음, 작은따옴표, 끝 쉼표 `all`. Markdown도 Prettier 검사 대상입니다(표 정렬 포함).
+- TypeScript strict, `any`·`as` 단언·`@ts-ignore` 금지. 외부 입력(공유 링크 `?s=`, 저장값, 오늘의 지구 자료)은 범위·종류를 검사합니다.
+- Prettier(`prettier.config.js`): 세미콜론 없음, 작은따옴표, 끝 쉼표 `all`. Markdown도 검사 대상입니다(표 정렬 포함).
 - 화면 문구는 `pages/simulator/ui/messages.ts`에 `[한국어, 영어]` 쌍으로 적고 `useT()`로 씁니다. 사건 기록은 `{ ko, en }`을 함께 만듭니다(`model/text.ts`의 `compose`).
 - 화면 글자를 바꾸면 `pnpm fonts`를 다시 돌립니다(빠지면 `fonts.test.ts` 실패).
-- 버그를 고치면 고치기 전에 실패하는 테스트를 함께 넣습니다.
-- 접근성(KWCAG 2.2): 네이티브 요소 우선, 텍스트 대비 4.5:1 이상, 3D 지구도 키보드(화살표·`+`/`-`)와 같은 기능의 버튼·"지점으로 이동" 목록으로 쓸 수 있게, 초점 표시 유지(`outline: none` 단독 금지), 조작 크기 24px 이상, 입력 레이블과 오류 연결, 결과·사건 알림은 `role="status"`(3초 안의 사건은 한 번에 묶어 읽음), 탭은 APG 패턴, 슬라이더는 `aria-valuetext`, 상태는 색과 글자를 함께, 동작 줄이기면 자동 회전 끔.
-- **타입: TypeScript strict.** `tsconfig.json`에서 `strict`를 켭니다. `any`·`as` 단언·`@ts-ignore`는 피하고, 외부 입력(공유 링크 `?s=`, 저장값, 오늘의 지구 자료)은 범위·종류를 검사합니다.
-- **서식:** Prettier(`prettier.config.js`)를 그대로 따릅니다(Biome 없음).
-- **접근성 기준: WCAG 2.2·KWCAG 2.2.** 자동 검사는 axe(Storybook 스토리 테스트·Playwright E2E)와 Lighthouse 접근성 점수입니다. 표준과 다른 점: ESLint는 `@tanstack/eslint-config` + React Hooks 규칙이고 eslint-plugin-jsx-a11y는 쓰지 않습니다.
+- 접근성(WCAG 2.2·KWCAG 2.2, 기본은 공통 규칙): 3D 지구도 키보드(화살표·`+`/`-`)와 같은 기능의 버튼·"지점으로 이동" 목록으로 쓸 수 있게, 결과·사건 알림은 `role="status"`(3초 안의 사건은 한 번에 묶어 읽음), 탭은 APG 패턴, 슬라이더는 `aria-valuetext`, 상태는 색과 글자를 함께, 동작 줄이기면 자동 회전 끔.
+- 접근성 자동 검사는 axe(Storybook 스토리 테스트·Playwright E2E)와 Lighthouse 접근성 점수입니다. 표준과 다른 점: ESLint는 `@tanstack/eslint-config` + React Hooks 규칙이고 eslint-plugin-jsx-a11y는 쓰지 않습니다.
 
 ## 6. Git·PR
 
@@ -70,7 +70,7 @@ pnpm dev   # http://localhost:3000
   - Dependabot PR은 그대로 병합하지 않고, 같은 변경을 ryushin01 커밋으로 다시 만들어 PR로 병합합니다.
 - **버전: Semantic Versioning.** 호환이 깨지면 주, 기능 추가는 부, 버그 수정·작은 개선은 수. `package.json`의 `version`, README 버전 배지(`version-x.y.z`), `CHANGELOG.md`를 한 번에 맞춥니다. 문서만 바뀐 PR은 보통 버전을 올리지 않습니다.
 - **변경 기록: Keep a Changelog.** `CHANGELOG.md`에 최신 버전을 위에 `## x.y.z - YYYY-MM-DD`로 적습니다. 표준과 다른 점: 추가·변경·수정·제거 소제목 대신 요약 한 문단과 `새 기능:`·`고침:`·`테스트:` 같은 머리말 목록으로 적고, `[Unreleased]` 절은 쓰지 않습니다(버전을 올리는 PR에서 바로 적음).
-- 병합은 squash(제목 끝 `(#번호)`). **CI가 통과하면 바로 병합**하고 CodeRabbit 리뷰는 기다리지 않습니다(이미 달린 맞는 지적은 반영). Dependabot PR은 아래 기여자 규칙대로 다시 만듭니다.
+- 병합은 squash(제목 끝 `(#번호)`). **CI가 통과하면 바로 병합**하고 CodeRabbit 리뷰는 기다리지 않습니다(이미 달린 맞는 지적은 반영).
 - 공개 저장소라 Actions가 돕니다. Actions가 막히면 CI와 같은 검사를 로컬에서 돌려 대신합니다.
 
 ## 7. 배포·릴리스
@@ -91,11 +91,15 @@ pnpm dev   # http://localhost:3000
 - 공유 링크(`?s=`)는 불러올 때 모든 값을 범위·종류까지 검사하고, 잘못되면 무시합니다.
 - 자료·글꼴·아이콘을 새로 넣으면 README 출처 표와 `docs/data-sources.md`에 저작자·라이선스·원본을 적습니다(ETOPO1은 NOAA 인용 문헌 유지, Orbit 아이콘은 CC BY 3.0 표기). 도시 고도·인구·피해 규모는 대략값이므로 교육·탐색용이라고 밝힙니다.
 
+- CI·배포·릴리스 상태는 명령 결과(`gh run`, `gh release`, `curl`)로 확인한 것만 말합니다.
+- 먼저 묻기: 새 런타임 의존성, 빌드 설정(`vite.config.ts`, `tsconfig.json`, `playwright.config.ts`, `lighthouserc.cjs`, 워크플로) 변경.
+- 절대 금지: 비밀값을 `VITE_*`에 넣기, `.env` 커밋, `eslint-disable`·`--no-verify`로 검사 우회, `main` 직접 푸시.
+
 ## 9. 공통 규칙
 
-공통 규칙은 `~/Documents/GitHub/CLAUDE.md`에 있습니다(이 파일과 충돌하면 이 파일이 우선). 핵심:
+규칙은 3계층입니다. 1층 전역(`~/.claude/CLAUDE.md`, OpenCode는 `~/.config/opencode/AGENTS.md`로 같은 파일) → 2층 ryushin01 공통(`~/Documents/GitHub/CLAUDE.md`, Claude Code만 읽음) → 3층 이 파일. 충돌하면 이 파일이 우선합니다. 2층을 읽지 못하는 도구를 위해 핵심을 아래에 요약합니다.
 
 - 답변·커밋·PR·문서·코드 주석은 한국어로 씁니다.
-- 묻지 않고 끝까지 진행하고 결과를 한 번에 보고합니다. 비용이 드는 일, 새 비밀값, 디자인 결정, 되돌릴 수 없는 공개 행동은 하지 않고 보고합니다.
+- 묻지 않고 끝까지 진행하고 결과를 한 번에 보고합니다. 비용이 드는 일, 비밀값 새로 만들기, 디자인 결정, 되돌리기 어려운 일, 다른 조직 저장소에 공개로 글 올리기는 진행 전에 보고하고 결정을 받습니다.
 - 사용자의 진행 중인 작업(커밋하지 않은 변경, 원격에 없는 브랜치)을 건드리지 말고 `git worktree add /tmp/<이름> -b <브랜치> origin/main`에서 작업한 뒤 worktree를 지웁니다.
-- 다른 세션에 공지할 때는 Paseo ryushin01 그룹 세션에만 보냅니다.
+- 다른 세션에 공지할 때는 Paseo ryushin01 그룹 세션에만 보냅니다(Etc 그룹·다른 계정 세션 제외).
