@@ -48,7 +48,7 @@ pnpm dev   # http://localhost:3000
 - CI(`.github/workflows/ci.yml`, PR·main 푸시) 순서: `lint` → `lint:fsd` → `format:check` → `typecheck` → `test` → Chromium 설치 → `test:storybook` → `build:all` → `test:e2e` → `lighthouse`.
 - 스토리 테스트와 E2E는 SwiftShader(소프트웨어 WebGL)로 돕니다. 처음 한 번 `pnpm exec playwright install chromium`.
 - 커밋 훅(husky 등)은 없으므로 PR 전에 위 검사를 직접 돌립니다.
-- 오프라인: `e2e/offline.spec.ts`가 서비스 워커를 막고 localhost 밖 요청을 모두 끊은 채 화면·탭이 뜨고 외부 요청이 0건인지, `data/today.json`까지 막으면 내장 스냅숏(`api/today-snapshot.json`)과 `role="status"` 안내가 나오는지 봅니다. 큰 변경 때 스냅숏을 `public/data/today.json`으로 갱신합니다.
+- 오프라인: `e2e/offline.spec.ts`가 서비스 워커를 막고 localhost 밖 요청을 모두 끊은 채 화면·탭이 뜨고 외부 요청이 0건인지, `data/today.json`까지 막으면 내장 스냅숏(`api/today-snapshot.json`)과 `role="status"` 안내가 나오는지 봅니다. 스냅숏은 Pages 배포 워크플로가 매번 함께 갱신합니다(수동으로는 `node scripts/fetch-today.ts src/pages/simulator/api/today-snapshot.json`).
 - **테스트 원칙: Testing Library.** 구현 세부가 아니라 사용자가 보는 동작을 검사하고, 요소는 역할·이름(`getByRole`)으로 찾습니다. 버그를 고치면 고치기 전에 실패하는 테스트를 함께 넣습니다. 도구: 단위·컴포넌트는 Vitest + Testing Library(`@testing-library/react`·`user-event`), 3D 장면은 `@react-three/test-renderer`, 화면 흐름은 Playwright E2E, 접근성은 axe(`@axe-core/playwright`로 WCAG 2.2 AA, Storybook addon-a11y로 스토리마다).
 
 ## 5. 코드 스타일
@@ -75,7 +75,7 @@ pnpm dev   # http://localhost:3000
 
 ## 7. 배포·릴리스
 
-- GitHub Pages(`.github/workflows/pages.yml`). **main 푸시마다 배포**하고(문서만 바뀌어도 배포), 매일 한국 시각 오전 6시에 오늘의 지구 자료(USGS·NOAA)를 받아 다시 배포합니다. Actions에서 **Run workflow**로 수동 배포.
+- GitHub Pages(`.github/workflows/pages.yml`). **main 푸시마다 배포**하고(문서만 바뀌어도 배포), 매일 한국 시각 오전 6시에 오늘의 지구 자료(USGS·NOAA)를 받아(`public/data/today.json`과 오프라인 스냅숏) 다시 배포합니다. Actions에서 **Run workflow**로 수동 배포.
 - 빌드는 `BASE_PATH=/<저장소 이름>/ pnpm build:all`(저장소 이름에서 계산). 공개 자료만 쓰며 데모 모드·비밀값은 없습니다.
 - 배포 뒤 사이트·Storybook 주소가 200인지 확인합니다.
 - 릴리스: 병합 뒤 태그 `vX.Y.Z`, 제목 `vX.Y.Z — 요약`, 대상은 병합 커밋 전체 SHA, 본문은 CHANGELOG의 해당 절. 그 뒤 백업 `bash ~/Documents/Archive/Backup/backup.sh`.
