@@ -4,6 +4,9 @@ const BASE = import.meta.env.BASE_URL
 /** 실제 서비스 주소 (canonical·공유 미리보기에 씀) */
 export const SITE_URL = 'https://ryushin01.github.io/TerraNova/'
 
+/** RSS 피드 주소 (빌드가 scripts/vite-feed.ts로 만듦) */
+export const FEED_URL = `${SITE_URL}feed.xml`
+
 /** 공유 미리보기 이미지 (1200×630, 실제 첫 화면) */
 export const OG_IMAGE = {
   url: `${SITE_URL}og-image.jpg`,

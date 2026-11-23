@@ -1,7 +1,7 @@
 import { createRootRoute } from '@tanstack/react-router'
 import { RootDocument } from '@/app'
 import appCss from '@/app/styles/index.css?url'
-import { OG_IMAGE, SITE_URL } from '@/shared/config'
+import { FEED_URL, OG_IMAGE, SITE_URL } from '@/shared/config'
 
 const TITLE = 'TerraNova · 지구 환경·재해 대응 시뮬레이터'
 const DESCRIPTION =
@@ -37,6 +37,13 @@ export const Route = createRootRoute({
       { rel: 'stylesheet', href: appCss },
       // 공유 링크(?s=...)도 같은 페이지로 모음
       { rel: 'canonical', href: SITE_URL },
+      // RSS 리더가 피드를 찾도록 알림(오늘의 지구와 릴리스 소식)
+      {
+        rel: 'alternate',
+        type: 'application/rss+xml',
+        title: 'TerraNova · 오늘의 지구와 릴리스 소식',
+        href: FEED_URL,
+      },
       {
         rel: 'icon',
         href: `${import.meta.env.BASE_URL}favicon.svg`,

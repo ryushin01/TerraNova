@@ -730,4 +730,23 @@ test.describe('없는 주소와 배포 파일', () => {
     expect(image.ok()).toBe(true)
     expect(image.headers()['content-type']).toContain('image/jpeg')
   })
+
+  test('RSS 피드를 알리는 링크가 있고, 피드가 올바른 RSS로 열린다', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await expect(
+      page.locator('link[rel="alternate"][type="application/rss+xml"]'),
+    ).toHaveAttribute('href', 'https://ryushin01.github.io/TerraNova/feed.xml')
+    // 배포 주소가 아닌 빌드 결과를 검사하므로 같은 출처의 /feed.xml을 읽음
+    const response = await page.request.get('/feed.xml')
+    expect(response.ok()).toBe(true)
+    expect(response.headers()['content-type']).toMatch(/xml/)
+    const xml = await response.text()
+    expect(xml).toContain('<rss version="2.0"')
+    expect(xml).toContain('<language>ko</language>')
+    expect(xml.match(/<item>/g)?.length ?? 0).toBeGreaterThan(0)
+    // 피드를 읽을 때 사이트 밖 주소를 부르지 않고, 항목마다 guid가 있다
+    expect(xml.match(/<item>/g)?.length).toBe(xml.match(/<guid /g)?.length)
+  })
 })
