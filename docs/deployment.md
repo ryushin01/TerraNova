@@ -23,6 +23,7 @@ BASE_PATH=/TerraNova/ pnpm build:all
 ## 검색·공유
 
 - 문서 머리에 canonical(`https://ryushin01.github.io/TerraNova/`)과 Open Graph·트위터 카드를 넣습니다. 미리보기 이미지는 `public/og-image.jpg`(1200×630, 실제 첫 화면)이고, 주소는 `src/shared/config`의 `SITE_URL`·`OG_IMAGE`에 있습니다. 화면이 크게 바뀌면 이미지를 다시 찍습니다.
+- RSS 피드(`https://ryushin01.github.io/TerraNova/feed.xml`)는 빌드가 `scripts/vite-feed.ts`로 `dist/client/feed.xml`에 넣습니다. 오늘의 지구 자료(`public/data/today.json`)와 `CHANGELOG.md`만 읽고 외부 요청이 없으며, 같은 입력이면 같은 결과입니다. 매일 오전 6시 예약 배포가 자료를 새로 받은 뒤 빌드하므로 피드도 함께 갱신됩니다. 페이지 머리에 자동 발견 링크(`src/routes/__root.tsx`)가 있고, 주소는 `src/shared/config`의 `FEED_URL`입니다. 사이트맵에는 넣지 않습니다.
 - `public/sitemap.xml`은 검색 엔진에 직접 제출합니다. 저장소 이름 하위 경로(프로젝트 페이지)라 `robots.txt`는 도메인 루트에 둘 수 없어 두지 않습니다.
 
 ## 캐시

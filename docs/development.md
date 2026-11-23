@@ -106,6 +106,7 @@
 
 ### 오프라인 동작
 
+- **RSS 피드**(`feed.xml`): `vite.config.ts`의 `feedPlugin()`(`scripts/vite-feed.ts`)이 브라우저용 빌드(client)에만 파일을 냅니다. 입력은 `public/data/today.json`(최근 지진 30건·최근 24시간 Kp 최댓값)과 `CHANGELOG.md`(최근 릴리스 10건, "## x.y.z - 날짜" 절의 첫 문단이 요약)이고, 현재 시각을 쓰지 않아 같은 입력이면 같은 결과입니다(갱신 시각은 자료를 받은 시각). 항목 상한은 41개입니다. CHANGELOG 절 제목 형식을 바꾸면 릴리스 항목이 사라지니 `scripts/vite-feed.test.ts`가 실패합니다. 서비스 워커의 미리 받기 목록에는 넣지 않습니다.
 - 방문자 브라우저는 외부 API·CDN·분석·오류 수집 서비스를 부르지 않습니다. 글꼴(Sora·페이퍼로지)·텍스처·고도 패치·오늘의 지구 자료가 모두 사이트 안 파일이고, 비밀값(`.env`) 없이 `pnpm install → pnpm dev`, `pnpm build → pnpm preview`가 바로 동작합니다. 외부 네트워크는 배포할 때 오늘의 지구 자료를 받는 `scripts/fetch-today.ts`만 쓰며, 실패하면 저장소의 마지막 자료로 배포합니다.
 - 오늘의 지구 자료 파일(`data/today.json`)까지 받지 못하면(서비스 워커 캐시도 없는 첫 방문 중 끊김 등) 코드에 넣어 둔 스냅숏(`api/today-snapshot.json`, 필요할 때만 받는 조각)을 보여 주고 "오프라인 자료로 표시 중"을 `role="status"`로 알립니다. "다시 시도"나 다음 불러오기에서 사이트 자료를 다시 받습니다. 스냅숏은 커밋할 때의 자료라 기준 시각이 오래될 수 있어, 큰 변경 때 `public/data/today.json`을 복사해 갱신합니다.
 - `e2e/offline.spec.ts`가 서비스 워커를 막고 localhost 밖 요청을 모두 중단한 채 첫 화면·3D 지구·탭·오늘의 지구·위성·군사가 뜨고 외부 요청이 하나도 없는지, 자료 파일까지 막으면 스냅숏과 안내가 나오는지 확인합니다(CI의 `pnpm test:e2e`에 포함).
