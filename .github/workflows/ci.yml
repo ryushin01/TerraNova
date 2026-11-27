@@ -10,44 +10,185 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
+# 모든 일은 로컬과 같은 `pnpm check <단계>`(scripts/check.ts)를 부릅니다.
+# 정적 검사·커버리지·빌드를 나란히 돌리고, 빌드 결과(dist)를 E2E(3개로 나눔)와 Lighthouse가 다시 씁니다.
 jobs:
-  check:
-    name: Lint · Typecheck · Test · Build · E2E
+  changes:
+    name: 바뀐 범위
+    runs-on: ubuntu-latest
+    outputs:
+      # 문서(docs/, Markdown, CHANGELOG 제외)만 바뀌면 false → 브라우저 검사(커버리지·빌드·E2E·Lighthouse)를 건너뜀
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          app=true
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BASE" "$HEAD")
+            echo "$files"
+            # CHANGELOG.md는 RSS 피드(빌드)에 들어가므로 앱 변경으로 봄
+            if [ -n "$files" ] && ! echo "$files" | grep -qvE '^(docs/.*|[^/]+\.md)$' && ! echo "$files" | grep -qx 'CHANGELOG.md'; then
+              app=false
+            fi
+          fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "앱 검사: $app" >> "$GITHUB_STEP_SUMMARY"
+
+  static:
+    name: 정적 검사
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # lint → lint:fsd → format:check → typecheck
+      - run: pnpm check static
 
-      # pnpm 버전은 package.json의 packageManager를 따름
-      - uses: pnpm/action-setup@v6.1.1
-
-      - uses: actions/setup-node@v7
+  test:
+    name: 단위·스토리 커버리지
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+      # 스토리 테스트(브라우저 모드)가 미리 묶는 의존성 캐시
+      - uses: actions/cache@v6
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm lint:fsd
-      - run: pnpm format:check
-      - run: pnpm typecheck
-      - run: pnpm test
-      # 스토리 테스트와 E2E가 함께 쓰는 Chromium
-      - run: pnpm exec playwright install --with-deps chromium
-      # 모든 스토리를 Chromium에서 렌더링하고 접근성(axe)·지구 셰이더 컴파일을 검사
-      - run: pnpm test:storybook
-      # 사이트와 Storybook(dist/client/storybook)을 함께 빌드
-      - run: pnpm build:all
-      # 프로덕션 빌드를 띄워 화면 폭별 넘침, 접근성(axe), 키보드, 시뮬레이션 흐름과
-      # 외부 요청을 모두 막은 오프라인 동작(e2e/offline.spec.ts)을 검사
-      - run: pnpm test:e2e
-      # 접근성·권장사항·SEO 점수와 레이아웃 이동을 지키고, 성능·용량은 경고로 알림
-      - run: pnpm lighthouse
+          path: node_modules/.vite
+          key: vite-test-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'vitest.config.ts', '.storybook/**') }}-${{ github.sha }}
+          restore-keys: |
+            vite-test-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'vitest.config.ts', '.storybook/**') }}-
+      # 단위(jsdom) + 모든 스토리(Chromium, play·axe 위반이면 실패)를 한 번에 돌린 커버리지와 기준, 요약 표
+      - run: pnpm check test
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: coverage-report
+          path: |
+            coverage/
+            **/__screenshots__/
+          retention-days: 7
+
+  build:
+    name: 빌드·코드 묶음 예산
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # Storybook 빌드 캐시
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache
+          key: build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'vite.config.ts', '.storybook/**') }}-${{ github.sha }}
+          restore-keys: |
+            build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'vite.config.ts', '.storybook/**') }}-
+      # 사이트와 Storybook(dist/client/storybook) 빌드 → size-limit(첫 화면 JS·3D 묶음)
+      - run: pnpm check build
+      # E2E·Lighthouse가 다시 쓰는 빌드 결과 (일 사이 전달용, 하루만 보관)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          retention-days: 1
+
+  e2e:
+    name: E2E (${{ matrix.shard }}/3)
+    needs: [changes, build]
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      # 화면 폭별 넘침, 접근성(axe), 키보드, 시뮬레이션 흐름, 오프라인(첫 방문·설치 뒤 다시 방문),
+      # 시각 회귀(주요 화면·Storybook), 3D 프레임 기록
+      - run: pnpm check e2e --shard=${{ matrix.shard }}/3
+      # 실패할 때만 리포트와 시각 회귀 차이 이미지(test-results의 *-diff.png·*-actual.png)
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
-            lhci-report/
           retention-days: 7
+
+  lighthouse:
+    name: Lighthouse
+    needs: [changes, build]
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      # 접근성·권장사항·SEO 점수와 레이아웃 이동을 지키고, 성능·용량은 경고로 알림
+      - run: pnpm check lighthouse
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: lighthouse-report
+          path: lhci-report/
+          retention-days: 7
+
+  # 브랜치 보호의 필수 검사 이름. 위 일이 모두 통과(또는 문서만 바뀌어 건너뜀)해야 통과
+  ci:
+    name: Lint · Typecheck · Test · Build · E2E
+    needs: [changes, static, test, build, e2e, lighthouse]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "결과: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success | skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
+
+  # 임시: LCP 변경 전후를 같은 기계에서 번갈아 5번씩 잼 (병합 전에 지움)
+  lcp-probe:
+    name: LCP 전후 측정 (임시)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - run: pnpm build && mv dist dist-after
+      - run: git checkout origin/main -- src/pages/simulator/ui/SimulatorPage.tsx && pnpm build && mv dist dist-before
+      - run: |
+          for i in 1 2 3 4 5; do
+            for v in before after; do
+              rm -rf .lighthouseci
+              pnpm exec lhci collect --config=lighthouserc.cjs --staticDistDir=./dist-$v/client --numberOfRuns=1 > /dev/null
+              node -e "const fs=require('fs');const f=fs.readdirSync('.lighthouseci').find(n=>n.startsWith('lhr-'));const r=JSON.parse(fs.readFileSync('.lighthouseci/'+f));const a=r.audits;console.log('$v', Math.round(a['largest-contentful-paint'].numericValue), Math.round(a['first-contentful-paint'].numericValue), Math.round(a['total-blocking-time'].numericValue), Math.round(r.categories.performance.score*100))" | tee -a lcp.txt
+            done
+          done
+          node -e "const l=require('fs').readFileSync('lcp.txt','utf8').trim().split('\n').map(s=>s.split(' '));for(const v of ['before','after']){const x=l.filter(r=>r[0]===v);const med=i=>x.map(r=>+r[i]).sort((a,b)=>a-b)[Math.floor(x.length/2)];console.log(v,'LCP',med(1),'FCP',med(2),'TBT',med(3),'perf',med(4))}" | tee -a "$GITHUB_STEP_SUMMARY"

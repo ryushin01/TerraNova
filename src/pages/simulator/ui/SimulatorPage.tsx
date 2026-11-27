@@ -166,10 +166,11 @@ export function SimulatorPage() {
             <ControlPanel />
           </section>
 
+          {/* 모바일에서는 첫 화면 아래에 있어, 화면에 들어올 때까지 그리기를 미뤄 첫 그리기(정지 이미지·LCP)를 앞당김 */}
           <aside
             id="status"
             aria-labelledby="status-title"
-            className={`${panel} ${anchor} grid gap-5 lg:pointer-events-auto lg:max-h-full lg:w-[22rem] lg:overflow-y-auto`}
+            className={`${panel} ${anchor} grid gap-5 max-lg:[contain-intrinsic-size:auto_1600px] max-lg:[content-visibility:auto] lg:pointer-events-auto lg:max-h-full lg:w-[22rem] lg:overflow-y-auto`}
           >
             <h2
               id="status-title"
