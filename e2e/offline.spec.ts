@@ -380,8 +380,12 @@ test.describe('설치 뒤 다시 방문 (서비스 워커)', () => {
     await page.goto('/feed.xml')
 
     await context.setOffline(true)
+    // 받지 못한 요청. 다른 주소로 옮기며 브라우저가 취소한 요청(받는 중이던 고도 패치 등)은 뺌
     const failed: string[] = []
-    page.on('requestfailed', (r) => failed.push(r.url()))
+    page.on('requestfailed', (r) => {
+      const reason = r.failure()?.errorText ?? ''
+      if (reason !== 'net::ERR_ABORTED') failed.push(`${r.url()} ${reason}`)
+    })
     const errors = collectErrors(page)
 
     await page.goto('/')
