@@ -514,10 +514,14 @@ test.describe('설치와 지점 정보', () => {
     await page.goto('/')
     const traffic = page.getByRole('button', { name: '항공·선박' })
     await expect(traffic).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByText('여객기 30편 · 선박 11척')).toBeVisible()
+    await expect(
+      page.getByText('여객기 33편 · 화물기 4편 · 선박 11척'),
+    ).toBeVisible()
     await traffic.click()
     await expect(traffic).toHaveAttribute('aria-pressed', 'false')
-    await expect(page.getByText('여객기 30편 · 선박 11척')).toHaveCount(0)
+    await expect(
+      page.getByText('여객기 33편 · 화물기 4편 · 선박 11척'),
+    ).toHaveCount(0)
   })
 
   test('위성·군사: 종류별로 끄고 켜고, 편대를 고르면 대형 정보와 상태 안내가 나온다', async ({
