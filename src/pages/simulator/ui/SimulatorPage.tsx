@@ -60,6 +60,19 @@ function LanguageSwitch() {
   )
 }
 
+/**
+ * 침수 면적 곡선을 쿼리 캐시로 한 번만 만들어 상태에 넣음(받지 못하면 기본 곡선 그대로), 페이지를 떠나면 요청을 취소.
+ * 결과가 와도 페이지 전체가 다시 그려지지 않게 따로 둔 빈 컴포넌트
+ */
+function FloodCurveSync() {
+  const setFloodCurve = useWorld((s) => s.setFloodCurve)
+  const { data } = useQuery(floodCurveQuery)
+  useEffect(() => {
+    if (data) setFloodCurve(data)
+  }, [data, setFloodCurve])
+  return null
+}
+
 export function SimulatorPage() {
   useLocaleSync()
   const { t, locale } = useT()
@@ -67,7 +80,6 @@ export function SimulatorPage() {
     document.title = `TerraNova · ${t('page.tagline')}`
   }, [locale, t])
   useSimulationClock()
-  const setFloodCurve = useWorld((s) => s.setFloodCurve)
 
   // 프로덕션에서만 서비스 워커 등록 (다시 방문할 때 텍스처·코드를 캐시에서)
   useEffect(() => {
@@ -89,14 +101,9 @@ export function SimulatorPage() {
         .loadSnapshot(snapshot, { ko: '공유 링크의', en: 'a shared link' })
   }, [])
 
-  // 침수 면적 곡선은 쿼리 캐시로 한 번만 만들고(받지 못하면 기본 곡선 그대로), 페이지를 떠나면 요청을 취소
-  const { data: floodCurve } = useQuery(floodCurveQuery)
-  useEffect(() => {
-    if (floodCurve) setFloodCurve(floodCurve)
-  }, [floodCurve, setFloodCurve])
-
   return (
     <div className="relative min-h-svh bg-space pb-20 text-ice lg:h-svh lg:overflow-hidden lg:pb-0">
+      <FloodCurveSync />
       <a
         href="#controls"
         className="sr-only z-50 rounded-xs bg-accent px-4 py-3 font-semibold text-black focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
