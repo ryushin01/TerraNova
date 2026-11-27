@@ -1,7 +1,7 @@
 /**
  * 오늘의 지구: 배포할 때 받아 사이트에 넣은 실제 기록(USGS 지진, NOAA 지자기 Kp).
  * 방문자 브라우저는 외부 API를 부르지 않아, API가 멈추거나 오프라인이어도 마지막 자료로 보임.
- * scripts/fetch-today.ts가 Node에서 그대로 쓰므로 다른 모듈(경로 별칭 포함)을 가져오지 않음
+ * 받은 자료의 검사·정리(ArkType)는 첫 화면 묶음을 가볍게 하려고 parse.ts에 따로 둠
  */
 
 export interface TodayQuake {
@@ -31,78 +31,6 @@ export interface TodayData {
   quakes: TodayQuake[]
   /** 3시간 간격 지자기 Kp, 오래된 순 */
   kp: KpReading[]
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-
-const round = (value: number, digits: number) => {
-  const f = 10 ** digits
-  return Math.round(value * f) / f
-}
-
-/** USGS GeoJSON(earthquake.usgs.gov/earthquakes/feed) → 최근 순 지진 */
-export function parseUsgs(json: unknown): TodayQuake[] {
-  if (!isRecord(json) || !Array.isArray(json.features)) return []
-  const quakes: TodayQuake[] = []
-  for (const feature of json.features) {
-    if (!isRecord(feature) || !isRecord(feature.properties)) continue
-    const p = feature.properties
-    const coordinates = isRecord(feature.geometry)
-      ? feature.geometry.coordinates
-      : null
-    if (typeof p.mag !== 'number' || typeof p.time !== 'number') continue
-    if (!Array.isArray(coordinates) || coordinates.length < 2) continue
-    const [lon, lat, depth = 0] = coordinates as unknown[]
-    if (
-      typeof lon !== 'number' ||
-      typeof lat !== 'number' ||
-      typeof depth !== 'number' ||
-      ![lon, lat, depth].every(Number.isFinite)
-    )
-      continue
-    quakes.push({
-      id: String(feature.id ?? p.code ?? quakes.length),
-      time: p.time,
-      mag: p.mag,
-      depthKm: Math.round(depth),
-      lat: round(lat, 2),
-      lon: round(lon, 2),
-      place: typeof p.place === 'string' ? p.place : '',
-      tsunami: p.tsunami === 1,
-    })
-  }
-  return quakes.sort((a, b) => b.time - a.time)
-}
-
-/** "2026-11-13T00:00:00"·"2024-05-10 21:00:00.000" → "2026-11-13T00:00:00Z" */
-function utcTime(tag: string): string | null {
-  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})/.exec(tag)
-  return m ? `${m[1]}T${m[2]}Z` : null
-}
-
-/** NOAA SWPC noaa-planetary-k-index.json → 오래된 순 Kp (객체 배열, 머리줄이 있는 옛 배열 형식 모두) */
-export function parseKp(json: unknown): KpReading[] {
-  if (!Array.isArray(json)) return []
-  const readings: KpReading[] = []
-  for (const row of json) {
-    let tag: unknown
-    let value: unknown
-    if (Array.isArray(row)) [tag, value] = row
-    else if (isRecord(row)) {
-      tag = row.time_tag
-      value = row.Kp ?? row.kp
-    }
-    const time = typeof tag === 'string' ? utcTime(tag) : null
-    const kp =
-      typeof value === 'number'
-        ? value
-        : typeof value === 'string' && value.trim() !== ''
-          ? Number(value)
-          : Number.NaN
-    if (time && Number.isFinite(kp)) readings.push({ time, kp })
-  }
-  return readings.sort((a, b) => a.time.localeCompare(b.time))
 }
 
 export type KpLevel = 'quiet' | 'active' | 'g1' | 'g2' | 'g3' | 'g4' | 'g5'
@@ -181,25 +109,4 @@ export function summarizeToday(data: TodayData): TodaySummary {
     kpNow,
     kpMax24h,
   }
-}
-
-/** 받은 today.json이 이 앱이 아는 모양인지 */
-export function isTodayData(value: unknown): value is TodayData {
-  if (!isRecord(value) || typeof value.fetchedAt !== 'string') return false
-  if (!Array.isArray(value.quakes) || !Array.isArray(value.kp)) return false
-  return (
-    value.quakes.every(
-      (q) =>
-        isRecord(q) &&
-        typeof q.id === 'string' &&
-        typeof q.time === 'number' &&
-        typeof q.mag === 'number' &&
-        typeof q.lat === 'number' &&
-        typeof q.lon === 'number',
-    ) &&
-    value.kp.every(
-      (r) =>
-        isRecord(r) && typeof r.time === 'string' && typeof r.kp === 'number',
-    )
-  )
 }

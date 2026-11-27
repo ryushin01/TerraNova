@@ -53,7 +53,7 @@ pnpm dev   # http://localhost:3000
 
 ## 5. 코드 스타일
 
-- TypeScript strict, `any`·`as` 단언·`@ts-ignore` 금지. 외부 입력(공유 링크 `?s=`, 저장값, 오늘의 지구 자료)은 범위·종류를 검사합니다.
+- TypeScript strict, `any`·`as` 단언·`@ts-ignore` 금지. 외부 입력(공유 링크 `?s=`, 저장값, 오늘의 지구 자료)은 ArkType 스키마로 범위·종류를 검사합니다(`model/world/snapshotSchema.ts`, `model/today/parse.ts`, 첫 화면 묶음에 넣지 않게 동적 `import`).
 - Prettier(`prettier.config.js`): 세미콜론 없음, 작은따옴표, 끝 쉼표 `all`. Markdown도 검사 대상입니다(표 정렬 포함).
 - 화면 문구는 `pages/simulator/ui/messages.ts`에 `[한국어, 영어]` 쌍으로 적고 `useT()`로 씁니다. 사건 기록은 `{ ko, en }`을 함께 만듭니다(`model/text.ts`의 `compose`).
 - 화면 글자를 바꾸면 `pnpm fonts`를 다시 돌립니다(빠지면 `fonts.test.ts` 실패).

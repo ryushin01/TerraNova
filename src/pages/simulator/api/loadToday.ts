@@ -1,7 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { http, queryClient } from '@/shared/api'
 import { TODAY_DATA } from '@/shared/config'
-import { isTodayData } from '../model/today/today'
 import type { TodayData } from '../model/today/today'
 
 /** 사이트에 넣은 오늘의 지구 자료를 읽습니다. 받지 못했거나 모양이 다르면 null */
@@ -9,8 +8,11 @@ export async function loadToday(
   signal?: AbortSignal,
 ): Promise<TodayData | null> {
   try {
-    const json: unknown = await http.get(TODAY_DATA, { signal }).json()
-    return isTodayData(json) ? json : null
+    const [json, { parseTodayData }] = await Promise.all([
+      http.get(TODAY_DATA, { signal }).json<unknown>(),
+      import('../model/today/parse'),
+    ])
+    return parseTodayData(json)
   } catch {
     return null
   }
@@ -36,8 +38,11 @@ export function fetchToday(): Promise<TodayData | null> {
  */
 export async function loadTodaySnapshot(): Promise<TodayData | null> {
   try {
-    const json: unknown = (await import('./today-snapshot.json')).default
-    return isTodayData(json) ? json : null
+    const [snapshot, { parseTodayData }] = await Promise.all([
+      import('./today-snapshot.json'),
+      import('../model/today/parse'),
+    ])
+    return parseTodayData(snapshot.default)
   } catch {
     return null
   }

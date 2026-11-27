@@ -9,7 +9,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { parseKp, parseUsgs } from '../src/pages/simulator/model/today/today.ts'
+import { parseKp, parseUsgs } from '../src/pages/simulator/model/today/parse.ts'
 import type { TodayData } from '../src/pages/simulator/model/today/today.ts'
 
 export const SOURCES = {

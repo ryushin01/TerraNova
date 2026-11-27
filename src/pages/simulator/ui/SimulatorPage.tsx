@@ -15,7 +15,7 @@ import { ScenarioShare } from './status/ScenarioShare'
 import { MissionPanel } from './status/MissionPanel'
 import { HistoryPanel } from './status/HistoryPanel'
 import { GlobeViewport } from './globe/GlobeViewport'
-import { SHARE_PARAM, decodeSnapshot } from '../model/world/snapshot'
+import { SHARE_PARAM, loadSnapshotSchema } from '../model/world/snapshot'
 
 // 배경 흐림(backdrop-filter)은 매 프레임 바뀌는 3D 위에서 GPU를 많이 써서 쓰지 않고, 불투명도로 가독성을 맞춤
 const panel = 'rounded-xs border border-line bg-panel p-4'
@@ -94,11 +94,17 @@ export function SimulatorPage() {
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get(SHARE_PARAM)
     if (!code) return
-    const snapshot = decodeSnapshot(code)
-    if (snapshot)
-      useWorld
-        .getState()
-        .loadSnapshot(snapshot, { ko: '공유 링크의', en: 'a shared link' })
+    let cancelled = false
+    void loadSnapshotSchema().then(({ decodeSnapshot }) => {
+      const snapshot = decodeSnapshot(code)
+      if (snapshot && !cancelled)
+        useWorld
+          .getState()
+          .loadSnapshot(snapshot, { ko: '공유 링크의', en: 'a shared link' })
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   return (

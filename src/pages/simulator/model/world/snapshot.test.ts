@@ -1,9 +1,9 @@
+import { encodeSnapshot, toSnapshot } from './snapshot'
 import {
   decodeSnapshot,
-  encodeSnapshot,
+  parseSavedScenarios,
   parseSnapshot,
-  toSnapshot,
-} from './snapshot'
+} from './snapshotSchema'
 import { useWorld } from './store'
 
 describe('시나리오 저장·공유', () => {
@@ -52,5 +52,65 @@ describe('시나리오 저장·공유', () => {
         structures: [['solar-shade', 'orbit', 2030, 2031]],
       }),
     ).not.toBeNull()
+  })
+
+  it('원형 사슬의 이름(toString 등)을 시나리오·속도·구조물 종류로 받지 않는다', () => {
+    const good = toSnapshot(useWorld.getState())
+    expect(parseSnapshot({ ...good, scenario: 'toString' })).toBeNull()
+    expect(parseSnapshot({ ...good, speed: 'constructor' })).toBeNull()
+    expect(
+      parseSnapshot({
+        ...good,
+        structures: [['toString', 'amsterdam', 2030, 2031]],
+      }),
+    ).toBeNull()
+  })
+
+  it('종류·범위·개수가 다른 값을 하나라도 담으면 거부한다', () => {
+    const good = toSnapshot(useWorld.getState())
+    const { year: _year, ...noYear } = good
+    const entry = ['sea-wall', 'amsterdam', 2030, 2031]
+    for (const bad of [
+      null,
+      'snapshot',
+      [],
+      noYear,
+      { ...good, year: '2030' },
+      { ...good, year: 1899 },
+      { ...good, budget: Number.POSITIVE_INFINITY },
+      { ...good, heldHour: 24.5 },
+      { ...good, selectedSiteId: 1 },
+      { ...good, structures: 'none' },
+      { ...good, structures: Array.from({ length: 201 }, () => entry) },
+      { ...good, structures: [[...entry, 'extra']] },
+      { ...good, structures: [['sea-wall', 'amsterdam', 2030]] },
+      { ...good, structures: [['sea-wall', 'amsterdam', 2030, 3101]] },
+      { ...good, structures: [['solar-shade', 'global', 2030, 2031]] },
+    ])
+      expect(parseSnapshot(bad)).toBeNull()
+    expect(
+      parseSnapshot({
+        ...good,
+        selectedSiteId: 'amsterdam',
+        structures: Array.from({ length: 200 }, () => entry),
+      }),
+    ).not.toBeNull()
+  })
+
+  it('통과한 값은 받은 그대로 돌려준다', () => {
+    const good = toSnapshot(useWorld.getState())
+    expect(parseSnapshot(good)).toBe(good)
+  })
+
+  it('저장 목록은 JSON 배열에서 모양이 맞는 항목만 꺼낸다', () => {
+    const snapshot = toSnapshot(useWorld.getState())
+    const ok = { id: 'a', name: '저장', savedAt: 'x', snapshot, extra: 1 }
+    expect(parseSavedScenarios('{')).toEqual([])
+    expect(parseSavedScenarios('{"id":"x"}')).toEqual([])
+    expect(
+      parseSavedScenarios(
+        JSON.stringify([ok, { ...ok, savedAt: 0 }, { ...ok, snapshot: null }]),
+      ),
+    ).toEqual([{ id: 'a', name: '저장', savedAt: 'x', snapshot }])
   })
 })
