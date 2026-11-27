@@ -36,6 +36,10 @@ export const MESSAGES = {
     '이 브라우저에서는 WebGL을 쓸 수 없어 3D 지구를 표시하지 못합니다.',
     'WebGL is not available in this browser, so the 3D Earth cannot be shown.',
   ],
+  'globe.offline': [
+    '오프라인이라 3D 지구 자료를 받지 못해 정지 이미지로 보여 줍니다. 연결된 뒤 새로고침하면 3D로 그립니다.',
+    'You are offline and the 3D Earth data could not be loaded, so a still image is shown. Reload once you are back online.',
+  ],
   'globe.view': ['보기', 'View'],
   'globe.autoRotate': ['자동 회전', 'Auto-rotate'],
   'globe.clouds': ['구름', 'Clouds'],
@@ -97,7 +101,7 @@ export const MESSAGES = {
     '{time} UTC · {depth} km deep',
   ],
   'today.tsunami': ['쓰나미 정보', 'Tsunami message'],
-  'today.focus': ['{label}, 지구에서 보기', '{label}, show on the globe'],
+  'today.focus': [', 지구에서 보기', ', show on the globe'],
   'today.summary': [
     '오늘의 지구 · {asOf} · 지난 7일 지진 {n}회(최대 M{mag}) · Kp {kp} {level}',
     "Today's Earth · {asOf} · {n} quakes in 7 days (max M{mag}) · Kp {kp} {level}",

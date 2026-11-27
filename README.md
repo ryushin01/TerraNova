@@ -1,7 +1,7 @@
 # TerraNova - 지구 환경·재해 대응 시뮬레이터
 
 [![CI](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml/badge.svg)](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml)
-![version](https://img.shields.io/badge/version-1.8.0-00a1ff)
+![version](https://img.shields.io/badge/version-1.8.1-00a1ff)
 
 3D 지구 위에서 해수면 상승, 화산 분화, 쓰나미, 지진, 소행성 충돌, 태양 폭풍, 산불·가뭄을 일으키고 해협 댐·우주 차양·행성 방위 요격망 같은 거대 구조물로 막아 보는 웹 시뮬레이터입니다. 실제 궤도 역학으로 도는 군사·민간 인공위성과 훈련하는 전투기 편대·함대, 대한민국 상공 곡예 비행과 태평양 연합 훈련 장면, 초대형 여객기·화물기도 함께 움직입니다.
 
@@ -134,7 +134,7 @@ pnpm dev    # http://localhost:3000
 ## 프로젝트 구조
 
 ```
-e2e/                  E2E 테스트 (화면 폭, 접근성, 키보드, 3D 전환·WebGL 없음, 시뮬레이션·공유 흐름, 404·배포 파일, 외부 요청 차단 오프라인)
+e2e/                  E2E 테스트 (화면 폭, 접근성, 키보드, 3D 전환·WebGL 없음, 시뮬레이션·공유 흐름, 404·배포 파일, 오프라인 첫 방문·설치 뒤 다시 방문의 모든 화면과 axe)
 public/textures/      지구 텍스처(WebP), 고도 텍스처(전 세계·한반도), 육지 고도 격자
 scripts/              ETOPO1 → 고도 텍스처 변환(전 세계·한반도), 정지 이미지·README 화면 촬영, 한글 웹 폰트, 서비스 워커 캐시 버전
 src/

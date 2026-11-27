@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { parseTodayData } from '../src/pages/simulator/model/today/parse'
 import { SOURCES, updateToday } from './fetch-today'
 
 const usgs = {
@@ -75,6 +76,18 @@ describe('오늘의 지구 자료 받기 (배포 때)', () => {
       writeFileSync(file, 'previous')
       await expect(updateToday(file, fetchImpl, now)).resolves.toBe(false)
       expect(readFileSync(file, 'utf8')).toBe('previous')
+    }
+  })
+
+  it('받지 못한 날 그대로 배포하는 저장소의 마지막 자료와 코드에 넣는 스냅숏도 모양이 맞다', () => {
+    for (const file of [
+      'public/data/today.json',
+      'src/pages/simulator/api/today-snapshot.json',
+    ]) {
+      const data = parseTodayData(JSON.parse(readFileSync(file, 'utf8')))
+      expect(data, file).not.toBeNull()
+      expect(data?.quakes.length, file).toBeGreaterThan(0)
+      expect(data?.kp.length, file).toBeGreaterThan(0)
     }
   })
 })

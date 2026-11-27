@@ -67,9 +67,20 @@ const configureLoader = (loader: ImageBitmapLoader) => {
   })
 }
 
-/** 지구 텍스처를 미리 받아 해석해 둠 (지구를 그릴 때 같은 결과를 씀) */
+/** 지구를 그리는 데 쓰는 사이트 안 파일 (텍스처·육지 고도 격자·고도 패치). 오프라인 캐시에 넣는 목록 */
+export const PLANET_FILES: readonly string[] = [
+  ...TEXTURE_URLS,
+  TEXTURES.landGrid,
+  ...DETAIL_PATCHES.map((patch) => patch.url),
+]
+
+/**
+ * 지구 텍스처를 미리 받아 해석해 둠 (지구를 그릴 때 같은 결과를 씀).
+ * 지구를 그리기 전에 떠나도 다시 올 때 오프라인에서 그릴 수 있게, 지구에 쓰는 파일을 오프라인 캐시에도 넣음
+ */
 export function preloadPlanet() {
   useLoader.preload(ImageBitmapLoader, TEXTURE_URLS, configureLoader)
+  void warmOfflineCache(PLANET_FILES)
 }
 
 /** 고도 패치 범위를 지구 텍스처 좌표(u: 경도, v: 위도)로 */
@@ -292,11 +303,7 @@ export function Planet({
     const settle = () => {
       settled += 1
       if (settled === DETAIL_PATCHES.length && !cancelled)
-        void warmOfflineCache([
-          ...TEXTURE_URLS,
-          TEXTURES.landGrid,
-          ...DETAIL_PATCHES.map((patch) => patch.url),
-        ])
+        void warmOfflineCache(PLANET_FILES)
     }
     DETAIL_PATCHES.forEach((patch, i) => {
       loader.load(

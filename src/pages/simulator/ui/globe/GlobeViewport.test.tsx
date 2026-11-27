@@ -237,6 +237,19 @@ describe('GlobeViewport', () => {
     expect(poster()).toBeInTheDocument()
   })
 
+  it('오프라인이라 지구 자료를 받지 못하면 정지 이미지를 두고 오프라인이라고 알린다', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    seen.fail = true
+    const { poster, status } = setup()
+    fireEvent.pointerMove(window)
+    expect(
+      await screen.findByText(/^오프라인이라 3D 지구 자료를 받지 못해/),
+    ).toBe(status())
+    expect(status()).not.toHaveTextContent('WebGL')
+    expect(poster()).toBeInTheDocument()
+  })
+
   it('지구가 보인 뒤에 3D가 멈춰도 정지 이미지를 다시 보여 준다', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const user = userEvent.setup()
