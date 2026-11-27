@@ -14,6 +14,9 @@ test.describe('시뮬레이터 첫 화면', () => {
     page.on('request', (r) => {
       if (r.url().includes('GlobeCanvas')) chunks.push(r.url())
     })
+    // 상호작용이 없으면 5초 뒤(IDLE_LOAD_MS) 저절로 그리므로, 느린 CI에서도 그 전에 확인하도록 시계를 멈춤
+    await page.clock.install()
+    await page.clock.pauseAt(Date.now() + 1000)
     await page.goto('/')
     await expect(page).toHaveTitle(/TerraNova/)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
@@ -26,9 +29,12 @@ test.describe('시뮬레이터 첫 화면', () => {
     ).toBeVisible()
     // 처음에는 사전 렌더링된 정지 이미지. 3D 묶음은 한가할 때 미리 받지만 그리지는 않음
     await expect(page.locator(POSTER)).toBeVisible()
+    // 페이지를 다 받고 1초 뒤(PREFETCH_DELAY_MS) 한가할 때 미리 받음. 5초는 넘기지 않음
+    await page.clock.runFor(2000)
     await expect.poll(() => chunks.length).toBeGreaterThan(0)
     await expect(page.locator('canvas')).toHaveCount(0)
 
+    await page.clock.resume()
     await page.mouse.move(200, 200)
     await expect(page.locator('canvas')).toBeVisible()
     // 지구가 보이면 정지 이미지를 지움
@@ -310,6 +316,13 @@ test.describe('저장·공유', () => {
 
     const other = await context.newPage()
     await other.goto(link)
+    // 공유 링크는 검사 모듈(ArkType)을 따로 받은 뒤 적용되므로, 적용했다는 기록이 남을 때까지 기다린 뒤 값을 봄
+    await expect(
+      other
+        .getByRole('list', { name: '사건 기록' })
+        .getByRole('listitem')
+        .first(),
+    ).toContainText('공유 링크의 시나리오를 불러왔습니다', { timeout: 20_000 })
     await expect(other.getByRole('radio', { name: /고배출/ })).toBeChecked()
     await expect(
       other.getByRole('slider', { name: '해수면 (2020년 대비)' }),

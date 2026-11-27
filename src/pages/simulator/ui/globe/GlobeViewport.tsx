@@ -270,7 +270,8 @@ export function GlobeViewport({
   usePrefetchGlobe(awake)
   const [percent, setPercent] = useState<number | null>(null)
   const [ready, setReady] = useState(false)
-  const [failed, setFailed] = useState(false)
+  // 3D를 그리지 못한 이유: 오프라인이라 지구 자료를 받지 못함 / 그 밖(WebGL 없음 등)
+  const [failed, setFailed] = useState<'offline' | 'webgl' | null>(null)
   const [posterFaded, setPosterFaded] = useState(false)
   // 지구가 보이기 전에 누른 회전·확대는 모아 두었다가 보이면 이어서 실행
   // (정지 이미지와 같은 자리에서 3D로 바뀐 뒤에 움직이도록)
@@ -290,7 +291,7 @@ export function GlobeViewport({
       for (const action of pending.current.splice(0)) ACTIONS[action](api)
   }, [])
   const onFailed = useCallback(() => {
-    setFailed(true)
+    setFailed(navigator.onLine ? 'webgl' : 'offline')
     // 지구가 보인 뒤에 멈춰도 정지 이미지를 다시 보여 줌
     setReady(false)
     setPosterFaded(false)
@@ -305,7 +306,7 @@ export function GlobeViewport({
 
   const showPoster = !shared && !(ready && (posterFaded || reducedMotion))
   const status = failed
-    ? t('globe.noWebgl')
+    ? t(failed === 'offline' ? 'globe.offline' : 'globe.noWebgl')
     : awake && !ready
       ? percent === null
         ? t('page.globeLoading')

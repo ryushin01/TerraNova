@@ -66,8 +66,9 @@ describe('TodayPanel', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(data)))
     render(<TodayPanel />)
     await userEvent.click(
+      // 보이는 글자(장소·시각·깊이)가 모두 이름에 들어감 (WCAG 2.5.3 레이블 속 이름)
       await screen.findByRole('button', {
-        name: 'M6.6 149 km WSW of Tual, Indonesia, 지구에서 보기',
+        name: /^M6\.6 149 km WSW of Tual, Indonesia.*11월 18일 15:31 UTC · 깊이 68km.*지구에서 보기$/,
       }),
     )
     expect(useToday.getState()).toMatchObject({ enabled: true, focusId: 'big' })

@@ -147,9 +147,9 @@ export function TodayPanel() {
                 })
                 return (
                   <li key={quake.id}>
+                    {/* 보이는 글자를 그대로 이름으로 쓰고 할 일만 덧붙임 (WCAG 2.5.3 레이블 속 이름) */}
                     <button
                       type="button"
-                      aria-label={t('today.focus', { label })}
                       onClick={() => focus(quake.id)}
                       className="grid min-h-11 w-full gap-0.5 rounded-xs border border-line px-3 py-2 text-left text-sm text-ice hover:border-ice"
                     >
@@ -161,6 +161,7 @@ export function TodayPanel() {
                         })}
                         {quake.tsunami ? ` · ${t('today.tsunami')}` : ''}
                       </span>
+                      <span className="sr-only">{t('today.focus')}</span>
                     </button>
                   </li>
                 )

@@ -89,6 +89,7 @@ async function render(
 describe('Planet', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.mocked(warmOfflineCache).mockClear()
     vi.useRealTimers()
   })
 
@@ -230,6 +231,19 @@ describe('Planet', () => {
     // 직접 받은 패치 이미지도 닫음
     for (const bitmap of bitmaps) expect(bitmap.close).toHaveBeenCalledOnce()
     vi.unstubAllGlobals()
+  })
+
+  it('미리 받을 때 지구에 쓰는 파일을 오프라인 캐시에도 넣어, 지구를 그리기 전에 떠나도 다시 올 때 오프라인에서 그린다', () => {
+    preloadPlanet()
+    expect(warmOfflineCache).toHaveBeenCalledOnce()
+    expect(vi.mocked(warmOfflineCache).mock.calls[0][0]).toEqual(
+      expect.arrayContaining([
+        TEXTURES.albedo,
+        TEXTURES.elevation,
+        TEXTURES.landGrid,
+        ...DETAIL_PATCHES.map((patch) => patch.url),
+      ]),
+    )
   })
 
   it('고도 패치를 다 받으면 쓴 텍스처·육지 격자·패치를 오프라인 캐시에 넣는다', async () => {
