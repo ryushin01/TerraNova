@@ -56,6 +56,7 @@ export function TrafficStatus({ className }: { className?: string }) {
       <span>
         {t('traffic.summary', {
           flights: summary.flights,
+          cargo: summary.cargo,
           ships: summary.ships,
         })}
       </span>

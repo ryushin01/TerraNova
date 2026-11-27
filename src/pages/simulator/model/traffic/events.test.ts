@@ -2,7 +2,8 @@ import { trafficImpactText } from './events'
 import type { TrafficSummary } from './summary'
 
 const calm: TrafficSummary = {
-  flights: 30,
+  flights: 33,
+  cargo: 4,
   rerouted: 0,
   cancelled: 0,
   ships: 11,
@@ -21,7 +22,7 @@ describe('운항 영향 문장', () => {
       { ...calm, rerouted: 6, cancelled: 2, waiting: 3, launchHold: true },
     )
     expect(text?.ko).toBe(
-      '운항 영향: 여객기 우회 4편 · 결항 2편, 선박 대기 3척, 우주왕복선 발사 보류.',
+      '운항 영향: 항공기 우회 4편 · 결항 2편, 선박 대기 3척, 우주왕복선 발사 보류.',
     )
     expect(text?.en).toBe(
       'Traffic: 4 flights rerouted · 2 cancelled, 3 ships holding, shuttle launch on hold.',

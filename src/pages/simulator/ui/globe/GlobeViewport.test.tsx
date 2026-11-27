@@ -385,12 +385,14 @@ describe('GlobeViewport', () => {
   it('운항 요약을 보여 주고, 재해로 결항이 생기면 덧붙이며, 항공·선박을 끄면 감춘다', async () => {
     const user = userEvent.setup()
     setup()
-    expect(screen.getByText('여객기 30편 · 선박 11척')).toBeInTheDocument()
+    expect(
+      screen.getByText('여객기 33편 · 화물기 4편 · 선박 11척'),
+    ).toBeInTheDocument()
     act(() => useWorld.getState().setSeaLevel(10))
     expect(screen.getByText(/결항 \d+편/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '항공·선박' }))
     expect(
-      screen.queryByText('여객기 30편 · 선박 11척'),
+      screen.queryByText('여객기 33편 · 화물기 4편 · 선박 11척'),
     ).not.toBeInTheDocument()
   })
 

@@ -2,7 +2,7 @@ import ReactThreeTestRenderer from '@react-three/test-renderer'
 import { Matrix4, Vector3 } from 'three'
 import type { InstancedMesh, LineSegments, Points } from 'three'
 import { flightPlan, trafficConditions } from '../../model/traffic/disruption'
-import { FLIGHT_ROUTES } from '../../model/traffic/routes'
+import { FLIGHT_ROUTES, airframeOf } from '../../model/traffic/routes'
 import { useWorld } from '../../model/world/store'
 import { Traffic } from './Traffic'
 
@@ -30,7 +30,16 @@ describe('Traffic', () => {
     const renderer = await render()
     expect(
       Object.fromEntries(instanced(renderer).map((m) => [m.name, m.count])),
-    ).toEqual({ airliner: 30, fighter: 4, carrier: 2, cruise: 5, container: 4 })
+    ).toEqual({
+      airliner: 30,
+      superjumbo: 3,
+      freighter: 3,
+      heavylift: 1,
+      fighter: 4,
+      carrier: 2,
+      cruise: 5,
+      container: 4,
+    })
     await renderer.unmount()
   })
 
@@ -61,19 +70,23 @@ describe('Traffic', () => {
     const conditions = trafficConditions(useWorld.getState(), performance.now())
     const renderer = await render(true)
     await renderer.advanceFrames(1, 0.1)
-    const planes = byName(renderer, 'airliner')
     const m = new Matrix4()
     const scale = new Vector3()
-    // 인스턴스 순서는 노선 순서 × 편 수
-    let index = 0
+    // 인스턴스 순서는 기체 종류마다 노선 순서 × 편 수
+    const next = new Map<string, number>()
     let cancelled = 0
-    for (const route of FLIGHT_ROUTES)
-      for (let k = 0; k < route.planes; k++, index++) {
+    for (const route of FLIGHT_ROUTES) {
+      const kind = airframeOf(route)
+      const planes = byName(renderer, kind)
+      for (let k = 0; k < route.planes; k++) {
+        const index = next.get(kind) ?? 0
+        next.set(kind, index + 1)
         if (flightPlan(route, conditions).status !== 'cancelled') continue
         cancelled++
         planes.getMatrixAt(index, m)
         expect(scale.setFromMatrixScale(m).x, route.id).toBe(0)
       }
+    }
     expect(cancelled).toBeGreaterThanOrEqual(6)
     await renderer.unmount()
   })

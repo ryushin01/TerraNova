@@ -15,6 +15,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  */
 export type ModelKind =
   | 'airliner'
+  | 'superjumbo'
+  | 'freighter'
+  | 'heavylift'
   | 'fighter'
   | 'carrier'
   | 'cruise'
@@ -139,6 +142,134 @@ function airliner() {
   ]
 }
 
+/** 4발 엔진 (날개 밑 안쪽·바깥쪽) */
+function fourEngines(inner: number, outer: number, y: number, z: number) {
+  const parts: BufferGeometry[] = []
+  for (const x of [inner, outer, -inner, -outer])
+    parts.push(
+      tube(0.028, 0.028, 0.11, '#8a98a6', [x, y, z - Math.abs(x) * 0.28]),
+    )
+  return parts
+}
+
+/** A380급 초대형 여객기: 2층 객실이라 키가 큰 동체, 엔진 4개, 큰 날개 */
+function superjumbo() {
+  const body = '#eef3f8'
+  const wing = '#c7d3df'
+  const deck = tube(0.06, 0.06, 0.8, body, [0, 0, -0.02])
+  deck.scale(1, 1.35, 1)
+  const nose = cone(0.06, 0.13, body, [0, 0, 0.445])
+  nose.scale(1, 1.35, 1)
+  const tail = cone(0.06, 0.16, body, [0, 0, -0.5], false)
+  tail.scale(1, 1.35, 1)
+  return [
+    deck,
+    nose,
+    tail,
+    // 2층 창 띠
+    box(0.122, 0.006, 0.6, '#5d7690', [0, 0.04, 0.02]),
+    wings(
+      [
+        [0.05, 0.16],
+        [0.5, -0.14],
+        [0.5, -0.21],
+        [0.05, -0.08],
+      ],
+      -0.03,
+      wing,
+    ),
+    wings(
+      [
+        [0.03, -0.36],
+        [0.2, -0.46],
+        [0.2, -0.5],
+        [0.03, -0.47],
+      ],
+      0.01,
+      wing,
+    ),
+    box(0.014, 0.2, 0.16, ACCENT, [0, 0.14, -0.42]),
+    ...fourEngines(0.17, 0.31, -0.07, 0.06),
+  ]
+}
+
+/** 747 화물기급: 앞쪽 위로 솟은 혹(조종실), 창 없는 동체, 엔진 4개 */
+function freighter() {
+  const body = '#dfe5ea'
+  const wing = '#c0cad3'
+  return [
+    tube(0.055, 0.055, 0.82, body, [0, 0, -0.02]),
+    cone(0.055, 0.13, body, [0, 0, 0.455]),
+    cone(0.055, 0.15, body, [0, 0, -0.505], false),
+    // 앞쪽 위 혹
+    tube(0.035, 0.045, 0.26, body, [0, 0.05, 0.27]),
+    cone(0.035, 0.08, body, [0, 0.05, 0.44]),
+    wings(
+      [
+        [0.04, 0.14],
+        [0.5, -0.15],
+        [0.5, -0.22],
+        [0.04, -0.07],
+      ],
+      -0.02,
+      wing,
+    ),
+    wings(
+      [
+        [0.03, -0.37],
+        [0.2, -0.47],
+        [0.2, -0.51],
+        [0.03, -0.48],
+      ],
+      0,
+      wing,
+    ),
+    box(0.014, 0.18, 0.15, '#7f8c8d', [0, 0.11, -0.43]),
+    ...fourEngines(0.16, 0.3, -0.06, 0.06),
+  ]
+}
+
+/** An-225·An-124급 초대형 수송기: 동체 위에 붙은 높은 날개, 엔진 6개, H자 꼬리 */
+function heavylift() {
+  const body = '#d4dbe1'
+  const wing = '#b8c2cb'
+  const parts = [
+    tube(0.065, 0.06, 0.82, body, [0, -0.01, -0.02]),
+    cone(0.065, 0.12, body, [0, -0.01, 0.45]),
+    cone(0.06, 0.16, body, [0, 0.01, -0.51], false),
+    wings(
+      [
+        [0.04, 0.1],
+        [0.5, -0.1],
+        [0.5, -0.16],
+        [0.04, -0.12],
+      ],
+      0.055,
+      wing,
+    ),
+    wings(
+      [
+        [0.03, -0.4],
+        [0.2, -0.46],
+        [0.2, -0.5],
+        [0.03, -0.49],
+      ],
+      0.06,
+      wing,
+    ),
+    box(0.012, 0.13, 0.1, '#8a96a2', [0.2, 0.1, -0.47]),
+    box(0.012, 0.13, 0.1, '#8a96a2', [-0.2, 0.1, -0.47]),
+    // 바퀴 덮개(동체 아래 양옆)
+    box(0.14, 0.03, 0.3, '#9aa6b1', [0, -0.065, 0.02]),
+  ]
+  for (const x of [0.14, 0.24, 0.34])
+    for (const side of [1, -1])
+      parts.push(
+        tube(0.024, 0.024, 0.09, '#7f8b97', [side * x, 0.025, 0.07 - x * 0.2]),
+      )
+  return parts
+}
+
 function fighter() {
   const body = '#8d99a5'
   return [
@@ -245,6 +376,9 @@ function stack() {
 
 const BUILDERS: Record<ModelKind, () => BufferGeometry[]> = {
   airliner,
+  superjumbo,
+  freighter,
+  heavylift,
   fighter,
   carrier,
   cruise,

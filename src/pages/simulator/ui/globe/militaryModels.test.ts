@@ -46,12 +46,19 @@ describe('군사·위성 모형', () => {
     }
   })
 
-  it('전투기는 앞(+Z)으로 길고, 세대마다 실루엣이 다르다', () => {
-    const shapes = aircraft.map((type) => {
+  it('전투기는 앞(+Z)으로 길고, 기종마다 실루엣이 다르다', () => {
+    const fighters: AircraftType[] = [
+      'gen4-heavy',
+      'gen4-light',
+      'gen45',
+      'gen5',
+      'trainer',
+    ]
+    for (const type of fighters) {
       const g = buildAircraft(type)
       expect(size(g).z, type).toBeGreaterThan(size(g).x)
-      return signature(g)
-    })
+    }
+    const shapes = aircraft.map((type) => signature(buildAircraft(type)))
     expect(new Set(shapes).size).toBe(aircraft.length)
   })
 

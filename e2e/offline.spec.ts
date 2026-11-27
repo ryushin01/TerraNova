@@ -54,6 +54,18 @@ test.describe('오프라인', () => {
     await expect(
       military.getByRole('region', { name: '국제우주정거장(ISS)' }),
     ).toBeVisible()
+    // 훈련 장면도 코드만으로 그려 오프라인에서 뜸
+    await expect(
+      military.getByRole('checkbox', { name: '태평양 연합 훈련' }),
+    ).toBeChecked()
+    await military
+      .getByRole('combobox', { name: '위성·편대·함대 고르기' })
+      .selectOption('ex-csg')
+    await expect(
+      military.getByRole('region', {
+        name: '연합 항모 전단 (호위함 포함 7척)',
+      }),
+    ).toBeVisible()
 
     // 글꼴도 사이트 안 파일
     expect(

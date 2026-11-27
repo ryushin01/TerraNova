@@ -7,7 +7,16 @@ import type { FleetFormation, FleetRole, FlightFormation } from './formation'
  * 훈련 공역·경로는 가상이며 실제 작전·배치와 관계없습니다.
  */
 
-export type AircraftType = 'gen4-heavy' | 'gen4-light' | 'gen45' | 'gen5'
+export type AircraftType =
+  | 'gen4-heavy'
+  | 'gen4-light'
+  | 'gen45'
+  | 'gen5'
+  | 'trainer'
+  | 'aew'
+  | 'tanker'
+  | 'stealth-bomber'
+  | 'helicopter'
 
 export interface AircraftSpec {
   name: Text
@@ -62,6 +71,54 @@ export const AIRCRAFT: Record<AircraftType, AircraftSpec> = {
     features: {
       ko: '각진 마름모 단면 동체, 바깥으로 기운 수직 꼬리날개, 평행한 날개 모서리, 내부 무장창(외부 무장 없음)',
       en: 'Faceted diamond-section body, outward-canted tails, aligned edges, internal weapons bays',
+    },
+  },
+  trainer: {
+    name: {
+      ko: '초음속 고등 훈련기 (곡예 비행)',
+      en: 'Supersonic advanced trainer (aerobatics)',
+    },
+    family: 'T-50',
+    lengthM: 13.1,
+    features: {
+      ko: '단발 엔진, 앞뒤 두 좌석 조종석, 날개 앞 연장부(LERX), 날개 끝 레일, 꼬리에서 연막',
+      en: 'Single engine, tandem cockpit, leading-edge root extensions, wingtip rails, smoke from the tail',
+    },
+  },
+  aew: {
+    name: { ko: '공중 조기경보기', en: 'Airborne early warning aircraft' },
+    family: 'E-3 · E-7',
+    lengthM: 46.6,
+    features: {
+      ko: '여객기형 동체 위 기둥에 얹은 둥근 레이더 돔(로토돔), 엔진 4개',
+      en: 'Airliner-type body with a rotating radar dome on struts, four engines',
+    },
+  },
+  tanker: {
+    name: { ko: '공중급유기', en: 'Aerial refueling tanker' },
+    family: 'KC-46 · KC-330',
+    lengthM: 50.5,
+    features: {
+      ko: '쌍발 여객기형 동체, 꼬리 아래 급유 붐, 날개 밑 급유 포드',
+      en: 'Twin-engine airliner-type body, tail refueling boom, underwing hose pods',
+    },
+  },
+  'stealth-bomber': {
+    name: { ko: '스텔스 전략 폭격기', en: 'Stealth strategic bomber' },
+    family: 'B-2 · B-21',
+    lengthM: 21,
+    features: {
+      ko: '꼬리날개 없는 전익(全翼), 톱니 모양 뒷전, 날개 위에 묻힌 흡입구',
+      en: 'Tailless flying wing, sawtooth trailing edge, buried top-side intakes',
+    },
+  },
+  helicopter: {
+    name: { ko: '해상 작전 헬기', en: 'Maritime helicopter' },
+    family: 'MH-60',
+    lengthM: 19.8,
+    features: {
+      ko: '주 회전날개 4장, 꼬리 회전날개, 바퀴 착륙장치',
+      en: 'Four-blade main rotor, tail rotor, wheeled landing gear',
     },
   },
 }
@@ -144,7 +201,8 @@ export interface Racetrack {
   turnKm: number
 }
 
-export interface Flight {
+/** 편대 공통 (상시 편대·훈련 장면 편대) */
+export interface FlightBase {
   id: string
   name: Text
   area: Text
@@ -154,6 +212,9 @@ export interface Flight {
   /** 순항 고도 (km) */
   altitudeKm: number
   track: Racetrack
+}
+
+export interface Flight extends FlightBase {
   /** 바꿔 가며 익히는 대형 */
   drill: FlightFormation[]
 }

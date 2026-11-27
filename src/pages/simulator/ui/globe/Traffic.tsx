@@ -34,7 +34,8 @@ import {
   stepTraffic,
 } from '../../model/traffic/motion'
 import type { Pose, Traffic as TrafficState } from '../../model/traffic/motion'
-import type { ShipKind } from '../../model/traffic/routes'
+import { airframeOf } from '../../model/traffic/routes'
+import type { Airframe, ShipKind } from '../../model/traffic/routes'
 import { useWorld } from '../../model/world/store'
 import { buildFlame, buildModel } from './trafficModels'
 import type { ModelKind } from './trafficModels'
@@ -42,6 +43,10 @@ import type { ModelKind } from './trafficModels'
 /** 기본 거리(3.7)에서 길이 (지구 반지름 1 기준, 실제보다 크게) */
 const SIZE: Record<ModelKind, number> = {
   airliner: 0.022,
+  // 대형기는 실제 길이 비율(약 1.2~1.4배)만큼 크게
+  superjumbo: 0.027,
+  freighter: 0.026,
+  heavylift: 0.03,
   fighter: 0.014,
   carrier: 0.028,
   cruise: 0.024,
@@ -59,6 +64,9 @@ const WAKE: Vec3 = [0.62, 0.85, 1]
 
 const INSTANCED = [
   'airliner',
+  'superjumbo',
+  'freighter',
+  'heavylift',
   'fighter',
   'carrier',
   'cruise',
@@ -244,8 +252,18 @@ function createAssets(traffic: TrafficState) {
     kind: ship.lane.kind,
     index: shipCounts[ship.lane.kind]++,
   }))
+  const planeCounts: Record<Airframe, number> = {
+    airliner: 0,
+    superjumbo: 0,
+    freighter: 0,
+    heavylift: 0,
+  }
+  const planeSlots = traffic.planes.map((plane) => {
+    const kind = airframeOf(plane.route)
+    return { kind, index: planeCounts[kind]++ }
+  })
   const counts = {
-    airliner: traffic.planes.length,
+    ...planeCounts,
     fighter: traffic.fighters.length,
     ...shipCounts,
   }
@@ -305,6 +323,7 @@ function createAssets(traffic: TrafficState) {
 
   return {
     meshes,
+    planeSlots,
     shipSlots,
     stack,
     orbiter,
@@ -354,7 +373,7 @@ interface TrafficProps {
 }
 
 /**
- * 여객기·전투기·우주왕복선과 항공모함·크루즈선·컨테이너선. 실제 항로를 본뜬 가상 운항이고,
+ * 여객기(초대형 여객기 포함)·화물기·초대형 수송기·전투기·우주왕복선과 항공모함·크루즈선·컨테이너선. 실제 항로를 본뜬 가상 운항이고,
  * 화산재·태양 폭풍·쓰나미·지진·소행성·침수·태풍에 따라 우회·결항·피항합니다.
  */
 export function Traffic({ reducedMotion }: TrafficProps) {
@@ -379,7 +398,7 @@ export function Traffic({ reducedMotion }: TrafficProps) {
     const dt = reducedMotion ? 0 : Math.min(delta, 0.1)
     stepTraffic(traffic, useWorld.getState(), performance.now(), dt)
     const zoom = zoomScale(camera.position.length())
-    const { meshes, shipSlots, air, sea, lights } = assets
+    const { meshes, planeSlots, shipSlots, air, sea, lights } = assets
     const { pose } = scratch
     if (!sunRef.current?.parent)
       sunRef.current = scene.getObjectByName('sun-light')
@@ -390,10 +409,11 @@ export function Traffic({ reducedMotion }: TrafficProps) {
 
     for (let i = 0; i < traffic.planes.length; i++) {
       const plane = traffic.planes[i]
+      const slot = planeSlots[i]
       planePose(plane, pose)
-      meshes.airliner.setMatrixAt(
-        i,
-        compose(matrix, pose, SIZE.airliner * zoom),
+      meshes[slot.kind].setMatrixAt(
+        slot.index,
+        compose(matrix, pose, SIZE[slot.kind] * zoom),
       )
       const n = planeTrail(plane, scratch.plane)
       air.add(scratch.plane, n, CONTRAIL, 0.55 * pose.scale)

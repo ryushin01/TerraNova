@@ -105,8 +105,8 @@ export const MESSAGES = {
   // 항공·선박 운항
   'traffic.heading': ['운항', 'Traffic'],
   'traffic.summary': [
-    '여객기 {flights}편 · 선박 {ships}척',
-    '{flights} flights · {ships} ships',
+    '여객기 {flights}편 · 화물기 {cargo}편 · 선박 {ships}척',
+    '{flights} passenger flights · {cargo} cargo flights · {ships} ships',
   ],
   'traffic.rerouted': ['우회 {count}편', '{count} rerouted'],
   'traffic.cancelled': ['결항 {count}편', '{count} cancelled'],
@@ -240,10 +240,74 @@ export const MESSAGES = {
   'mil.formation.diamond': ['다이아몬드', 'Diamond'],
   'mil.formation.circular': ['원형 진형', 'Circular formation'],
   'mil.formation.column': ['종렬 진형', 'Column'],
+  'mil.formation.wedge': ['V자(쐐기)', 'Wedge (V)'],
+  'mil.formation.echelon': ['에셜론', 'Echelon'],
+  'mil.formation.arrow': ['큰 화살', 'Big arrow'],
+  'mil.formation.break': ['분산(브레이크)', 'Bomb burst'],
+  'mil.formation.wall': ['두 줄 횡대', 'Wall (two lines abreast)'],
+  'mil.formation.refuel-wait': ['급유 대기', 'Refueling: waiting'],
+  'mil.formation.refuel-contact': ['급유 중', 'Refueling: in contact'],
+  // 훈련 장면
+  'ex.heading': ['훈련 장면', 'Exercise scenes'],
+  'ex.intro': [
+    '켜면 지구에 훈련 장면이 나타납니다. 화산재나 강한 태양 폭풍이 닿으면 비행을 멈추고, 태풍이 다가오면 훈련 해역을 옮기며, 곡예 비행은 낮에만 합니다. 기종은 일반 유형이고 상표·도장·로고는 넣지 않았습니다.',
+    'Turn a scene on to show it on the globe. Flights stop when volcanic ash or a strong solar storm reaches them, the exercise moves away from an approaching typhoon, and the aerobatic team flies only in daylight. Aircraft are generic types without trademarks, liveries or logos.',
+  ],
+  'ex.korea.desc': [
+    '곡예 비행 편대(훈련기 8기, 꼬리 연막)와 4개 기종 8기 혼성 전투기 편대가 V자·다이아몬드·횡대·큰 화살·분산으로 대형을 바꿉니다.',
+    'An aerobatic team (8 trainers trailing smoke) and a mixed 8-ship fighter formation of four types change between wedge, diamond, line abreast, big arrow and bomb burst.',
+  ],
+  'ex.pacific.desc': [
+    '항모 전단(호위함 포함 7척)과 갑판에서 떠 꽃잎 모양으로 정찰하는 헬기, 전투기 8기·조기경보기·공중급유기 편대, 스텔스 폭격기와 전투기 편대가 함께 움직입니다.',
+    'A carrier group (7 ships with escorts), helicopters launching from the deck on a cloverleaf patrol, an 8-ship fighter package, early-warning and tanker formations, and a stealth bomber with fighters.',
+  ],
+  'ex.compact': [
+    '작은 화면에서는 기체 수와 연막을 줄여 그립니다.',
+    'Small screens draw fewer aircraft and shorter smoke.',
+  ],
+  'ex.statusHeading': ['훈련', 'Exercises'],
+  'ex.none': ['켜 둔 훈련 장면 없음', 'No exercise scene on'],
+  'ex.short': [
+    '훈련 {scenes}개 · 항공기 {planes}기 · 함정 {ships}척 · 헬기 {helos}기',
+    '{scenes} exercises · {planes} aircraft · {ships} ships · {helos} helicopters',
+  ],
+  'ex.scene': ['{name}: {details}', '{name}: {details}'],
+  'ex.planes': ['항공기 {n}기', '{n} aircraft'],
+  'ex.ships': ['함정 {n}척', '{n} ships'],
+  'ex.formationOf': ['{name} {formation}', '{name}: {formation}'],
+  'ex.changing': ['{from} → {to}', '{from} → {to}'],
+  'ex.helo.deck': ['헬기 갑판 대기', 'helicopter on deck'],
+  'ex.helo.lift': ['헬기 이륙 중', 'helicopter lifting off'],
+  'ex.helo.patrol': ['헬기 정찰 중', 'helicopter on patrol'],
+  'ex.helo.return': ['헬기 귀환 중', 'helicopter returning'],
+  'ex.helo.land': ['헬기 착함 중', 'helicopter landing'],
+  'ex.hold.ash': ['화산재로 비행 중단', 'flights stopped by volcanic ash'],
+  'ex.hold.solar': [
+    '강한 태양 폭풍(위성 항법·통신 장애)으로 비행 중단',
+    'flights stopped by a strong solar storm (navigation and communication outages)',
+  ],
+  'ex.display.night': [
+    '밤이라 곡예 비행 쉼',
+    'aerobatics paused for the night',
+  ],
+  'ex.display.storm': [
+    '태풍으로 곡예 비행 취소',
+    'aerobatics cancelled for the typhoon',
+  ],
+  'ex.heloHold.storm': [
+    '태풍으로 헬기 갑판 대기',
+    'helicopters held on deck for the typhoon',
+  ],
+  'ex.shifted': [
+    '태풍을 피해 훈련 해역을 옮김',
+    'exercise moved away from the typhoon',
+  ],
+  'ex.changed': ['훈련 변화: {list}', 'Exercise update: {list}'],
+  'ex.resumed': ['{name} 정상 진행', '{name} back to normal'],
   'mil.scaleHeading': ['표시 배율', 'Display scale'],
   'mil.scale': [
-    '위치·속도는 실제 단위로 계산합니다. 시간: 위성·항공 화면 1초 = 실제 2분, 함선 화면 1초 = 실제 30분. 모형 크기: 항공기 약 12,700배, 함선 약 1,300배, 위성은 크기와 상관없이 같은 크기. 대형·진형 간격 150배. 위성 고도는 로그 눈금으로 줄였습니다(방향·주기는 실제). 훈련 경로의 선회 반지름도 보이도록 크게 잡았습니다.',
-    'Positions and speeds are computed in real units. Time: 1 s on screen = 2 min for satellites and aircraft, 30 min for ships. Model size: aircraft about 12,700×, ships about 1,300×, satellites drawn at a fixed size. Formation spacing 150×. Satellite altitude uses a log scale (direction and period are real). Training-track turn radii are also enlarged to be visible.',
+    '위치·속도는 실제 단위로 계산합니다. 시간: 위성·항공 화면 1초 = 실제 2분, 함선 화면 1초 = 실제 30분. 모형 크기: 항공기 약 12,700배, 함선 약 1,300배, 위성은 크기와 상관없이 같은 크기. 대형·진형 간격 150배(곡예 편대도 같은 간격이라 실제 수 m보다 훨씬 넓음). 위성 고도는 로그 눈금으로 줄였습니다(방향·주기는 실제). 훈련 경로의 선회 반지름도 보이도록 크게 잡았습니다.',
+    'Positions and speeds are computed in real units. Time: 1 s on screen = 2 min for satellites and aircraft, 30 min for ships. Model size: aircraft about 12,700×, ships about 1,300×, satellites drawn at a fixed size. Formation spacing 150× (the aerobatic team uses the same spacing, far wider than its real few metres). Satellite altitude uses a log scale (direction and period are real). Training-track turn radii are also enlarged to be visible.',
   ],
   'mil.summary': [
     '위성 {sats}기 · 전투기 편대 {flights}개({planes}기) · 함대 {fleets}개({ships}척)',

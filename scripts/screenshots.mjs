@@ -317,9 +317,10 @@ const panel = (page, name) => page.getByRole('tabpanel', { name })
   // 고른 개체의 정보 카드가 보이게 제어판을 내림
   const pick = async (id) => {
     await picker.selectOption(id)
+    // 0: 머리말, 1: 훈련 장면, 2: 고른 개체 정보 카드
     await panel(page, '위성·군사')
       .getByRole('region')
-      .nth(1)
+      .nth(2)
       .scrollIntoViewIfNeeded()
   }
   await pick('fleet-csg')
@@ -332,6 +333,31 @@ const panel = (page, name) => page.getByRole('tabpanel', { name })
   for (let i = 0; i < 5; i++)
     await page.getByRole('button', { name: '축소' }).click()
   await shot(page, 'military-orbits', 6000)
+  await context.close()
+}
+
+// 훈련 장면: 대한민국 상공 곡예 비행(한국 정오, 연막), 태평양 연합 훈련(하와이 정오, 항모 전단·헬기·급유)
+{
+  const { page, context } = await open({ utc: 3 })
+  await page.getByRole('button', { name: '자동 회전' }).click()
+  await page.getByRole('button', { name: '지점' }).click()
+  await page.getByRole('button', { name: '항공·선박' }).click()
+  await tab(page, '위성·군사')
+  const military = panel(page, '위성·군사')
+  const picker = military.getByRole('combobox', {
+    name: '위성·편대·함대 고르기',
+  })
+  await picker.selectOption('ex-aerobatic')
+  await military
+    .getByRole('region', { name: '훈련 장면' })
+    .scrollIntoViewIfNeeded()
+  for (let i = 0; i < 3; i++)
+    await page.getByRole('button', { name: '확대' }).click()
+  await shot(page, 'exercise-korea', 6000)
+  await page.locator('input[type="range"][max="23.75"]').fill('22')
+  await page.evaluate(() => document.activeElement?.blur())
+  await picker.selectOption('ex-csg')
+  await shot(page, 'exercise-pacific', 8000)
   await context.close()
 }
 

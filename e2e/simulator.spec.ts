@@ -547,6 +547,27 @@ test.describe('설치와 지점 정보', () => {
     await expect(summary).toHaveCount(0)
   })
 
+  test('훈련 장면: 레이블 있는 체크 상자로 끄고 켜고, 지구 아래 요약과 진행 목록이 바뀐다', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await expect(
+      page.getByText('훈련 2개 · 항공기 36기 · 함정 7척 · 헬기 2기'),
+    ).toBeVisible()
+    await page.getByRole('tab', { name: '위성·군사' }).click()
+    const panel = page.getByRole('tabpanel', { name: '위성·군사' })
+    const pacific = panel.getByRole('checkbox', { name: '태평양 연합 훈련' })
+    await expect(pacific).toBeChecked()
+    await pacific.uncheck()
+    await expect(
+      page.getByText('훈련 1개 · 항공기 16기 · 함정 0척 · 헬기 0기'),
+    ).toBeVisible()
+    const list = panel.getByRole('list', { name: '훈련' })
+    await expect(list).toContainText('대한민국 상공 공군 편대 비행')
+    await expect(list).not.toContainText('태평양 연합 훈련')
+  })
+
   test('지점을 고르면 정보 카드가 나온다', async ({ page }) => {
     await page.goto('/')
     await page

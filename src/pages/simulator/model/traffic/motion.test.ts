@@ -40,9 +40,9 @@ const km = (a: Vec3, b: Vec3) =>
 describe('운항 움직임', () => {
   beforeEach(() => useWorld.getState().reset())
 
-  it('여객기 30대·배 11척·전투기 4대를 만든다', () => {
+  it('항공기 37대(여객기 30·초대형 여객기 3·화물기 3·초대형 수송기 1)·배 11척·전투기 4대를 만든다', () => {
     const traffic = createTraffic()
-    expect(traffic.planes).toHaveLength(30)
+    expect(traffic.planes).toHaveLength(37)
     expect(traffic.ships).toHaveLength(11)
     expect(traffic.fighters).toHaveLength(4)
   })

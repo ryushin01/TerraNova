@@ -1,4 +1,12 @@
 import { useEffect, useId, useState } from 'react'
+import {
+  formationKey,
+  useExerciseReports,
+  useHoldText,
+  useSceneText,
+} from '../globe/ExerciseStatus'
+import { EXERCISES, EXERCISE_IDS } from '../../model/military/exercise'
+import type { ExerciseId } from '../../model/military/exercise'
 import { formatNumber } from '@/shared/lib'
 import { SelectField, StatusMessage } from '@/shared/ui'
 import {
@@ -27,7 +35,6 @@ import {
 import { AIRCRAFT, SHIPS } from '../../model/military/units'
 import type { ShipClass } from '../../model/military/units'
 import { useT } from '../i18n'
-import type { MessageKey } from '../i18n'
 
 /** 패널의 지금 값(고도·대형)은 1초마다 다시 읽음 */
 function useMilitaryTime() {
@@ -86,7 +93,7 @@ function useFacts(unit: MilitaryUnit, screenSec: number) {
     return { facts, status }
   }
   const drill = groupDrill(unit.group, screenSec)
-  const name = (f: string) => t(`mil.formation.${f}` as MessageKey)
+  const name = (f: string) => t(formationKey(f))
   status =
     drill.u > 0
       ? t('mil.changing', { from: name(drill.from), to: name(drill.to) })
@@ -151,7 +158,12 @@ function UnitCard({ unit }: { unit: MilitaryUnit }) {
   const { t, pick } = useT()
   const id = useId()
   const screenSec = useMilitaryTime()
-  const visible = useMilitary((s) => s.enabled && s.layers[unit.layer])
+  const visible = useMilitary(
+    (s) =>
+      s.enabled &&
+      s.layers[unit.layer] &&
+      (!unit.exercise || s.exercises[unit.exercise]),
+  )
   const { facts, status } = useFacts(unit, screenSec)
   return (
     <section
@@ -176,6 +188,88 @@ function UnitCard({ unit }: { unit: MilitaryUnit }) {
         ))}
       </dl>
       {unit.kind !== 'satellite' ? <StatusMessage message={status} /> : null}
+    </section>
+  )
+}
+
+const SCENE_DESC: Record<ExerciseId, 'ex.korea.desc' | 'ex.pacific.desc'> = {
+  korea: 'ex.korea.desc',
+  pacific: 'ex.pacific.desc',
+}
+
+/** 훈련 장면 켜기·끄기와 지금 진행 요약. 재해로 멈추거나 옮기면 상태로 알림 */
+function ExerciseSection() {
+  const { t, pick } = useT()
+  const id = useId()
+  const enabled = useMilitary((s) => s.enabled)
+  const exercises = useMilitary((s) => s.exercises)
+  const setExercise = useMilitary((s) => s.setExercise)
+  const reports = useExerciseReports()
+  const holds = useHoldText()
+  const sceneText = useSceneText()
+
+  // 멈춤·옮김이 바뀔 때만 알림 (1초마다 바뀌는 대형·헬기 단계는 알리지 않음)
+  const holdKey = reports
+    .map((r) => (r.on ? holds(r).join(' · ') : '-'))
+    .join('|')
+  const [seen, setSeen] = useState(holdKey)
+  const [announce, setAnnounce] = useState('')
+  if (seen !== holdKey) {
+    const before = seen.split('|')
+    const changed = reports.flatMap((r, k) => {
+      const now = r.on ? holds(r).join(' · ') : '-'
+      if (!r.on || now === before[k]) return []
+      return [
+        now
+          ? `${pick(r.name)}: ${now}`
+          : t('ex.resumed', { name: pick(r.name) }),
+      ]
+    })
+    setSeen(holdKey)
+    if (changed.length > 0)
+      setAnnounce(t('ex.changed', { list: changed.join(', ') }))
+  }
+
+  return (
+    <section aria-labelledby={`${id}-ex`} className="grid gap-2">
+      <h3 id={`${id}-ex`} className="label-caps">
+        {t('ex.heading')}
+      </h3>
+      <p className="text-xs leading-relaxed text-muted">{t('ex.intro')}</p>
+      <fieldset className="grid gap-1" disabled={!enabled}>
+        <legend className="sr-only">{t('ex.heading')}</legend>
+        {EXERCISE_IDS.map((scene) => (
+          <div key={scene} className="grid gap-0.5">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ice">
+              <input
+                type="checkbox"
+                checked={exercises[scene]}
+                onChange={(event) => setExercise(scene, event.target.checked)}
+                aria-describedby={`${id}-${scene}-desc`}
+                className="size-5 accent-accent"
+              />
+              {pick(EXERCISES[scene].name)}
+            </label>
+            <p id={`${id}-${scene}-desc`} className="pl-7 text-xs text-muted">
+              {t(SCENE_DESC[scene])}
+            </p>
+          </div>
+        ))}
+      </fieldset>
+      <ul
+        className="grid gap-1 text-sm text-ice"
+        aria-label={t('ex.statusHeading')}
+      >
+        {reports.some((r) => r.on) ? (
+          reports
+            .filter((r) => r.on)
+            .map((r) => <li key={r.id}>{sceneText(r)}</li>)
+        ) : (
+          <li className="text-muted">{t('ex.none')}</li>
+        )}
+      </ul>
+      <p className="text-xs text-muted">{t('ex.compact')}</p>
+      <StatusMessage message={announce} />
     </section>
   )
 }
@@ -240,6 +334,8 @@ export function MilitaryPanel() {
         </div>
       </fieldset>
 
+      <ExerciseSection />
+
       <SelectField
         label={t('mil.pick')}
         value={selectedId ?? ''}
@@ -250,7 +346,9 @@ export function MilitaryPanel() {
           ...MILITARY_UNITS.map((u) => ({
             value: u.id,
             label: pick(u.name),
-            group: t(GROUP_LABEL[u.layer]),
+            group: u.exercise
+              ? pick(EXERCISES[u.exercise].name)
+              : t(GROUP_LABEL[u.layer]),
           })),
         ]}
       />
