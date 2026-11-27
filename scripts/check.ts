@@ -50,8 +50,10 @@ export function parseArgs(argv: readonly string[]): {
   const split = argv.indexOf('--')
   const before = split === -1 ? argv : argv.slice(0, split)
   const after = split === -1 ? [] : argv.slice(split + 1)
-  const names = before.filter((arg) => !arg.startsWith('-'))
-  const passthrough = [...before.filter((arg) => arg.startsWith('-')), ...after]
+  // -로 시작하거나 경로(/)인 인자는 명령에 넘김 (예: e2e/offline.spec.ts, --shard=1/2)
+  const forwarded = (arg: string) => arg.startsWith('-') || arg.includes('/')
+  const names = before.filter((arg) => !forwarded(arg))
+  const passthrough = [...before.filter(forwarded), ...after]
   const unknown = names.filter((name) => !isStage(name))
   if (unknown.length > 0)
     throw new Error(

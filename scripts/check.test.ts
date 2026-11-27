@@ -22,6 +22,13 @@ describe('check 스크립트 인자', () => {
     })
   })
 
+  it('경로 인자(테스트 파일)도 넘긴다', () => {
+    expect(parseArgs(['e2e', 'e2e/simulator.spec.ts', '--shard=1/2'])).toEqual({
+      stages: ['e2e'],
+      passthrough: ['e2e/simulator.spec.ts', '--shard=1/2'],
+    })
+  })
+
   it('모르는 단계는 거부한다', () => {
     expect(() => parseArgs(['deploy'])).toThrow(/모르는 단계: deploy/)
   })

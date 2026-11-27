@@ -104,14 +104,23 @@ jobs:
           retention-days: 1
 
   e2e:
-    name: E2E (${{ matrix.shard }}/3)
+    name: E2E (${{ matrix.name }})
     needs: [changes, build]
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # 시험 수가 아니라 걸리는 시간으로 나눔 (3D를 그리는 앱 시험은 무겁고, 스토리 시각 비교는 가벼움)
       matrix:
-        shard: [1, 2, 3]
+        include:
+          - name: 오프라인
+            args: e2e/offline.spec.ts
+          - name: 시뮬레이터 1/2
+            args: e2e/simulator.spec.ts --shard=1/2
+          - name: 시뮬레이터 2/2
+            args: e2e/simulator.spec.ts --shard=2/2
+          - name: 시각 회귀·프레임
+            args: e2e/visual.spec.ts e2e/frames.spec.ts e2e/no-webgl.spec.ts
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -122,16 +131,24 @@ jobs:
           path: dist/
       # 화면 폭별 넘침, 접근성(axe), 키보드, 시뮬레이션 흐름, 오프라인(첫 방문·설치 뒤 다시 방문),
       # 시각 회귀(주요 화면·Storybook), 3D 프레임 기록
-      - run: pnpm check e2e --shard=${{ matrix.shard }}/3
+      - run: pnpm check e2e ${{ matrix.args }}
+        env:
+          UPDATE_SNAPSHOTS: missing
+      # 임시: 처음 만든 기준 이미지 받기 (병합 전에 지움)
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.name == '시각 회귀·프레임'
+        with:
+          name: visual-baseline
+          path: e2e/visual.spec.ts-snapshots/
+          retention-days: 1
       # 실패할 때만 리포트와 시각 회귀 차이 이미지(test-results의 *-diff.png·*-actual.png)
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ strategy.job-index }}
           path: |
             playwright-report/
             test-results/
-            e2e/*-snapshots/
           retention-days: 7
 
   lighthouse:
@@ -183,7 +200,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup
       - run: pnpm build && mv dist dist-after
-      - run: git checkout origin/main -- src/pages/simulator/ui/SimulatorPage.tsx && pnpm build && mv dist dist-before
+      - run: git checkout origin/main -- src/pages/simulator/ui/globe/GlobeViewport.tsx && pnpm build && mv dist dist-before
       - run: |
           for i in 1 2 3 4 5; do
             for v in before after; do
