@@ -21,6 +21,7 @@ export default [
     ignores: [
       'eslint.config.js',
       'prettier.config.js',
+      '.size-limit.js',
       'scripts/**',
       'public/**',
       'src/routeTree.gen.ts',

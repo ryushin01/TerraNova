@@ -1,0 +1,19 @@
+name: Chromium
+description: 스토리 테스트·E2E가 쓰는 Playwright Chromium. 브라우저는 Playwright 버전별로 캐시하고, 시스템 의존성만 매번 설치
+runs:
+  using: composite
+  steps:
+    - id: version
+      run: echo "playwright=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      shell: bash
+    - id: cache
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.version.outputs.playwright }}-chromium
+    - if: steps.cache.outputs.cache-hit != 'true'
+      run: pnpm exec playwright install --with-deps chromium
+      shell: bash
+    - if: steps.cache.outputs.cache-hit == 'true'
+      run: pnpm exec playwright install-deps chromium
+      shell: bash

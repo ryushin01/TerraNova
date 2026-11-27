@@ -41,11 +41,15 @@ pnpm dev   # http://localhost:3000
 | `pnpm typecheck`                    | TypeScript 7 타입 검사                                             |
 | `pnpm test`                         | 단위·컴포넌트(jsdom, 3D 장면 그래프 포함)                          |
 | `pnpm test:storybook`               | 모든 스토리를 Chromium에서 렌더링 + `play` + axe(위반 시 실패)     |
+| `pnpm test:coverage`                | 단위 + 스토리(브라우저 모드) 커버리지, 로직 80%·전체 기준선        |
+| `pnpm size`                         | 코드 묶음 예산(size-limit, `.size-limit.js`), 먼저 빌드            |
 | `pnpm build` / `pnpm build:all`     | 사이트 빌드(`dist/client`) / 사이트 + Storybook                    |
 | `pnpm test:e2e`                     | 프로덕션 빌드 E2E(넘침·axe·키보드·흐름·오프라인·404), 먼저 빌드    |
 | `pnpm lighthouse`                   | 접근성 ≥ 95, 권장사항·SEO ≥ 90, CLS ≤ 0.1은 실패, 성능·용량은 경고 |
 
-- CI(`.github/workflows/ci.yml`, PR·main 푸시) 순서: `lint` → `lint:fsd` → `format:check` → `typecheck` → `test` → Chromium 설치 → `test:storybook` → `build:all` → `test:e2e` → `lighthouse`.
+- **`pnpm check`**(`scripts/check.ts`)가 CI와 같은 검사를 한 번에 돕니다: `static`(lint·lint:fsd·format:check·typecheck) → `test`(test:coverage·요약 표) → `build`(build:all·size) → `e2e`(test:e2e) → `lighthouse`. 단계만 고르려면 `pnpm check static build`.
+- CI(`.github/workflows/ci.yml`, PR·main 푸시)도 일마다 `pnpm check <단계>`를 부릅니다. 정적 검사·커버리지·빌드가 나란히 돌고, 빌드 결과(dist)를 E2E(3개로 나눔, `--shard`)와 Lighthouse가 다시 씁니다. 필수 검사 이름 `Lint · Typecheck · Test · Build · E2E`는 모든 일을 모으는 마지막 일입니다(이름을 바꾸면 브랜치 보호도 바꿔야 함). 문서만 바뀌면 정적 검사만 돕니다. pnpm 저장소·Playwright Chromium·Vite·Storybook 캐시를 씁니다(원격 캐시 없음). 실패할 때만 리포트·차이 이미지를 7일 올립니다.
+- 시각 회귀(`e2e/visual.spec.ts`): 기준 이미지는 Linux CI 결과물(`e2e/visual.spec.ts-snapshots/*-linux.png`)이고 다른 OS에서는 건너뜁니다. 화면을 바꿨으면 CI 실패 리포트의 `*-actual.png`를 같은 이름으로 커밋합니다.
 - 스토리 테스트와 E2E는 SwiftShader(소프트웨어 WebGL)로 돕니다. 처음 한 번 `pnpm exec playwright install chromium`.
 - 커밋 훅(husky 등)은 없으므로 PR 전에 위 검사를 직접 돌립니다.
 - 오프라인: `e2e/offline.spec.ts`가 첫 방문(서비스 워커를 막고 localhost 밖 요청을 모두 끊음)과 설치 뒤 다시 방문(`setOffline`)에서 재해 8종·구조물·정책·미션·훈련 장면·오늘의 지구·공유 링크·영어·모바일·404가 내용과 함께 뜨고 axe를 통과하며 외부 요청이 0건인지, `data/today.json`이 끊기거나 이상하면 내장 스냅숏(`api/today-snapshot.json`)과 `role="status"` 안내가 나오는지 봅니다. 새 화면·상태를 더하면 여기에도 더합니다. 스냅숏은 Pages 배포 워크플로가 매번 함께 갱신합니다(수동으로는 `node scripts/fetch-today.ts src/pages/simulator/api/today-snapshot.json`).

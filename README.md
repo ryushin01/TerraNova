@@ -1,7 +1,7 @@
 # TerraNova - 지구 환경·재해 대응 시뮬레이터
 
 [![CI](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml/badge.svg)](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml)
-![version](https://img.shields.io/badge/version-1.8.1-00a1ff)
+![version](https://img.shields.io/badge/version-1.8.2-00a1ff)
 
 3D 지구 위에서 해수면 상승, 화산 분화, 쓰나미, 지진, 소행성 충돌, 태양 폭풍, 산불·가뭄을 일으키고 해협 댐·우주 차양·행성 방위 요격망 같은 거대 구조물로 막아 보는 웹 시뮬레이터입니다. 실제 궤도 역학으로 도는 군사·민간 인공위성과 훈련하는 전투기 편대·함대, 대한민국 상공 곡예 비행과 태평양 연합 훈련 장면, 초대형 여객기·화물기도 함께 움직입니다.
 
@@ -117,19 +117,20 @@ pnpm install
 pnpm dev    # http://localhost:3000
 ```
 
-| 명령                                   | 설명                                                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `pnpm build` / `pnpm preview`          | 정적 사이트 빌드(`dist/client`) / 빌드 결과 실행                                                       |
-| `pnpm build:all`                       | 사이트와 Storybook을 함께 빌드 (하위 경로는 `BASE_PATH=/TerraNova/`)                                   |
-| `pnpm lint` / `lint:fsd` / `typecheck` | ESLint / FSD 구조 검사 / 타입 검사                                                                     |
-| `pnpm test`                            | 단위·컴포넌트 테스트 (jsdom, 3D 장면 포함)                                                             |
-| `pnpm test:storybook`                  | 모든 스토리를 Chromium에서 렌더링하고 접근성 검사 (처음 한 번 `pnpm exec playwright install chromium`) |
-| `pnpm test:e2e`                        | 프로덕션 빌드 E2E·접근성 검사 (먼저 `build` 필요)                                                      |
-| `pnpm lighthouse`                      | Lighthouse CI 점수 검사 (먼저 `build` 필요)                                                            |
-| `pnpm storybook`                       | Storybook 개발 서버 (`http://localhost:6006`)                                                          |
-| `pnpm poster`                          | 지구본 정지 이미지 다시 찍기 (Storybook을 띄운 뒤)                                                     |
-| `pnpm fonts`                           | 한글 웹 폰트 다시 만들기 (화면 글자를 바꾼 뒤)                                                         |
-| `pnpm screenshots`                     | README 화면 다시 찍기 (`build:all` 뒤 `preview`를 띄운 다음 `BASE_URL` 지정)                           |
+| 명령                                   | 설명                                                                                                            |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm build` / `pnpm preview`          | 정적 사이트 빌드(`dist/client`) / 빌드 결과 실행                                                                |
+| `pnpm build:all`                       | 사이트와 Storybook을 함께 빌드 (하위 경로는 `BASE_PATH=/TerraNova/`)                                            |
+| `pnpm lint` / `lint:fsd` / `typecheck` | ESLint / FSD 구조 검사 / 타입 검사                                                                              |
+| `pnpm test`                            | 단위·컴포넌트 테스트 (jsdom, 3D 장면 포함)                                                                      |
+| `pnpm test:storybook`                  | 모든 스토리를 Chromium에서 렌더링하고 접근성 검사 (처음 한 번 `pnpm exec playwright install chromium`)          |
+| `pnpm test:e2e`                        | 프로덕션 빌드 E2E·접근성 검사 (먼저 `build` 필요)                                                               |
+| `pnpm lighthouse`                      | Lighthouse CI 점수 검사 (먼저 `build` 필요)                                                                     |
+| `pnpm check`                           | CI와 같은 검사를 한 번에 (정적 → 커버리지 → 빌드·예산 → E2E → Lighthouse, `pnpm check static build`처럼 고르기) |
+| `pnpm storybook`                       | Storybook 개발 서버 (`http://localhost:6006`)                                                                   |
+| `pnpm poster`                          | 지구본 정지 이미지 다시 찍기 (Storybook을 띄운 뒤)                                                              |
+| `pnpm fonts`                           | 한글 웹 폰트 다시 만들기 (화면 글자를 바꾼 뒤)                                                                  |
+| `pnpm screenshots`                     | README 화면 다시 찍기 (`build:all` 뒤 `preview`를 띄운 다음 `BASE_URL` 지정)                                    |
 
 ## 프로젝트 구조
 
