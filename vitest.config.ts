@@ -30,11 +30,12 @@ export default defineConfig({
       reporter: ['text-summary', 'json-summary', 'html'],
       reportsDirectory: 'coverage',
       thresholds: {
-        // 전체 기준선: 1.8.2에서 CI로 잰 합친 값(줄 94.88·문장 94.11·함수 94.79·분기 83.97%)의 소수 첫째 자리 버림
+        // 전체 기준선: 1.8.2에서 CI로 다섯 번 잰 합친 값(줄 94.88·문장 94.09~94.11·함수 94.79·분기 83.93~84.02%).
+        // 스토리의 시점에 따라 문장·분기 한두 개가 실행되거나 안 되므로 그 흔들림(약 0.1%)만큼 내려 둠
         lines: 94.8,
-        statements: 94.1,
+        statements: 94.0,
         functions: 94.7,
-        branches: 83.9,
+        branches: 83.8,
         'src/pages/simulator/model/world/**': LOGIC,
         'src/pages/simulator/model/traffic/**': LOGIC,
         'src/pages/simulator/model/today/**': LOGIC,
