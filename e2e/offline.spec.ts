@@ -239,36 +239,34 @@ test.describe('오프라인 첫 방문', () => {
       .inputValue()
     expect(link).toContain('?s=')
 
-    // 공유 링크: 정지 이미지 없이 바로 3D, 같은 시나리오
-    const shared = await context.newPage()
-    const sharedErrors = collectErrors(shared)
-    await shared.goto(link)
-    await expect(shared.locator('canvas')).toBeVisible({ timeout: 60_000 })
+    // 공유 링크: 정지 이미지 없이 바로 3D, 같은 시나리오.
+    // 같은 탭에서 엶 (탭을 하나 더 열면 SwiftShader에서 두 번째 WebGL 컨텍스트를 만들지 못하는 일이 있음)
+    await page.goto(link)
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 60_000 })
     await expect(
-      shared.getByRole('slider', { name: '해수면 (2020년 대비)' }),
+      page.getByRole('slider', { name: '해수면 (2020년 대비)' }),
     ).toHaveValue('22')
     await expect(
-      shared
+      page
         .getByRole('list', { name: '사건 기록' })
         .getByRole('listitem')
         .first(),
     ).toContainText('공유 링크의 시나리오를 불러왔습니다')
-    await expectAccessible(shared, '공유 링크')
+    await expectAccessible(page, '공유 링크')
 
     // 영어
-    await shared.getByRole('button', { name: 'English' }).click()
-    await expect(shared.locator('html')).toHaveAttribute('lang', 'en')
+    await page.getByRole('button', { name: 'English' }).click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await expect(
-      shared.getByRole('heading', { name: 'Earth Control' }),
+      page.getByRole('heading', { name: 'Earth Control' }),
     ).toBeVisible()
-    await shared.getByRole('tab', { name: 'Today' }).click()
+    await page.getByRole('tab', { name: 'Today' }).click()
     await expect(
-      shared.getByRole('tabpanel', { name: 'Today' }).getByRole('listitem'),
+      page.getByRole('tabpanel', { name: 'Today' }).getByRole('listitem'),
     ).not.toHaveCount(0)
-    await expectAccessible(shared, 'English')
-    await shared.getByRole('button', { name: '한국어' }).click()
-    await expect(shared.locator('html')).toHaveAttribute('lang', 'ko')
-    await shared.close()
+    await expectAccessible(page, 'English')
+    await page.getByRole('button', { name: '한국어' }).click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
 
     // 없는 주소
     await page.goto('/no-such-page')
@@ -294,7 +292,6 @@ test.describe('오프라인 첫 방문', () => {
 
     expect(blocked).toEqual([])
     expect(errors).toEqual([])
-    expect(sharedErrors).toEqual([])
   })
 
   test('오늘의 지구 자료 파일까지 받지 못하면 넣어 둔 스냅숏으로 보여 주고 상태로 알린다', async ({

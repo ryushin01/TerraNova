@@ -8,9 +8,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  // 시각 회귀 기준 이미지는 Linux CI 결과물로만 만듦. CI에서는 없는 기준을 새로 쓰지 않고 실패시켜
-  // 실패 리포트(test-results의 *-actual.png)를 내려받아 커밋함 (재시도가 처음 쓴 이미지와 비교해 통과하지 않게)
-  updateSnapshots: process.env.CI ? 'none' : 'missing',
+  // 시각 회귀 기준 이미지는 Linux CI 결과물로만 만듦. 없는 기준은 새로 쓰고 실패시키므로(시각 회귀는 재시도 없음)
+  // CI 실패 산출물(playwright-report-N의 e2e/*-snapshots/)을 내려받아 커밋함
+  updateSnapshots: 'missing',
   expect: {
     toHaveScreenshot: {
       animations: 'disabled',

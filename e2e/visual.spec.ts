@@ -15,6 +15,9 @@ test.skip(
   '기준 이미지는 Linux CI 결과물로만 비교합니다',
 )
 
+// 같은 환경에서는 결과가 같으므로 재시도하지 않음 (재시도가 처음 쓴 기준 이미지와 비교해 통과하지 않게)
+test.describe.configure({ retries: 0 })
+
 const NOW = new Date('2026-11-20T03:00:00Z')
 
 const VIEWPORTS = {

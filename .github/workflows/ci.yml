@@ -131,6 +131,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            e2e/*-snapshots/
           retention-days: 7
 
   lighthouse:
@@ -188,7 +189,7 @@ jobs:
             for v in before after; do
               rm -rf .lighthouseci
               pnpm exec lhci collect --config=lighthouserc.cjs --staticDistDir=./dist-$v/client --numberOfRuns=1 > /dev/null
-              node -e "const fs=require('fs');const f=fs.readdirSync('.lighthouseci').find(n=>n.startsWith('lhr-'));const r=JSON.parse(fs.readFileSync('.lighthouseci/'+f));const a=r.audits;console.log('$v', Math.round(a['largest-contentful-paint'].numericValue), Math.round(a['first-contentful-paint'].numericValue), Math.round(a['total-blocking-time'].numericValue), Math.round(r.categories.performance.score*100))" | tee -a lcp.txt
+              node -e "const fs=require('fs');const f=fs.readdirSync('.lighthouseci').find(n=>n.startsWith('lhr-')&&n.endsWith('.json'));const r=JSON.parse(fs.readFileSync('.lighthouseci/'+f));const a=r.audits;console.log('$v', Math.round(a['largest-contentful-paint'].numericValue), Math.round(a['first-contentful-paint'].numericValue), Math.round(a['total-blocking-time'].numericValue), Math.round(r.categories.performance.score*100), a['cumulative-layout-shift'].numericValue.toFixed(3))" | tee -a lcp.txt
             done
           done
-          node -e "const l=require('fs').readFileSync('lcp.txt','utf8').trim().split('\n').map(s=>s.split(' '));for(const v of ['before','after']){const x=l.filter(r=>r[0]===v);const med=i=>x.map(r=>+r[i]).sort((a,b)=>a-b)[Math.floor(x.length/2)];console.log(v,'LCP',med(1),'FCP',med(2),'TBT',med(3),'perf',med(4))}" | tee -a "$GITHUB_STEP_SUMMARY"
+          node -e "const l=require('fs').readFileSync('lcp.txt','utf8').trim().split('\n').map(s=>s.split(' '));for(const v of ['before','after']){const x=l.filter(r=>r[0]===v);const med=i=>x.map(r=>+r[i]).sort((a,b)=>a-b)[Math.floor(x.length/2)];console.log(v,'LCP',med(1),'FCP',med(2),'TBT',med(3),'perf',med(4),'CLS',x.map(r=>r[5]).join('/'))}" | tee -a "$GITHUB_STEP_SUMMARY"

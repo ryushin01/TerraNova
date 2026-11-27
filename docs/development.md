@@ -162,6 +162,9 @@
 | `pnpm test:e2e`        | 프로덕션 빌드에서 첫 화면 오류, 정지 이미지 → 3D 전환(상호작용·5초 뒤·공유 링크), WebGL 없는 브라우저의 대체 화면, 390·768·1440px 가로 넘침, axe(WCAG 2.2 AA), 본문 바로가기·탭·지구본 키보드, 해수면·건설·쓰나미·분화·소행성·태양 폭풍·산불·가뭄·재생 흐름, 소행성·태양 폭풍 미션, 공유 링크로 열기, 탭마다 axe 검사, 404(서버 렌더링·SPA 셸), 서비스 워커 캐시 버전, 공유 미리보기 메타 |
 | `pnpm build-storybook` | 모든 스토리 빌드                                                                                                                                                                                                                                                                                                                                                                          |
 | `pnpm lighthouse`      | Lighthouse CI: 접근성 ≥ 95, 권장사항·SEO ≥ 90, CLS ≤ 0.1은 실패, 성능·LCP·용량은 경고                                                                                                                                                                                                                                                                                                     |
+| `pnpm test:coverage`   | 단위(jsdom)와 스토리(브라우저 모드)를 한 번에 돌린 V8 커버리지. 로직 계층(`model/world`·`model/traffic`·`model/today`)은 80%, 전체는 `vitest.config.ts`의 기준선 아래로 내려가면 실패. `pnpm coverage:summary`가 표로 찍고 CI에서는 실행 요약에 남김                                                                                                                                      |
+| `pnpm size`            | size-limit(`.size-limit.js`): 첫 화면 JS(index.html이 바로 받는 스크립트) ≤ 211 kB, 3D 묶음 `GlobeCanvas` ≤ 273 kB (gzip), 먼저 빌드                                                                                                                                                                                                                                                      |
+| `pnpm check`           | 위 검사를 CI와 같은 순서로(`scripts/check.ts`, 단계: static·test·build·e2e·lighthouse, 단계마다 시간 표)                                                                                                                                                                                                                                                                                  |
 
 E2E와 스토리 테스트는 GPU 없는 환경에서도 돌도록 Chromium을 SwiftShader(소프트웨어 WebGL)로 띄웁니다.
 
@@ -184,3 +187,9 @@ TypeScript는 두 판을 함께 둡니다. 타입 검사(`pnpm typecheck`)는 Ty
 - 사건 기록의 알림(`role="status"`)은 3초(`ANNOUNCE_MS`) 안에 생긴 사건을 모아 "새 사건 N건. 가장 최근 사건"으로 한 번만 읽습니다. 빠르게 재생해도 알림이 쉬지 않고 이어지지 않습니다. 미션 사건 안내(`mission`)는 같은 순간의 재해 기록에 가려지지 않게 가장 최근 사건 앞에 함께 읽습니다.
 - 셀렉트는 브라우저 기본 화살표 대신 직접 그린 화살표(꾸밈, `aria-hidden`, `pointer-events: none`)를 써서, 화살표와 칸 오른쪽 끝 간격을 글자와 칸 왼쪽 끝 간격(테두리 1px + 여백 12px)과 같게 맞춥니다.
 - 상태는 색과 글자(침수·보호 중·위험, 경보·주의·완료)로 함께 표시하고, 마커는 종류별로 모양이 다릅니다.
+
+### 시각 회귀·프레임 기록
+
+- `e2e/visual.spec.ts`: 첫 화면(데스크톱·모바일·영어), 쓰나미 도달 표, 404(데스크톱·모바일)와 3D 장면이 아닌 Storybook 스토리를 `toHaveScreenshot`으로 비교합니다. 시계를 고정·정지해 날짜가 바뀌지 않고 5초 뒤 3D가 저절로 뜨지 않게 하며, 앱 화면은 정지 이미지 상태로 찍고 캔버스는 가립니다. 3D 장면 스토리는 GPU 없는 CI에서 프레임이 흔들려 빼고, 스토리 테스트가 렌더링·셰이더 컴파일·axe를 봅니다.
+- 기준 이미지는 Linux CI 결과물만 씁니다(`e2e/visual.spec.ts-snapshots/*-chromium-linux.png`, 다른 OS에서는 건너뜀). CI는 없는 기준을 새로 쓰지 않고 실패하므로(`updateSnapshots: 'none'`), 화면을 바꿨으면 실패 리포트(`playwright-report-N`)의 `test-results/**/*-actual.png`를 같은 이름으로 커밋합니다.
+- `e2e/frames.spec.ts`: 3D 지구가 보인 뒤 3초 동안의 프레임 간격을 재 테스트 주석과 CI 실행 요약에 남깁니다. SwiftShader라 실제 기기보다 훨씬 느리고 흔들려 기준은 걸지 않습니다.
