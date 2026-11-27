@@ -355,8 +355,6 @@ export function GlobeViewport({
               width={1200}
               height={1200}
               alt=""
-              // 첫 화면의 가장 큰 요소(LCP). 디코딩을 기다려 같은 프레임에 그려, 글자만 먼저 그리고 이미지는 늦게 그리는 일을 막음
-              decoding="sync"
               fetchPriority="high"
               onTransitionEnd={() => setPosterFaded(true)}
               className={cn(

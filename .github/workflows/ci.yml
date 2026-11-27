@@ -132,15 +132,6 @@ jobs:
       # 화면 폭별 넘침, 접근성(axe), 키보드, 시뮬레이션 흐름, 오프라인(첫 방문·설치 뒤 다시 방문),
       # 시각 회귀(주요 화면·Storybook), 3D 프레임 기록
       - run: pnpm check e2e ${{ matrix.args }}
-        env:
-          UPDATE_SNAPSHOTS: missing
-      # 임시: 처음 만든 기준 이미지 받기 (병합 전에 지움)
-      - uses: actions/upload-artifact@v7
-        if: always() && matrix.name == '시각 회귀·프레임'
-        with:
-          name: visual-baseline
-          path: e2e/visual.spec.ts-snapshots/
-          retention-days: 1
       # 실패할 때만 리포트와 시각 회귀 차이 이미지(test-results의 *-diff.png·*-actual.png)
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -190,23 +181,17 @@ jobs:
             esac
           done
 
-  # 임시: LCP 변경 전후를 같은 기계에서 번갈아 5번씩 잼 (병합 전에 지움)
+  # 임시: LCP 요소와 단계 분석 (병합 전에 지움)
   lcp-probe:
-    name: LCP 전후 측정 (임시)
+    name: LCP 분석 (임시)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm build && mv dist dist-after
-      - run: git checkout origin/main -- src/pages/simulator/ui/globe/GlobeViewport.tsx && pnpm build && mv dist dist-before
+      - run: pnpm build
       - run: |
-          for i in 1 2 3 4 5; do
-            for v in before after; do
-              rm -rf .lighthouseci
-              pnpm exec lhci collect --config=lighthouserc.cjs --staticDistDir=./dist-$v/client --numberOfRuns=1 > /dev/null
-              node -e "const fs=require('fs');const f=fs.readdirSync('.lighthouseci').find(n=>n.startsWith('lhr-')&&n.endsWith('.json'));const r=JSON.parse(fs.readFileSync('.lighthouseci/'+f));const a=r.audits;console.log('$v', Math.round(a['largest-contentful-paint'].numericValue), Math.round(a['first-contentful-paint'].numericValue), Math.round(a['total-blocking-time'].numericValue), Math.round(r.categories.performance.score*100), a['cumulative-layout-shift'].numericValue.toFixed(3))" | tee -a lcp.txt
-            done
+          for i in 1 2 3; do
+            rm -rf .lighthouseci
+            pnpm exec lhci collect --config=lighthouserc.cjs --numberOfRuns=1 > /dev/null
+            node -e "const fs=require('fs');const f=fs.readdirSync('.lighthouseci').find(n=>n.startsWith('lhr-')&&n.endsWith('.json'));const r=JSON.parse(fs.readFileSync('.lighthouseci/'+f));const a=r.audits;const m=a.metrics.details.items[0];console.log('LCP',Math.round(a['largest-contentful-paint'].numericValue),'obsLCP',m.observedLargestContentfulPaint,'obsFCP',m.observedFirstContentfulPaint,'obsLoad',m.observedLoad);const b=a['lcp-breakdown-insight']?.details?.items||[];for(const it of b){if(it.type==='table')console.log(JSON.stringify(it.items.map(x=>[x.subpart,Math.round(x.duration)])));if(it.type==='node')console.log(it.snippet.slice(0,160))};const lt=a['long-tasks']?.details?.items||[];console.log('long',JSON.stringify(lt.slice(0,5).map(t=>[t.url.slice(-30),Math.round(t.startTime),Math.round(t.duration)])));const tl=(a['screenshot-thumbnails']?.details?.items||[]).length;console.log('thumbs',tl)"
           done
-          node -e "const l=require('fs').readFileSync('lcp.txt','utf8').trim().split('\n').map(s=>s.split(' '));for(const v of ['before','after']){const x=l.filter(r=>r[0]===v);const med=i=>x.map(r=>+r[i]).sort((a,b)=>a-b)[Math.floor(x.length/2)];console.log(v,'LCP',med(1),'FCP',med(2),'TBT',med(3),'perf',med(4),'CLS',x.map(r=>r[5]).join('/'))}" | tee -a "$GITHUB_STEP_SUMMARY"
