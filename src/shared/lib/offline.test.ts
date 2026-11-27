@@ -34,8 +34,17 @@ describe('warmOfflineCache', () => {
     stubServiceWorker({})
     await warmOfflineCache(['/a', '/b'])
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock).toHaveBeenCalledWith('/a', { cache: 'force-cache' })
-    expect(fetchMock).toHaveBeenCalledWith('/b', { cache: 'force-cache' })
+    const requests = fetchMock.mock.calls.map(([input]: unknown[]) =>
+      input instanceof Request ? input : null,
+    )
+    expect(requests.map((request) => request?.url)).toEqual([
+      new URL('/a', location.href).href,
+      new URL('/b', location.href).href,
+    ])
+    expect(requests.map((request) => request?.cache)).toEqual([
+      'force-cache',
+      'force-cache',
+    ])
   })
 
   it('아직 맡지 않았으면 맡을 때까지 기다린다', async () => {
@@ -56,9 +65,10 @@ describe('warmOfflineCache', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('일부 파일을 받지 못해도 오류 없이 나머지를 받는다', async () => {
+  it('일부 파일을 받지 못해도(끊김·404) 오류 없이 나머지를 받는다', async () => {
     stubServiceWorker({})
     fetchMock.mockRejectedValueOnce(new TypeError('offline'))
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 404 }))
     await expect(warmOfflineCache(['/a', '/b'])).resolves.toBeUndefined()
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })

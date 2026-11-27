@@ -10,7 +10,7 @@ AI 코딩 에이전트(Codex, Claude Code 등)가 이 저장소에서 일할 때
 
 ## 2. 기술 스택과 구조
 
-- TanStack Start(정적 사전 렌더링) + TanStack Router, React 19, three.js·React Three Fiber 9·drei, 직접 작성한 GLSL, zustand, Tailwind CSS 4, Storybook 10.
+- TanStack Start(정적 사전 렌더링) + TanStack Router, React 19, three.js·React Three Fiber 9·drei, 직접 작성한 GLSL, zustand, TanStack Query(사이트 안 자료 캐시)·ky(HTTP 호출, 앱 코드에서 `fetch` 직접 호출 대신), Tailwind CSS 4, Storybook 10.
 - TypeScript는 두 판: 타입 검사는 TypeScript 7(`@typescript/native`의 `bin/tsc`), `typescript` 패키지는 6으로 둡니다(ESLint·Storybook·편집기용, typescript-eslint가 `<6.1`만 지원).
 - **FSD 2.1, pages-first.** 층 순서(위→아래): `app` → `pages` → `shared`. 시뮬레이터에서만 쓰는 코드는 모두 `src/pages/simulator` 슬라이스(`api`·`lib`·`model`·`ui`)에, 404는 `pages/not-found`, 여러 곳에서 쓰는 UI·유틸만 `shared`에 둡니다. `src/routes/`는 페이지를 연결만 합니다. `pnpm lint:fsd`(Steiger)로 검사하며 `src/routes`, `src/router.tsx`, 생성 파일은 뺍니다.
 - 성능 규칙: 패널은 `useWorld` 대신 `useWorldSampled`로 읽습니다. 3D 장면은 `useWorld.getState()`로 매 프레임 읽습니다. 크기가 매 프레임 바뀌는 도형은 `args`로 넘기지 않고 `scale`·정점 수정으로 바꿉니다. 마운트 뒤 바꾸는 셰이더 값은 `ref.current.uniforms`에 씁니다.

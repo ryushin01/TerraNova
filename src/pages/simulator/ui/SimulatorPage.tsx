@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useLocale, useLocaleSync } from '@/shared/i18n'
 import { cn } from '@/shared/lib'
 import { useT } from './i18n'
-import { loadFloodCurve } from '../api/loadFloodCurve'
+import { floodCurveQuery } from '../api/loadFloodCurve'
 import { useWorld } from '../model/world/store'
 import { useSimulationClock } from '../model/useSimulationClock'
 import { ControlPanel } from './panels/ControlPanel'
@@ -88,13 +89,11 @@ export function SimulatorPage() {
         .loadSnapshot(snapshot, { ko: '공유 링크의', en: 'a shared link' })
   }, [])
 
+  // 침수 면적 곡선은 쿼리 캐시로 한 번만 만들고(받지 못하면 기본 곡선 그대로), 페이지를 떠나면 요청을 취소
+  const { data: floodCurve } = useQuery(floodCurveQuery)
   useEffect(() => {
-    const controller = new AbortController()
-    loadFloodCurve(controller.signal)
-      .then(setFloodCurve)
-      .catch(() => {})
-    return () => controller.abort()
-  }, [setFloodCurve])
+    if (floodCurve) setFloodCurve(floodCurve)
+  }, [floodCurve, setFloodCurve])
 
   return (
     <div className="relative min-h-svh bg-space pb-20 text-ice lg:h-svh lg:overflow-hidden lg:pb-0">
