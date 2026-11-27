@@ -29,6 +29,7 @@ import {
 } from '../../model/military/motion'
 import { SATELLITES } from '../../model/military/satellites'
 import type { SatelliteModel } from '../../model/military/satellites'
+import { exerciseLive, rotate } from '../../model/military/exercise'
 import { militaryClock, useMilitary } from '../../model/military/store'
 import { AIRCRAFT, FLEETS, FLIGHTS, SHIPS } from '../../model/military/units'
 import type { AircraftType, ShipClass } from '../../model/military/units'
@@ -181,7 +182,7 @@ export function MilitaryLayer({ reducedMotion }: { reducedMotion: boolean }) {
   useFrame(({ camera }, delta) => {
     if (!reducedMotion) militaryClock.t += Math.min(delta, 0.1)
     const t = militaryClock.t
-    const { layers, selectedId } = useMilitary.getState()
+    const { layers, selectedId, exercises } = useMilitary.getState()
     const zoom = zoomScale(camera.position.length())
 
     SATELLITES.forEach((sat, k) => {
@@ -214,13 +215,19 @@ export function MilitaryLayer({ reducedMotion }: { reducedMotion: boolean }) {
 
     // 고른 개체의 궤도·훈련 경로
     const unit = findUnit(selectedId)
-    const visible = unit ? layers[unit.layer] : false
+    const visible = unit
+      ? layers[unit.layer] && (!unit.exercise || exercises[unit.exercise])
+      : false
     let count = 0
     if (unit && visible)
       count =
         unit.kind === 'satellite'
           ? orbitLine(unit.satellite, satelliteTime(t), assets.linePoints)
           : groupLine(unit.group, assets.linePoints)
+    // 태풍을 피해 옮긴 훈련 장면이면 경로도 함께 옮김
+    if (unit?.exercise)
+      for (let k = 0; k < count; k++)
+        rotate(assets.linePoints[k], exerciseLive.shift[unit.exercise])
     const attr = assets.line.geometry.getAttribute('position')
     for (let k = 0; k < count; k++) attr.setXYZ(k, ...assets.linePoints[k])
     attr.needsUpdate = true

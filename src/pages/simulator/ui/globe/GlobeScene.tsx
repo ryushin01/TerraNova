@@ -23,6 +23,7 @@ import { Traffic } from './Traffic'
 import { TodayLayer } from './TodayLayer'
 import { MigrationLayer } from './MigrationLayer'
 import { MilitaryLayer } from './MilitaryLayer'
+import { ExerciseLayer } from './ExerciseLayer'
 import { findUnit, unitDirection } from '../../model/military/catalog'
 import { militaryClock, useMilitary } from '../../model/military/store'
 import { useToday } from '../../model/today/store'
@@ -88,6 +89,9 @@ export function GlobeScene({
   const todayData = useToday((s) => s.data)
   const todayFocus = useToday((s) => s.focusTick)
   const militaryOn = useMilitary((s) => s.enabled)
+  const exerciseOn = useMilitary(
+    (s) => s.exercises.korea || s.exercises.pacific,
+  )
   // 위성·군사는 지구가 보인 뒤에 올려 첫 화면(셰이더 컴파일·텍스처)과 겹치지 않게 함
   const [planetReady, setPlanetReady] = useState(false)
   const handleReady = useCallback(() => {
@@ -291,6 +295,9 @@ export function GlobeScene({
       {showMigration ? <MigrationLayer reducedMotion={reducedMotion} /> : null}
       {militaryOn && planetReady ? (
         <MilitaryLayer reducedMotion={reducedMotion} />
+      ) : null}
+      {militaryOn && planetReady && exerciseOn ? (
+        <ExerciseLayer reducedMotion={reducedMotion} />
       ) : null}
       {todayEnabled && todayData ? (
         <TodayLayer

@@ -23,6 +23,7 @@ import { MigrationStatus } from './MigrationStatus'
 import { useToday } from '../../model/today/store'
 import { useMilitary } from '../../model/military/store'
 import { MilitaryStatus } from './MilitaryStatus'
+import { ExerciseStatus } from './ExerciseStatus'
 import { fetchToday, loadTodaySnapshot } from '../../api/loadToday'
 import poster600 from './poster/earth-600.webp'
 import poster800 from './poster/earth-800.webp'
@@ -387,6 +388,11 @@ export function GlobeViewport({
         {militaryEnabled ? (
           <div className="sr-only lg:not-sr-only lg:self-center">
             <MilitaryStatus />
+          </div>
+        ) : null}
+        {militaryEnabled ? (
+          <div className="sr-only lg:not-sr-only lg:self-center">
+            <ExerciseStatus />
           </div>
         ) : null}
         {todayEnabled ? (

@@ -514,10 +514,14 @@ test.describe('설치와 지점 정보', () => {
     await page.goto('/')
     const traffic = page.getByRole('button', { name: '항공·선박' })
     await expect(traffic).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByText('여객기 30편 · 선박 11척')).toBeVisible()
+    await expect(
+      page.getByText('여객기 33편 · 화물기 4편 · 선박 11척'),
+    ).toBeVisible()
     await traffic.click()
     await expect(traffic).toHaveAttribute('aria-pressed', 'false')
-    await expect(page.getByText('여객기 30편 · 선박 11척')).toHaveCount(0)
+    await expect(
+      page.getByText('여객기 33편 · 화물기 4편 · 선박 11척'),
+    ).toHaveCount(0)
   })
 
   test('위성·군사: 종류별로 끄고 켜고, 편대를 고르면 대형 정보와 상태 안내가 나온다', async ({
@@ -545,6 +549,27 @@ test.describe('설치와 지점 정보', () => {
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
     await expect(summary).toHaveCount(0)
+  })
+
+  test('훈련 장면: 레이블 있는 체크 상자로 끄고 켜고, 지구 아래 요약과 진행 목록이 바뀐다', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await expect(
+      page.getByText('훈련 2개 · 항공기 36기 · 함정 7척 · 헬기 2기'),
+    ).toBeVisible()
+    await page.getByRole('tab', { name: '위성·군사' }).click()
+    const panel = page.getByRole('tabpanel', { name: '위성·군사' })
+    const pacific = panel.getByRole('checkbox', { name: '태평양 연합 훈련' })
+    await expect(pacific).toBeChecked()
+    await pacific.uncheck()
+    await expect(
+      page.getByText('훈련 1개 · 항공기 16기 · 함정 0척 · 헬기 0기'),
+    ).toBeVisible()
+    const list = panel.getByRole('list', { name: '훈련' })
+    await expect(list).toContainText('대한민국 상공 공군 편대 비행')
+    await expect(list).not.toContainText('태평양 연합 훈련')
   })
 
   test('지점을 고르면 정보 카드가 나온다', async ({ page }) => {

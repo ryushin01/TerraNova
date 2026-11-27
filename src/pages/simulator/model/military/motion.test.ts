@@ -66,7 +66,8 @@ describe('현실 단위', () => {
       expect(SHIPS[order[k - 1]].lengthM).toBeGreaterThan(
         SHIPS[order[k]].lengthM,
       )
-    expect(Object.keys(AIRCRAFT)).toHaveLength(4)
+    // 상시 편대 4개 계열 + 훈련 장면 훈련기·조기경보기·급유기·폭격기·헬기
+    expect(Object.keys(AIRCRAFT)).toHaveLength(9)
   })
 
   it('화면 1초에 실제 속도 × 시간 압축만큼 경로를 간다', () => {

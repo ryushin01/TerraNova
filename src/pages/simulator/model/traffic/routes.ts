@@ -5,13 +5,24 @@ import type { LatLon } from '@/shared/lib'
  * 바닷길 꼭짓점은 침수 계산용 육지 격자(512×256)로 바다 위인지 테스트합니다.
  */
 
-/** 여객기 노선: 두 도시를 대권으로 잇고, planes대가 번갈아 반대쪽에서 출발 */
+/** 기체: 보통 여객기, 초대형 여객기(A380급), 대형 화물기(747 화물기급), 초대형 수송기(An-225·An-124급) */
+export type Airframe = 'airliner' | 'superjumbo' | 'freighter' | 'heavylift'
+
+/** 화물만 싣는 기체 (요약에서 화물기로 셈) */
+export const CARGO_AIRFRAMES: readonly Airframe[] = ['freighter', 'heavylift']
+
+/** 항공 노선: 두 도시를 대권으로 잇고, planes대가 번갈아 반대쪽에서 출발 */
 export interface FlightRoute {
   id: string
   from: string
   to: string
   planes: number
+  /** 기본은 보통 여객기 */
+  aircraft?: Airframe
 }
+
+export const airframeOf = (route: FlightRoute): Airframe =>
+  route.aircraft ?? 'airliner'
 
 export type ShipKind = 'cruise' | 'container' | 'carrier'
 
@@ -42,6 +53,42 @@ export const FLIGHT_ROUTES: FlightRoute[] = [
   { id: 'jfk-gig', from: 'new-york', to: 'rio', planes: 2 },
   { id: 'lhr-los', from: 'london', to: 'lagos', planes: 2 },
   { id: 'hkg-bom', from: 'hong-kong', to: 'mumbai', planes: 2 },
+  // 대형 항공기: 실제로 초대형 여객기·대형 화물기가 자주 다니는 노선을 본뜸
+  {
+    id: 'hnd-hnl',
+    from: 'tokyo',
+    to: 'honolulu',
+    planes: 2,
+    aircraft: 'superjumbo',
+  },
+  {
+    id: 'syd-lax',
+    from: 'sydney',
+    to: 'los-angeles',
+    planes: 1,
+    aircraft: 'superjumbo',
+  },
+  {
+    id: 'hkg-lax-cargo',
+    from: 'hong-kong',
+    to: 'los-angeles',
+    planes: 2,
+    aircraft: 'freighter',
+  },
+  {
+    id: 'icn-ams-cargo',
+    from: 'seoul-incheon',
+    to: 'amsterdam',
+    planes: 1,
+    aircraft: 'freighter',
+  },
+  {
+    id: 'ham-iah-heavy',
+    from: 'hamburg',
+    to: 'houston',
+    planes: 1,
+    aircraft: 'heavylift',
+  },
 ]
 
 export const SEA_LANES: SeaLane[] = [

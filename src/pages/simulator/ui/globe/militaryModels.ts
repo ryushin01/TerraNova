@@ -211,6 +211,202 @@ function gen5() {
   ]
 }
 
+/** T-50 계열 고등 훈련기(곡예 비행): 단발, 앞뒤 두 좌석, 날개 앞 연장부, 날개 끝 레일, 꼬리 연막 노즐 */
+function trainer() {
+  const body = '#e4e9ee'
+  const trim = '#2f5f8f'
+  return [
+    tube(0.045, 0.042, 0.68, body, [0, 0, -0.02]),
+    cone(0.045, 0.24, body, [0, 0, 0.44]),
+    // 날개 앞 연장부(LERX)와 사다리꼴 날개
+    wings(
+      [
+        [0.04, 0.3],
+        [0.09, 0.06],
+        [0.38, -0.12],
+        [0.38, -0.2],
+        [0.05, -0.22],
+      ],
+      0,
+      '#cdd5dd',
+    ),
+    wings(
+      [
+        [0.04, -0.3],
+        [0.19, -0.4],
+        [0.19, -0.45],
+        [0.04, -0.44],
+      ],
+      0,
+      '#cdd5dd',
+    ),
+    slab(0.012, 0.19, 0.17, trim, [0, 0.1, -0.35], { pitch: -0.25 }),
+    // 앞뒤 두 좌석 조종석 (길게)
+    slab(0.045, 0.045, 0.26, CANOPY, [0, 0.045, 0.22]),
+    tube(0.014, 0.014, 0.14, trim, [0.39, 0, -0.14]),
+    tube(0.014, 0.014, 0.14, trim, [-0.39, 0, -0.14]),
+    // 몸통 옆 띠 (도장 대신 단색 띠)
+    slab(0.093, 0.012, 0.5, trim, [0, -0.012, 0.02]),
+  ]
+}
+
+function rotodome() {
+  const g = new CylinderGeometry(0.1, 0.1, 0.022, 16)
+  g.translate(0, 0.13, -0.16)
+  return paint(g, '#3b4651')
+}
+
+/** E-3·E-7 계열 조기경보기: 여객기형 동체 위 기둥에 얹은 둥근 레이더 돔, 엔진 4개 */
+function aew() {
+  const body = '#c9d0d7'
+  const wing = '#b3bcc5'
+  const parts = [
+    tube(0.05, 0.05, 0.84, body, [0, 0, -0.02]),
+    cone(0.05, 0.12, body, [0, 0, 0.46]),
+    cone(0.05, 0.14, body, [0, 0, -0.51], false),
+    wings(
+      [
+        [0.04, 0.12],
+        [0.48, -0.16],
+        [0.48, -0.22],
+        [0.04, -0.08],
+      ],
+      -0.01,
+      wing,
+    ),
+    wings(
+      [
+        [0.03, -0.38],
+        [0.18, -0.47],
+        [0.18, -0.51],
+        [0.03, -0.48],
+      ],
+      0,
+      wing,
+    ),
+    slab(0.012, 0.15, 0.13, wing, [0, 0.09, -0.43]),
+    // 레이더 돔(로토돔, 수평 원반)과 받침 기둥 둘
+    rotodome(),
+    slab(0.012, 0.09, 0.03, wing, [0, 0.075, -0.1]),
+    slab(0.012, 0.09, 0.03, wing, [0, 0.075, -0.22]),
+  ]
+  for (const x of [0.17, 0.3, -0.17, -0.3])
+    parts.push(
+      tube(0.022, 0.022, 0.1, '#7f8b97', [x, -0.04, 0.02 - Math.abs(x) * 0.3]),
+    )
+  return parts
+}
+
+/** KC-46·KC-330 계열 공중급유기: 쌍발 여객기형 동체, 꼬리 아래 급유 붐, 날개 밑 급유 포드 */
+function tanker() {
+  const body = '#b9c2cb'
+  const wing = '#a4aeb8'
+  return [
+    tube(0.055, 0.055, 0.82, body, [0, 0, -0.02]),
+    cone(0.055, 0.13, body, [0, 0, 0.455]),
+    cone(0.055, 0.15, body, [0, 0, -0.505], false),
+    wings(
+      [
+        [0.04, 0.13],
+        [0.5, -0.14],
+        [0.5, -0.21],
+        [0.04, -0.07],
+      ],
+      -0.012,
+      wing,
+    ),
+    wings(
+      [
+        [0.03, -0.37],
+        [0.19, -0.46],
+        [0.19, -0.5],
+        [0.03, -0.47],
+      ],
+      0,
+      wing,
+    ),
+    slab(0.013, 0.17, 0.14, wing, [0, 0.1, -0.43]),
+    tube(0.032, 0.032, 0.13, '#7f8b97', [0.21, -0.055, 0.03]),
+    tube(0.032, 0.032, 0.13, '#7f8b97', [-0.21, -0.055, 0.03]),
+    // 꼬리 아래로 비스듬히 내린 급유 붐과 날개 끝 쪽 급유 포드
+    slab(0.016, 0.016, 0.26, '#5a6570', [0, -0.08, -0.6], { pitch: 0.45 }),
+    tube(0.018, 0.018, 0.08, '#d2b35a', [0.4, -0.03, -0.12]),
+    tube(0.018, 0.018, 0.08, '#d2b35a', [-0.4, -0.03, -0.12]),
+  ]
+}
+
+/** B-2·B-21 계열 스텔스 폭격기: 꼬리날개 없는 전익, 톱니 모양 뒷전, 날개 위에 묻힌 흡입구 (길이 1 = 날개폭) */
+function stealthBomber() {
+  const skin = '#4a525b'
+  const dark = '#383f47'
+  return [
+    // 앞전은 33° 후퇴한 한 직선, 뒷전은 W자 톱니
+    wings(
+      [
+        [0, 0.24],
+        [0.5, -0.08],
+        [0.47, -0.12],
+        [0.33, -0.04],
+        [0.2, -0.14],
+        [0.1, -0.06],
+        [0, -0.14],
+      ],
+      0,
+      skin,
+    ),
+    wings(
+      [
+        [0, 0.2],
+        [0.12, 0.08],
+        [0.1, -0.06],
+        [0, -0.1],
+      ],
+      0.035,
+      dark,
+    ),
+    prism(0.001, 0.07, 0.26, 4, skin, [0, 0.012, 0.11], 0.35),
+    slab(0.05, 0.022, 0.1, dark, [0.09, 0.03, 0.02]),
+    slab(0.05, 0.022, 0.1, dark, [-0.09, 0.03, 0.02]),
+    slab(0.04, 0.02, 0.06, GOLD_CANOPY, [0, 0.04, 0.17]),
+  ]
+}
+
+/** MH-60 계열 해상 작전 헬기 동체 (주 회전날개는 따로 돌림): 동체, 꼬리 붐, 꼬리 회전날개, 바퀴 */
+function helicopter() {
+  const body = '#7d8a96'
+  const dark = '#59646e'
+  return [
+    tube(0.075, 0.06, 0.34, body, [0, 0, 0.12]),
+    cone(0.075, 0.12, body, [0, -0.005, 0.35]),
+    slab(0.11, 0.06, 0.18, dark, [0, 0.07, 0.08]),
+    tube(0.028, 0.016, 0.42, body, [0, 0.03, -0.24]),
+    slab(0.012, 0.14, 0.08, dark, [0, 0.09, -0.45], { pitch: -0.3 }),
+    slab(0.004, 0.16, 0.02, '#c3cad1', [0.03, 0.1, -0.46]),
+    wings(
+      [
+        [0.01, -0.36],
+        [0.1, -0.4],
+        [0.1, -0.43],
+        [0.01, -0.42],
+      ],
+      0.02,
+      dark,
+    ),
+    slab(0.045, 0.05, 0.14, CANOPY, [0, 0.03, 0.26]),
+    slab(0.18, 0.012, 0.012, dark, [0, -0.08, 0.14]),
+    slab(0.012, 0.012, 0.012, dark, [0, -0.08, -0.12]),
+  ]
+}
+
+/** 헬기 주 회전날개 4장 (지름 약 0.83, 동체 위 원점 기준) */
+export function buildRotor(): BufferGeometry {
+  return merge([
+    box(0.83, 0.006, 0.04, '#2c3238', [0, 0.115, 0.08]),
+    box(0.04, 0.006, 0.83, '#2c3238', [0, 0.115, 0.08]),
+    tube(0.02, 0.02, 0.04, '#2c3238', [0, 0.105, 0.08]),
+  ])
+}
+
 // ── 함선 ──
 
 const HULL = '#6b7682'
@@ -390,6 +586,11 @@ const AIR_BUILDERS: Record<AircraftType, () => BufferGeometry[]> = {
   'gen4-light': gen4Light,
   gen45,
   gen5,
+  trainer,
+  aew,
+  tanker,
+  'stealth-bomber': stealthBomber,
+  helicopter,
 }
 
 const SHIP_BUILDERS: Record<
@@ -425,4 +626,76 @@ export function buildShip(kind: ShipClass): BufferGeometry {
 
 export function buildSatellite(model: SatelliteModel): BufferGeometry {
   return merge(SAT_BUILDERS[model]())
+}
+
+// ── 멀리서 보는 단순 모형 (LOD) ──
+
+/** 기종별 단순 모형의 색과 날개폭 (길이 1 기준) */
+const FAR_AIR: Record<AircraftType, { hex: string; span: number }> = {
+  'gen4-heavy': { hex: '#8f9ba6', span: 0.9 },
+  'gen4-light': { hex: '#a3adb7', span: 0.82 },
+  gen45: { hex: '#99a4ae', span: 0.84 },
+  gen5: { hex: '#5f6872', span: 0.86 },
+  trainer: { hex: '#e4e9ee', span: 0.78 },
+  aew: { hex: '#c9d0d7', span: 0.96 },
+  tanker: { hex: '#b9c2cb', span: 1 },
+  'stealth-bomber': { hex: '#4a525b', span: 1 },
+  helicopter: { hex: '#7d8a96', span: 0.3 },
+}
+
+/**
+ * 멀리서 볼 때 쓰는 단순 모형: 몸통 상자, 삼각 날개, 꼬리날개 (자세한 모형의 약 1/10 정점).
+ * 같은 재질이라 셰이더를 새로 만들지 않음
+ */
+export function buildFarAircraft(type: AircraftType): BufferGeometry {
+  const { hex, span } = FAR_AIR[type]
+  const half = span / 2
+  if (type === 'stealth-bomber')
+    return merge([
+      wings(
+        [
+          [0, 0.2],
+          [half, -0.1],
+          [0, -0.12],
+        ],
+        0,
+        hex,
+      ),
+    ])
+  return merge([
+    box(0.08, 0.07, 0.9, hex, [0, 0, 0]),
+    wings(
+      [
+        [0.03, 0.12],
+        [half, -0.16],
+        [0.03, -0.2],
+      ],
+      0,
+      hex,
+    ),
+    box(0.012, 0.12, 0.12, hex, [0, 0.08, -0.38]),
+  ])
+}
+
+const FAR_SHIP: Record<ShipClass, { hex: string; beam: number; top: number }> =
+  {
+    carrier: { hex: '#5f6b77', beam: 0.22, top: 0.03 },
+    battleship: { hex: HULL, beam: 0.16, top: 0.1 },
+    cruiser: { hex: HULL, beam: 0.13, top: 0.1 },
+    destroyer: { hex: HULL, beam: 0.13, top: 0.09 },
+    frigate: { hex: HULL, beam: 0.13, top: 0.08 },
+    submarine: { hex: '#262b31', beam: 0.1, top: 0.05 },
+  }
+
+/** 멀리서 볼 때 쓰는 단순 함선: 선체 상자와 상부 구조물 상자 */
+export function buildFarShip(kind: ShipClass): BufferGeometry {
+  const { hex, beam, top } = FAR_SHIP[kind]
+  return merge([
+    box(beam, 0.05, 1, hex, [0, -0.01, 0]),
+    box(beam * 0.5, top, 0.25, SUPER, [
+      kind === 'carrier' ? -0.07 : 0,
+      0.03,
+      0,
+    ]),
+  ])
 }

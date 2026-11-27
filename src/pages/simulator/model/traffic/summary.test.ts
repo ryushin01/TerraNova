@@ -11,9 +11,10 @@ const calm: TrafficConditions = {
 }
 
 describe('운항 요약', () => {
-  it('재해가 없으면 여객기 30편·배 11척이 모두 정상', () => {
+  it('재해가 없으면 여객기 33편(초대형 3편 포함)·화물기 4편·배 11척이 모두 정상', () => {
     expect(trafficSummary(calm)).toEqual({
-      flights: 30,
+      flights: 33,
+      cargo: 4,
       rerouted: 0,
       cancelled: 0,
       ships: 11,
@@ -23,12 +24,12 @@ describe('운항 요약', () => {
   })
 
   it('공항이 닫히면 그 도시를 오가는 편 수만큼 결항', () => {
-    // 인천: 로스앤젤레스·뉴욕·런던·싱가포르 4개 노선 × 2편
+    // 인천: 로스앤젤레스·뉴욕·런던·싱가포르 4개 노선 × 2편 + 암스테르담 화물기 1편
     const summary = trafficSummary({
       ...calm,
       closedAirports: new Set(['seoul-incheon']),
     })
-    expect(summary.cancelled).toBe(8)
+    expect(summary.cancelled).toBe(9)
     expect(summary.rerouted).toBe(0)
   })
 

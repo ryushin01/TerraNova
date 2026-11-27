@@ -22,7 +22,7 @@ export function trafficImpactText(
         rerouted && `우회 ${num(rerouted, l)}편`,
         cancelled && `결항 ${num(cancelled, l)}편`,
       ].filter(Boolean)
-      if (flights.length) parts.push(`여객기 ${flights.join(' · ')}`)
+      if (flights.length) parts.push(`항공기 ${flights.join(' · ')}`)
       if (waiting) parts.push(`선박 대기 ${num(waiting, l)}척`)
       if (launch) parts.push('우주왕복선 발사 보류')
       return `운항 영향: ${parts.join(', ')}.`
