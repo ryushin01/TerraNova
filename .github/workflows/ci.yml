@@ -180,18 +180,3 @@ jobs:
               *) exit 1 ;;
             esac
           done
-
-  # 임시: LCP 요소와 단계 분석 (병합 전에 지움)
-  lcp-probe:
-    name: LCP 분석 (임시)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-      - run: pnpm build
-      - run: |
-          for i in 1 2 3; do
-            rm -rf .lighthouseci
-            pnpm exec lhci collect --config=lighthouserc.cjs --numberOfRuns=1 > /dev/null
-            node -e "const fs=require('fs');const f=fs.readdirSync('.lighthouseci').find(n=>n.startsWith('lhr-')&&n.endsWith('.json'));const r=JSON.parse(fs.readFileSync('.lighthouseci/'+f));const a=r.audits;const m=a.metrics.details.items[0];console.log('LCP',Math.round(a['largest-contentful-paint'].numericValue),'obsLCP',m.observedLargestContentfulPaint,'obsFCP',m.observedFirstContentfulPaint,'obsLoad',m.observedLoad);const b=a['lcp-breakdown-insight']?.details?.items||[];for(const it of b){if(it.type==='table')console.log(JSON.stringify(it.items.map(x=>[x.subpart,Math.round(x.duration)])));if(it.type==='node')console.log(it.snippet.slice(0,160))};const lt=a['long-tasks']?.details?.items||[];console.log('long',JSON.stringify(lt.slice(0,5).map(t=>[t.url.slice(-30),Math.round(t.startTime),Math.round(t.duration)])));const tl=(a['screenshot-thumbnails']?.details?.items||[]).length;console.log('thumbs',tl)"
-          done
