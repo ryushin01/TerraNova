@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
-import { loadToday, loadTodaySnapshot } from '../../api/loadToday'
+import { fetchToday, loadTodaySnapshot } from '../../api/loadToday'
 import { useToday } from '../../model/today/store'
 import { kpLevel, summarizeToday } from '../../model/today/today'
 import { useT } from '../i18n'
@@ -18,7 +18,7 @@ const SOURCES = [
 ] as const
 
 const load = () =>
-  useToday.getState().ensureLoaded(() => loadToday(), loadTodaySnapshot)
+  useToday.getState().ensureLoaded(fetchToday, loadTodaySnapshot)
 
 /**
  * 탭 패널은 처음부터 모두 그려지고 감춰져 있으므로, 이 패널이 화면에 보일 때 자료를 불러옴.

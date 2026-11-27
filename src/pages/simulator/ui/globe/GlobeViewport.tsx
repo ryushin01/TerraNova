@@ -23,7 +23,7 @@ import { MigrationStatus } from './MigrationStatus'
 import { useToday } from '../../model/today/store'
 import { useMilitary } from '../../model/military/store'
 import { MilitaryStatus } from './MilitaryStatus'
-import { loadToday, loadTodaySnapshot } from '../../api/loadToday'
+import { fetchToday, loadTodaySnapshot } from '../../api/loadToday'
 import poster600 from './poster/earth-600.webp'
 import poster800 from './poster/earth-800.webp'
 import poster1200 from './poster/earth-1200.webp'
@@ -258,9 +258,7 @@ export function GlobeViewport({
   // 오늘의 지구를 켜면 사이트 안 자료를 불러옴 (서비스 워커가 미리 받아 두어 오프라인에서도)
   useEffect(() => {
     if (todayEnabled)
-      void useToday
-        .getState()
-        .ensureLoaded(() => loadToday(), loadTodaySnapshot)
+      void useToday.getState().ensureLoaded(fetchToday, loadTodaySnapshot)
   }, [todayEnabled])
   // 모바일에서는 보기 토글을 접어 둠
   const [moreOpen, setMoreOpen] = useState(false)

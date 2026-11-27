@@ -1,3 +1,5 @@
+import { queryOptions } from '@tanstack/react-query'
+import { http, queryClient } from '@/shared/api'
 import { TODAY_DATA } from '@/shared/config'
 import { isTodayData } from '../model/today/today'
 import type { TodayData } from '../model/today/today'
@@ -7,13 +9,25 @@ export async function loadToday(
   signal?: AbortSignal,
 ): Promise<TodayData | null> {
   try {
-    const response = await fetch(TODAY_DATA, { signal })
-    if (!response.ok) return null
-    const json: unknown = await response.json()
+    const json: unknown = await http.get(TODAY_DATA, { signal }).json()
     return isTodayData(json) ? json : null
   } catch {
     return null
   }
+}
+
+/** 오늘의 지구 자료 쿼리 (취소 신호는 TanStack Query가 넘김) */
+export const todayQuery = queryOptions({
+  queryKey: ['today'],
+  queryFn: ({ signal }) => loadToday(signal),
+})
+
+/**
+ * 오늘의 지구 자료를 쿼리 캐시를 거쳐 받습니다.
+ * 스토어가 다시 부를 때(스냅숏을 보여 준 뒤 등)는 사이트 자료를 다시 시도하도록 늘 새로 받습니다
+ */
+export function fetchToday(): Promise<TodayData | null> {
+  return queryClient.fetchQuery({ ...todayQuery, staleTime: 0 })
 }
 
 /**

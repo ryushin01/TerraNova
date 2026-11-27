@@ -1,3 +1,5 @@
+import { http } from '../api'
+
 /**
  * 이미 받은 파일을 서비스 워커를 거쳐 한 번 더 요청해, 오프라인에서도 쓸 수 있게 캐시에 넣습니다.
  * 첫 방문에서는 서비스 워커가 페이지를 맡기 전에 받은 텍스처가 캐시에 없으므로, 지구가 보인 뒤 부릅니다.
@@ -26,7 +28,7 @@ export async function warmOfflineCache(
   }
   await Promise.all(
     urls.map((url) =>
-      fetch(url, { cache: 'force-cache' }).then(
+      http.get(url, { cache: 'force-cache' }).then(
         () => undefined,
         () => undefined,
       ),
