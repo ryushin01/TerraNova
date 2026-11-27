@@ -1,10 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import {
-  SHARE_PARAM,
-  decodeSnapshot,
-  toSnapshot,
-} from '../../model/world/snapshot'
+import { SHARE_PARAM, toSnapshot } from '../../model/world/snapshot'
+import { decodeSnapshot } from '../../model/world/snapshotSchema'
 import { useWorld } from '../../model/world/store'
 import { ScenarioShare, shareUrl } from './ScenarioShare'
 
@@ -34,19 +31,25 @@ describe('ScenarioShare', () => {
       '30m 실험',
     )
     await user.click(screen.getByRole('button', { name: '저장' }))
-    expect(screen.getByRole('status')).toHaveTextContent(
-      '"30m 실험"을(를) 저장했습니다',
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '"30m 실험"을(를) 저장했습니다',
+      ),
     )
     useWorld.getState().setSeaLevel(0)
-    await user.click(screen.getByRole('button', { name: '30m 실험 불러오기' }))
+    await user.click(
+      await screen.findByRole('button', { name: '30m 실험 불러오기' }),
+    )
     expect(useWorld.getState().seaLevel).toBe(30)
-    await user.click(screen.getByRole('button', { name: '30m 실험 지우기' }))
+    await user.click(
+      await screen.findByRole('button', { name: '30m 실험 지우기' }),
+    )
     expect(
       screen.queryByRole('list', { name: '저장한 시나리오' }),
     ).not.toBeInTheDocument()
   })
 
-  it('옛 이름(earth-plan)으로 저장한 시나리오도 불러와 새 키로 옮긴다', () => {
+  it('옛 이름(earth-plan)으로 저장한 시나리오도 불러와 새 키로 옮긴다', async () => {
     const item = {
       id: 'legacy-1',
       name: '옛 저장',
@@ -56,10 +59,32 @@ describe('ScenarioShare', () => {
     window.localStorage.setItem('earth-plan:saves', JSON.stringify([item]))
     render(<ScenarioShare />)
     expect(
-      screen.getByRole('button', { name: '옛 저장 불러오기' }),
+      await screen.findByRole('button', { name: '옛 저장 불러오기' }),
     ).toBeInTheDocument()
     expect(window.localStorage.getItem('earth-plan:saves')).toBeNull()
     expect(window.localStorage.getItem('terranova:saves')).toContain('옛 저장')
+  })
+
+  it('저장소에서 모양이 다르거나 시나리오가 망가진 항목만 빼고 보여 준다', async () => {
+    const snapshot = toSnapshot(useWorld.getState())
+    const ok = { id: 'ok', name: '멀쩡한 저장', savedAt: 'x', snapshot }
+    window.localStorage.setItem(
+      'terranova:saves',
+      JSON.stringify([
+        ok,
+        { ...ok, id: 'bad-name', name: 1 },
+        { ...ok, id: 'bad-snapshot', snapshot: { ...snapshot, v: 2 } },
+        { id: 'no-snapshot', name: '빈 저장', savedAt: 'x' },
+        null,
+      ]),
+    )
+    render(<ScenarioShare />)
+    expect(
+      await screen.findAllByRole('button', { name: /불러오기$/ }),
+    ).toHaveLength(1)
+    expect(
+      await screen.findByRole('button', { name: '멀쩡한 저장 불러오기' }),
+    ).toBeInTheDocument()
   })
 
   it('지우지 못하면 실패를 알리고 목록을 그대로 둔다', async () => {
@@ -75,12 +100,14 @@ describe('ScenarioShare', () => {
       .mockImplementation(() => {
         throw new DOMException('저장 공간 부족', 'QuotaExceededError')
       })
-    await user.click(screen.getByRole('button', { name: '남길 실험 지우기' }))
+    await user.click(
+      await screen.findByRole('button', { name: '남길 실험 지우기' }),
+    )
     expect(screen.getByRole('status')).toHaveTextContent(
       '"남길 실험"을(를) 지우지 못했습니다',
     )
     expect(
-      screen.getByRole('button', { name: '남길 실험 불러오기' }),
+      await screen.findByRole('button', { name: '남길 실험 불러오기' }),
     ).toBeInTheDocument()
     setItem.mockRestore()
   })
@@ -103,7 +130,9 @@ describe('ScenarioShare', () => {
         original.call(this, key, value)
       })
     render(<ScenarioShare />)
-    await user.click(screen.getByRole('button', { name: '옛 실험 지우기' }))
+    await user.click(
+      await screen.findByRole('button', { name: '옛 실험 지우기' }),
+    )
     expect(screen.getByRole('status')).toHaveTextContent(
       '"옛 실험"을(를) 지웠습니다',
     )

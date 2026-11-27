@@ -1,7 +1,7 @@
 # TerraNova - 지구 환경·재해 대응 시뮬레이터
 
 [![CI](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml/badge.svg)](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml)
-![version](https://img.shields.io/badge/version-1.7.1-00a1ff)
+![version](https://img.shields.io/badge/version-1.7.2-00a1ff)
 
 3D 지구 위에서 해수면 상승, 화산 분화, 쓰나미, 지진, 소행성 충돌, 태양 폭풍, 산불·가뭄을 일으키고 해협 댐·우주 차양·행성 방위 요격망 같은 거대 구조물로 막아 보는 웹 시뮬레이터입니다. 실제 궤도 역학으로 도는 군사·민간 인공위성과 훈련하는 전투기 편대·함대도 함께 움직입니다.
 
@@ -95,7 +95,7 @@
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 프레임워크 | TanStack Start 1.169 (정적 사전 렌더링), TanStack Router, React 19, TypeScript 7(타입 검사) · 6(편집기·ESLint·Storybook)                                                |
 | 3D         | three.js, React Three Fiber 9, drei, 직접 작성한 GLSL 셰이더                                                                                                            |
-| 상태       | zustand, TanStack Query(사이트 안 자료 캐시) · ky(HTTP)                                                                                                                 |
+| 상태       | zustand, TanStack Query(사이트 안 자료 캐시) · ky(HTTP), ArkType(공유 링크·저장값·오늘의 지구 자료 검사)                                                                |
 | 스타일     | Tailwind CSS 4, 웹 폰트(Sora, 페이퍼로지)                                                                                                                               |
 | 품질       | ESLint, Prettier, Steiger(FSD 검사), Vitest + Testing Library·React Three Test Renderer, 스토리 테스트(Vitest 브라우저 모드 + axe), Playwright E2E + axe, Lighthouse CI |
 | 문서       | Storybook 10 (`@storybook/react-vite`, a11y·Vitest 애드온)                                                                                                              |

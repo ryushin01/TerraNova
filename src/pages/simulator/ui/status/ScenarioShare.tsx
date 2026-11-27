@@ -1,12 +1,19 @@
-import { useId, useMemo, useState, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { FormEvent } from 'react'
 import {
   SHARE_PARAM,
   encodeSnapshot,
-  parseSnapshot,
+  loadSnapshotSchema,
   toSnapshot,
 } from '../../model/world/snapshot'
 import type { Snapshot } from '../../model/world/snapshot'
+import type { SavedScenario } from '../../model/world/snapshotSchema'
 import { useWorld } from '../../model/world/store'
 import { formatSimDate } from './TimeControls'
 import { readMigrated } from '@/shared/lib'
@@ -19,13 +26,6 @@ const LEGACY_STORAGE_KEY = 'earth-plan:saves'
 /** 옛 키에서 옮기지 못했으면 옛 키에 계속 씀 (읽을 수 있는 값이 있는 곳) */
 let storageKey = STORAGE_KEY
 const MAX_SAVES = 8
-
-interface SavedItem {
-  id: string
-  name: string
-  savedAt: string
-  snapshot: Snapshot
-}
 
 const listeners = new Set<() => void>()
 
@@ -52,29 +52,7 @@ function readRaw(): string {
   }
 }
 
-function parseSaves(raw: string): SavedItem[] {
-  try {
-    const list = JSON.parse(raw) as unknown
-    if (!Array.isArray(list)) return []
-    return list.flatMap((item: unknown) => {
-      if (typeof item !== 'object' || item === null) return []
-      const { id, name, savedAt, snapshot } = item as Record<string, unknown>
-      const parsed = parseSnapshot(snapshot)
-      if (
-        typeof id !== 'string' ||
-        typeof name !== 'string' ||
-        typeof savedAt !== 'string' ||
-        !parsed
-      )
-        return []
-      return [{ id, name, savedAt, snapshot: parsed }]
-    })
-  } catch {
-    return []
-  }
-}
-
-function writeSaves(items: SavedItem[]): boolean {
+function writeSaves(items: SavedScenario[]): boolean {
   try {
     window.localStorage.setItem(storageKey, JSON.stringify(items))
     listeners.forEach((l) => l())
@@ -97,7 +75,23 @@ export function ScenarioShare() {
   const { t } = useT()
   const loadSnapshot = useWorld((s) => s.loadSnapshot)
   const raw = useSyncExternalStore(subscribe, readRaw, () => '[]')
-  const saves = useMemo(() => parseSaves(raw), [raw])
+  // 저장 목록 검사(ArkType)는 첫 화면 뒤에 따로 받으므로, 받기 전에는 목록을 보이지 않음
+  const [parseSaves, setParseSaves] = useState<
+    ((raw: string) => SavedScenario[]) | null
+  >(null)
+  useEffect(() => {
+    let alive = true
+    void loadSnapshotSchema().then(({ parseSavedScenarios }) => {
+      if (alive) setParseSaves(() => parseSavedScenarios)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+  const saves = useMemo(
+    () => (parseSaves ? parseSaves(raw) : []),
+    [parseSaves, raw],
+  )
   const [name, setName] = useState('')
   const [link, setLink] = useState('')
   const [status, setStatus] = useState<{ message: string; ok: boolean }>({
@@ -124,18 +118,21 @@ export function ScenarioShare() {
     }
   }
 
-  const save = (event: FormEvent<HTMLFormElement>) => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    // 목록 검사를 아직 받지 않았어도 이미 저장한 항목을 덮어쓰지 않도록 저장소에서 다시 읽음
+    const { parseSavedScenarios } = await loadSnapshotSchema()
+    const current = parseSavedScenarios(readRaw())
     const state = useWorld.getState()
     const label =
       name.trim() || t('share.defaultName', { date: formatSimDate(state.year) })
-    const item: SavedItem = {
+    const item: SavedScenario = {
       id: `${Date.now()}`,
       name: label.slice(0, 40),
       savedAt: new Date().toISOString(),
       snapshot: toSnapshot(state),
     }
-    const next = [item, ...saves].slice(0, MAX_SAVES)
+    const next = [item, ...current].slice(0, MAX_SAVES)
     if (!writeSaves(next)) {
       setStatus({
         ok: false,
@@ -147,7 +144,7 @@ export function ScenarioShare() {
     setStatus({ ok: true, message: t('share.saved', { name: item.name }) })
   }
 
-  const remove = (item: SavedItem) => {
+  const remove = (item: SavedScenario) => {
     const next = saves.filter((s) => s.id !== item.id)
     if (!writeSaves(next)) {
       setStatus({
@@ -179,7 +176,7 @@ export function ScenarioShare() {
           />
         </div>
       ) : null}
-      <form onSubmit={save} className="grid gap-2">
+      <form onSubmit={(event) => void save(event)} className="grid gap-2">
         <label htmlFor={nameId} className="label-caps">
           {t('share.name')}
         </label>

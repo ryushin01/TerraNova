@@ -1,12 +1,6 @@
 import { SOLAR_SPEC } from '../world/hazards'
-import {
-  isTodayData,
-  kpAurora,
-  kpLevel,
-  parseKp,
-  parseUsgs,
-  summarizeToday,
-} from './today'
+import { parseKp, parseTodayData, parseUsgs } from './parse'
+import { kpAurora, kpLevel, summarizeToday } from './today'
 import type { TodayData } from './today'
 
 const feature = (
@@ -70,6 +64,23 @@ describe('USGS 지진 자료', () => {
     expect(parseUsgs(null)).toEqual([])
     expect(parseUsgs({ features: 'x' })).toEqual([])
   })
+
+  it('좌표가 숫자 둘보다 적거나 깊이가 숫자가 아니면 그 항목만 버린다', () => {
+    expect(
+      parseUsgs({
+        features: [
+          feature('one-coordinate', 5, 1, [1]),
+          feature('string-depth', 5, 1, [1, 2, Number.NaN]),
+          { id: 'string-mag', properties: { mag: '5', time: 1 } },
+          feature('no-depth', 5, 2, [1, 2]),
+          feature('extra', 5, 3, [1, 2, 3, 4]),
+        ],
+      }).map((q) => [q.id, q.depthKm]),
+    ).toEqual([
+      ['extra', 3],
+      ['no-depth', 0],
+    ])
+  })
 })
 
 describe('NOAA 지자기 Kp 자료', () => {
@@ -94,6 +105,14 @@ describe('NOAA 지자기 Kp 자료', () => {
       ]),
     ).toEqual([{ time: '2024-05-10T21:00:00Z', kp: 8.67 }])
     expect(parseKp({})).toEqual([])
+    expect(
+      parseKp([
+        null,
+        { time_tag: 3, Kp: 1 },
+        { time_tag: '2026-11-13T00:00:00', kp: ' ' },
+        { time_tag: '2026-11-13T03:00:00', kp: 2 },
+      ]),
+    ).toEqual([{ time: '2026-11-13T03:00:00Z', kp: 2 }])
   })
 
   it('Kp를 NOAA 지자기 폭풍 등급으로 (5− = 4.67부터 G1)', () => {
@@ -169,9 +188,40 @@ describe('오늘의 지구 자료', () => {
   })
 
   it('받은 자료의 모양을 검사한다', () => {
-    expect(isTodayData(data)).toBe(true)
-    expect(isTodayData({ ...data, quakes: 'x' })).toBe(false)
-    expect(isTodayData({ fetchedAt: 1 })).toBe(false)
-    expect(isTodayData(null)).toBe(false)
+    expect(parseTodayData(data)).toEqual(data)
+    expect(parseTodayData({ ...data, quakes: 'x' })).toBeNull()
+    expect(parseTodayData({ fetchedAt: 1 })).toBeNull()
+    expect(parseTodayData(null)).toBeNull()
+  })
+
+  it('지진·Kp 항목이 하나라도 모양이 다르면 자료 전체를 거부한다', () => {
+    const [quake] = data.quakes
+    const { mag: _mag, ...noMag } = quake
+    for (const quakes of [
+      [noMag],
+      [{ ...quake, id: 1 }],
+      [{ ...quake, time: '2026-11-20' }],
+      [{ ...quake, lat: null }],
+      ['quake'],
+    ])
+      expect(parseTodayData({ ...data, quakes })).toBeNull()
+    for (const kp of [
+      [{ time: '2026-11-20T18:00:00Z', kp: '2' }],
+      [{ kp: 2 }],
+      [['2026-11-20T18:00:00Z', 2]],
+    ])
+      expect(parseTodayData({ ...data, kp })).toBeNull()
+    expect(parseTodayData({ ...data, kp: undefined })).toBeNull()
+    expect(parseTodayData([])).toBeNull()
+  })
+
+  it('깊이·위치 설명·쓰나미 표시가 빠진 옛 자료는 기본값으로 채워 받는다', () => {
+    const { id, time, mag, lat, lon } = data.quakes[0]
+    expect(
+      parseTodayData({ ...data, quakes: [{ id, time, mag, lat, lon }] })
+        ?.quakes,
+    ).toEqual([
+      { id, time, mag, lat, lon, depthKm: 0, place: '', tsunami: false },
+    ])
   })
 })
