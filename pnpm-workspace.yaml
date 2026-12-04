@@ -6,7 +6,13 @@ ignoreWorkspaceRootCheck: true
 # - basic-ftp: Lighthouse CI → get-uri 경로. 6.0의 호환성 변경은 별도 전송 호스트 차단뿐이라 get-uri에 영향 없음
 # - glob: Storybook 문서 생성 플러그인(0.7.0)이 globSync만 씀
 # - minimatch: @typescript-eslint/typescript-estree (ESLint 쪽은 10.15부터 ^11을 써서 override가 필요 없음)
+# - glob 14.0.6 미만(GHSA-qxr8-q827-836c): Storybook 문서 생성 플러그인·Sentry 번들 플러그인
+# - cross-spawn 7.1.0 미만(GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh): ESLint·cross-env
+# - ws 8.23.0 미만(GHSA-37g9-w4hg-h9qr): Vitest 브라우저 모드·Storybook·puppeteer
 overrides:
   basic-ftp: ^6.2.4
-  '@joshwooding/vite-plugin-react-docgen-typescript>glob': ^14.0.4
+  '@joshwooding/vite-plugin-react-docgen-typescript>glob': ^14.0.6
+  'glob@>=13.0.5 <14.0.6': ^14.0.6
+  'cross-spawn@>=7 <7.1.0': ^7.1.0
+  'ws@>=8 <8.23.0': ^8.23.0
   '@typescript-eslint/typescript-estree>minimatch': ^11.0.5

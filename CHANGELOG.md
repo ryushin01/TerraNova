@@ -1,5 +1,15 @@
 # 변경 기록
 
+## 1.8.3 - 2026-12-05
+
+**개발 도구 하위 의존성의 보안 경고를 고쳤습니다.** 배포되는 사이트에는 들어가지 않는 패키지라 화면·동작은 그대로입니다.
+
+- 보안: `pnpm-workspace.yaml`의 `overrides`로 고친 버전에 맞춤
+  - glob 14.0.4 → 14.0.7(GHSA-qxr8-q827-836c) — Storybook 문서 생성 플러그인·Sentry 번들 플러그인
+  - cross-spawn 7.0.6 → 7.1.2(GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh) — ESLint·cross-env
+  - ws 8.22.2 → 8.23.1(GHSA-37g9-w4hg-h9qr) — Vitest 브라우저 모드·Storybook·puppeteer
+- `pnpm audit` 결과 알려진 취약점 0건
+
 ## 1.8.2 - 2026-11-27
 
 **품질 검사를 늘리고 CI를 나눠 빠르게 했습니다.** 커버리지 기준, 시각 회귀, 코드 묶음 예산, 3D 프레임 기록을 더하고, 로컬과 CI가 같은 `pnpm check`를 부르게 했습니다. 유료 도구·원격 캐시는 쓰지 않습니다.
