@@ -1,7 +1,7 @@
 # TerraNova - 지구 환경·재해 대응 시뮬레이터
 
-[![CI](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml/badge.svg)](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml)
-![version](https://img.shields.io/badge/version-1.8.3-00a1ff)
+[![CI](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml)
+![version](https://img.shields.io/badge/version-1.8.4-00a1ff)
 
 3D 지구 위에서 해수면 상승, 화산 분화, 쓰나미, 지진, 소행성 충돌, 태양 폭풍, 산불·가뭄을 일으키고 해협 댐·우주 차양·행성 방위 요격망 같은 거대 구조물로 막아 보는 웹 시뮬레이터입니다. 실제 궤도 역학으로 도는 군사·민간 인공위성과 훈련하는 전투기 편대·함대, 대한민국 상공 곡예 비행과 태평양 연합 훈련 장면, 초대형 여객기·화물기도 함께 움직입니다.
 
@@ -152,13 +152,18 @@ src/
 
 ## 문서
 
-| 문서                                | 내용                                          |
-| ----------------------------------- | --------------------------------------------- |
-| [개발 가이드](docs/development.md)  | 구조, 시뮬레이션 모델, 셰이더, 테스트, 접근성 |
-| [데이터 출처](docs/data-sources.md) | 고도·텍스처 자료와 라이선스, 변환 방법        |
-| [성능](docs/performance.md)         | Lighthouse 측정 결과와 개선 내용              |
-| [배포](docs/deployment.md)          | GitHub Pages 배포와 하위 경로 설정            |
-| [버전 기록](CHANGELOG.md)           | 버전별 변경 내용                              |
+| 문서                                   | 내용                                          |
+| -------------------------------------- | --------------------------------------------- |
+| [개발 가이드](docs/development.md)     | 구조, 시뮬레이션 모델, 셰이더, 테스트, 접근성 |
+| [데이터 출처](docs/data-sources.md)    | 고도·텍스처 자료와 라이선스, 변환 방법        |
+| [성능](docs/performance.md)            | Lighthouse 측정 결과와 개선 내용              |
+| [배포](docs/deployment.md)             | GitHub Pages 배포와 하위 경로 설정            |
+| [아키텍처](docs/ARCHITECTURE.md)       | 구성, 시뮬레이션·렌더링 분리, 데이터 흐름     |
+| [디자인 시스템](docs/DESIGN_SYSTEM.md) | 색·글꼴 토큰, 공용 컴포넌트                   |
+| [운영 런북](docs/RUNBOOK.md)           | 배포 확인·되돌리기, 자료 갱신 실패 대응       |
+| [보안 정책](SECURITY.md)               | 제보 방법, 비밀값, 외부 입력 검사             |
+| [로드맵](ROADMAP.md)                   | 버전별 흐름과 다음 후보                       |
+| [버전 기록](CHANGELOG.md)              | 버전별 변경 내용                              |
 
 ## 웹 폰트
 

@@ -1,0 +1,39 @@
+# 아키텍처
+
+## 시스템 개요
+
+서버가 없는 정적 웹 앱입니다. 빌드가 HTML을 사전 렌더링하고(TanStack Start), 브라우저에서 React 19와 three.js(React Three Fiber)가 3D 지구를 그립니다. 방문자 브라우저는 외부 요청을 하지 않습니다.
+
+| 구성           | 내용                                                                                                |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| 라우팅         | TanStack Router 파일 라우트(`src/routes/`). 연결만 하고 화면은 `pages`가 그립니다                   |
+| 화면 구조      | FSD 2.1 pages-first: `app` → `pages` → `shared`. 시뮬레이터 코드는 모두 `src/pages/simulator`       |
+| 3D             | three.js + React Three Fiber 9 + drei, 직접 작성한 GLSL(`pages/simulator/lib/shaders.ts`)           |
+| 상태           | zustand 스토어(`model/world`), 패널은 솎은 상태(`useWorldSampled`), 3D 장면은 `useWorld.getState()` |
+| 자료 캐시·호출 | TanStack Query(캐시) + ky(HTTP). 앱 코드는 `fetch`를 직접 부르지 않음                               |
+| 외부 입력 검사 | ArkType(공유 링크 `?s=`, 저장 시나리오, 오늘의 지구 자료)                                           |
+| 스타일         | Tailwind CSS 4(`src/app/styles/index.css`의 `@theme` 토큰)                                          |
+| 오프라인       | 서비스 워커(`public/sw.js`, 버전·미리 받기 목록은 빌드가 채움)                                      |
+
+## 시뮬레이션과 렌더링 분리
+
+- 시뮬레이션 엔진은 순수 함수(`model/world`)이고, `model/frame.ts`가 스토어 상태를 매 프레임 셰이더 입력(태양 방향, 파면, 화산재, 폭풍, 오로라)으로 바꿉니다.
+- 크기가 매 프레임 바뀌는 도형은 `args`로 넘기지 않고 `scale`·정점 수정으로 바꾸고, 마운트 뒤 바꾸는 셰이더 값은 `ref.current.uniforms`에 씁니다.
+- 위성·군사 계산은 `model/military/`(실제 단위 km·초·m/s), 보이게 키운 배율은 `motion.ts`의 `DISPLAY` 한 곳에만 둡니다.
+- 고도 패치는 지구 셰이더 텍스처 16개 한도를 넘지 않습니다(`detailPatches.test.ts`).
+
+자세한 모델·셰이더·성능 규칙은 [개발 가이드](development.md), [성능](performance.md), 자료 출처는 [데이터 출처](data-sources.md)에 있습니다.
+
+## 데이터 흐름
+
+1. 배포 워크플로가 USGS 지진·NOAA 지자기 Kp를 받아 `public/data/today.json`과 코드에 넣는 오프라인 스냅숏(`api/today-snapshot.json`)을 갱신합니다(`scripts/fetch-today.ts`).
+2. 빌드가 사이트와 Storybook을 `dist/client`에 만듭니다(`BASE_PATH`로 하위 경로 반영).
+3. 브라우저는 사이트 안 파일(`textures/`, `data/`, 글꼴)만 받고, 서비스 워커가 한 번 방문 뒤 오프라인 동작을 맡습니다.
+
+## 배포 구조
+
+GitHub Pages(`pages.yml`)에 main 푸시마다, 그리고 매일 한국 시각 오전 6시에 배포합니다. 자세히는 [배포](deployment.md).
+
+## 결정 기록
+
+- [ADR-001: TanStack Start 정적 사전 렌더링 + React Three Fiber, 서버 없는 GitHub Pages 배포](adr/001-tanstack-start-static-r3f.md)

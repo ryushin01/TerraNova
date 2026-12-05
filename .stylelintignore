@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+lhci-report/
+storybook-static/
+playwright-report/
+test-results/
+.output/
+# 글꼴 조각 생성기(pnpm fonts)가 만드는 파일
+src/app/styles/fonts/

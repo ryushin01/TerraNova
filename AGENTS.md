@@ -16,7 +16,7 @@ AI 코딩 에이전트(Codex, Claude Code 등)가 이 저장소에서 일할 때
 - 성능 규칙: 패널은 `useWorld` 대신 `useWorldSampled`로 읽습니다. 3D 장면은 `useWorld.getState()`로 매 프레임 읽습니다. 크기가 매 프레임 바뀌는 도형은 `args`로 넘기지 않고 `scale`·정점 수정으로 바꿉니다. 마운트 뒤 바꾸는 셰이더 값은 `ref.current.uniforms`에 씁니다.
 - 고도 패치는 지구 셰이더 텍스처 16개 한도를 넘으면 안 됩니다(`detailPatches.test.ts`).
 - 위성·군사: 계산은 `model/military/`(실제 단위 km·초·m/s), 보이게 키운 배율은 `motion.ts`의 `DISPLAY` 한 곳에만 둡니다(화면의 "표시 배율"과 같은 값). 훈련 장면(`exercise.ts`·`ExerciseLayer.tsx`)도 같은 배율·재질을 쓰고, 재해 규칙은 운항의 `trafficConditions`를 그대로 씁니다. 모형은 코드로 만든 저폴리만(상표·도장·로고 없음). 3D 모형은 운항 모형과 같은 재질을 써서 셰이더를 새로 컴파일하지 않고, 지구가 보인 뒤(`onReady`)에 올립니다. 군사 위성은 일반 유형 이름만 쓰고 위치는 설명용입니다.
-- 자세한 내용: `docs/development.md`(구조, 모델, 셰이더, 캐시, 언어, 글꼴, 테스트, 접근성), `docs/deployment.md`, `docs/data-sources.md`, `docs/performance.md`.
+- 자세한 내용: `docs/development.md`(구조, 모델, 셰이더, 캐시, 언어, 글꼴, 테스트, 접근성), `docs/deployment.md`, `docs/data-sources.md`, `docs/performance.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/RUNBOOK.md`, `docs/adr/`, `SECURITY.md`, `ROADMAP.md`.
 
 ## 3. 설치·개발 명령
 
@@ -34,24 +34,24 @@ pnpm dev   # http://localhost:3000
 
 ## 4. 검사·테스트 명령
 
-| 명령                                | 내용                                                               |
-| ----------------------------------- | ------------------------------------------------------------------ |
-| `pnpm lint` / `pnpm lint:fsd`       | ESLint / Steiger(FSD)                                              |
-| `pnpm format:check` / `pnpm format` | Prettier 검사 / 정리(Markdown 포함)                                |
-| `pnpm typecheck`                    | TypeScript 7 타입 검사                                             |
-| `pnpm test`                         | 단위·컴포넌트(jsdom, 3D 장면 그래프 포함)                          |
-| `pnpm test:storybook`               | 모든 스토리를 Chromium에서 렌더링 + `play` + axe(위반 시 실패)     |
-| `pnpm test:coverage`                | 단위 + 스토리(브라우저 모드) 커버리지, 로직 80%·전체 기준선        |
-| `pnpm size`                         | 코드 묶음 예산(size-limit, `.size-limit.js`), 먼저 빌드            |
-| `pnpm build` / `pnpm build:all`     | 사이트 빌드(`dist/client`) / 사이트 + Storybook                    |
-| `pnpm test:e2e`                     | 프로덕션 빌드 E2E(넘침·axe·키보드·흐름·오프라인·404), 먼저 빌드    |
-| `pnpm lighthouse`                   | 접근성 ≥ 95, 권장사항·SEO ≥ 90, CLS ≤ 0.1은 실패, 성능·용량은 경고 |
+| 명령                                            | 내용                                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------ |
+| `pnpm lint` / `pnpm lint:css` / `pnpm lint:fsd` | ESLint(React Hooks·jsx-a11y 포함) / Stylelint / Steiger(FSD)       |
+| `pnpm format:check` / `pnpm format`             | Prettier 검사 / 정리(Markdown 포함)                                |
+| `pnpm typecheck`                                | TypeScript 7 타입 검사                                             |
+| `pnpm test`                                     | 단위·컴포넌트(jsdom, 3D 장면 그래프 포함)                          |
+| `pnpm test:storybook`                           | 모든 스토리를 Chromium에서 렌더링 + `play` + axe(위반 시 실패)     |
+| `pnpm test:coverage`                            | 단위 + 스토리(브라우저 모드) 커버리지, 로직 80%·전체 기준선        |
+| `pnpm size`                                     | 코드 묶음 예산(size-limit, `.size-limit.js`), 먼저 빌드            |
+| `pnpm build` / `pnpm build:all`                 | 사이트 빌드(`dist/client`) / 사이트 + Storybook                    |
+| `pnpm test:e2e`                                 | 프로덕션 빌드 E2E(넘침·axe·키보드·흐름·오프라인·404), 먼저 빌드    |
+| `pnpm lighthouse`                               | 접근성 ≥ 95, 권장사항·SEO ≥ 90, CLS ≤ 0.1은 실패, 성능·용량은 경고 |
 
-- **`pnpm check`**(`scripts/check.ts`)가 CI와 같은 검사를 한 번에 돕니다: `static`(lint·lint:fsd·format:check·typecheck) → `test`(test:coverage·요약 표) → `build`(build:all·size) → `e2e`(test:e2e) → `lighthouse`. 단계만 고르려면 `pnpm check static build`.
+- **`pnpm check`**(`scripts/check.ts`)가 CI와 같은 검사를 한 번에 돕니다: `static`(lint·lint:css·lint:fsd·format:check·typecheck) → `test`(test:coverage·요약 표) → `build`(build:all·size) → `e2e`(test:e2e) → `lighthouse`. 단계만 고르려면 `pnpm check static build`.
 - CI(`.github/workflows/ci.yml`, PR·main 푸시)도 일마다 `pnpm check <단계>`를 부릅니다. 정적 검사·커버리지·빌드가 나란히 돌고, 빌드 결과(dist)를 E2E(3개로 나눔, `--shard`)와 Lighthouse가 다시 씁니다. 필수 검사 이름 `Lint · Typecheck · Test · Build · E2E`는 모든 일을 모으는 마지막 일입니다(이름을 바꾸면 브랜치 보호도 바꿔야 함). 문서만 바뀌면 정적 검사만 돕니다. pnpm 저장소·Playwright Chromium·Vite·Storybook 캐시를 씁니다(원격 캐시 없음). 실패할 때만 리포트·차이 이미지를 7일 올립니다.
 - 시각 회귀(`e2e/visual.spec.ts`): 기준 이미지는 Linux CI 결과물(`e2e/visual.spec.ts-snapshots/*-linux.png`)이고 다른 OS에서는 건너뜁니다. 화면을 바꿨으면 CI 실패 리포트의 `*-actual.png`를 같은 이름으로 커밋합니다.
 - 스토리 테스트와 E2E는 SwiftShader(소프트웨어 WebGL)로 돕니다. 처음 한 번 `pnpm exec playwright install chromium`.
-- 커밋 훅(husky 등)은 없으므로 PR 전에 위 검사를 직접 돌립니다.
+- 커밋 때 husky가 lint-staged로 바뀐 파일에만 ESLint·Stylelint(`--fix`)와 Prettier를 돌립니다(`prepare`가 설치, CI에서는 실패해도 넘어감). 그래도 PR 전에 위 검사를 직접 돌립니다.
 - 오프라인: `e2e/offline.spec.ts`가 첫 방문(서비스 워커를 막고 localhost 밖 요청을 모두 끊음)과 설치 뒤 다시 방문(`setOffline`)에서 재해 8종·구조물·정책·미션·훈련 장면·오늘의 지구·공유 링크·영어·모바일·404가 내용과 함께 뜨고 axe를 통과하며 외부 요청이 0건인지, `data/today.json`이 끊기거나 이상하면 내장 스냅숏(`api/today-snapshot.json`)과 `role="status"` 안내가 나오는지 봅니다. 새 화면·상태를 더하면 여기에도 더합니다. 스냅숏은 Pages 배포 워크플로가 매번 함께 갱신합니다(수동으로는 `node scripts/fetch-today.ts src/pages/simulator/api/today-snapshot.json`).
 - **테스트 원칙: Testing Library.** 구현 세부가 아니라 사용자가 보는 동작을 검사하고, 요소는 역할·이름(`getByRole`)으로 찾습니다. 버그를 고치면 고치기 전에 실패하는 테스트를 함께 넣습니다. 도구: 단위·컴포넌트는 Vitest + Testing Library(`@testing-library/react`·`user-event`), 3D 장면은 `@react-three/test-renderer`, 화면 흐름은 Playwright E2E, 접근성은 axe(`@axe-core/playwright`로 WCAG 2.2 AA, Storybook addon-a11y로 스토리마다).
 
@@ -62,7 +62,7 @@ pnpm dev   # http://localhost:3000
 - 화면 문구는 `pages/simulator/ui/messages.ts`에 `[한국어, 영어]` 쌍으로 적고 `useT()`로 씁니다. 사건 기록은 `{ ko, en }`을 함께 만듭니다(`model/text.ts`의 `compose`).
 - 화면 글자를 바꾸면 `pnpm fonts`를 다시 돌립니다(빠지면 `fonts.test.ts` 실패).
 - 접근성(WCAG 2.2·KWCAG 2.2, 기본은 공통 규칙): 3D 지구도 키보드(화살표·`+`/`-`)와 같은 기능의 버튼·"지점으로 이동" 목록으로 쓸 수 있게, 결과·사건 알림은 `role="status"`(3초 안의 사건은 한 번에 묶어 읽음), 탭은 APG 패턴, 슬라이더는 `aria-valuetext`, 상태는 색과 글자를 함께, 동작 줄이기면 자동 회전 끔.
-- 접근성 자동 검사는 axe(Storybook 스토리 테스트·Playwright E2E)와 Lighthouse 접근성 점수입니다. 표준과 다른 점: ESLint는 `@tanstack/eslint-config` + React Hooks 규칙이고 eslint-plugin-jsx-a11y는 쓰지 않습니다.
+- 접근성 자동 검사는 axe(Storybook 스토리 테스트·Playwright E2E)와 Lighthouse 접근성 점수입니다. ESLint는 `@tanstack/eslint-config` + React Hooks 규칙 + `eslint-plugin-jsx-a11y` recommended이며, 스크롤 영역(`region`·`group`·`ol`)의 `tabIndex={0}`는 규칙 옵션으로 허용합니다. 지구본 조작 영역의 키 입력은 JSX `onKeyDown` 대신 DOM 이벤트로 받습니다(`GlobeViewport`). CSS는 Stylelint(`.stylelintrc.json`, `stylelint-config-standard`, Tailwind at-rule 허용).
 
 ## 6. Git·PR
 

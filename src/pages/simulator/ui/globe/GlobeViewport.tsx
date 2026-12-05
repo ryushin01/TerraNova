@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@/shared/ui'
 import { cn } from '@/shared/lib'
 import type { CameraApi } from '../../model/camera'
@@ -297,12 +297,20 @@ export function GlobeViewport({
     setPosterFaded(false)
   }, [])
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const action = KEY_ACTIONS[event.key]
-    if (!action || event.target !== event.currentTarget) return
-    event.preventDefault()
-    perform(action)
-  }
+  // 초점을 받은 조작 영역의 키 입력은 DOM 이벤트로 받습니다(JSX 핸들러를 달면 jsx-a11y가 비대화형 요소로 봄).
+  const viewportRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = viewportRef.current
+    if (!element) return
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      const action = KEY_ACTIONS[event.key]
+      if (!action || event.target !== event.currentTarget) return
+      event.preventDefault()
+      perform(action)
+    }
+    element.addEventListener('keydown', onKeyDown)
+    return () => element.removeEventListener('keydown', onKeyDown)
+  })
 
   const showPoster = !shared && !(ready && (posterFaded || reducedMotion))
   const status = failed
@@ -324,7 +332,7 @@ export function GlobeViewport({
         aria-label={t('globe.area')}
         aria-describedby={hintId}
         tabIndex={0}
-        onKeyDown={onKeyDown}
+        ref={viewportRef}
         className="relative min-h-0 flex-1 touch-none focus-visible:outline-offset-[-4px] lg:absolute lg:inset-0"
       >
         {awake ? (

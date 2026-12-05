@@ -34,7 +34,7 @@ export function Tabs({ items, value, onChange, label, className }: TabsProps) {
   const tabId = (id: string) => `${baseId}-tab-${id}`
   const panelId = (id: string) => `${baseId}-panel-${id}`
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const current = items.findIndex((item) => item.id === value)
     let next = current
     switch (event.key) {
@@ -63,7 +63,6 @@ export function Tabs({ items, value, onChange, label, className }: TabsProps) {
       <div
         role="tablist"
         aria-label={label}
-        onKeyDown={onKeyDown}
         className="grid border-b border-line"
         style={{
           gridTemplateColumns: `repeat(${tabColumns(items.length)}, minmax(0, 1fr))`,
@@ -84,6 +83,7 @@ export function Tabs({ items, value, onChange, label, className }: TabsProps) {
               aria-controls={panelId(item.id)}
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(item.id)}
+              onKeyDown={onKeyDown}
               className={cn(
                 'relative min-h-11 px-2 font-display text-sm font-semibold uppercase tracking-[0.04em] transition-colors',
                 selected ? 'text-ice' : 'text-muted hover:text-ice',
