@@ -1,5 +1,15 @@
 # 변경 기록
 
+## 1.8.4 - 2026-12-05
+
+**커밋 전 검사와 접근성·CSS 린트, 운영 문서를 더했습니다.** 화면·동작은 그대로입니다(조작 영역 키 입력 처리 방식만 바뀜).
+
+- 도구: husky + lint-staged(바뀐 파일에만 ESLint·Stylelint `--fix`와 Prettier), Stylelint(`stylelint-config-standard`, Tailwind at-rule 허용, `pnpm lint:css`, `pnpm check static`), `eslint-plugin-jsx-a11y` recommended
+- 접근성 린트 정리: 탭(`Tabs`)의 키 처리를 `tablist`에서 각 탭 버튼으로 옮기고(동작 같음), 지구본 조작 영역의 키 입력을 JSX `onKeyDown` 대신 DOM 이벤트로 받음. 스크롤 영역(`region`·`group`·`ol`)의 `tabIndex={0}`는 규칙 옵션으로 허용
+- CSS 정리: 색 표기·`@import` 사이 빈 줄 등 Stylelint 표준에 맞춤(값은 같음)
+- 문서: `SECURITY.md`, `ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/RUNBOOK.md`, `docs/adr/001-tanstack-start-static-r3f.md`, `.github/PULL_REQUEST_TEMPLATE.md`. README 문서 표와 AGENTS.md 갱신
+- README CI 배지를 `main` 기준으로(`?branch=main`)
+
 ## 1.8.3 - 2026-12-05
 
 **개발 도구 하위 의존성의 보안 경고를 고쳤습니다.** 배포되는 사이트에는 들어가지 않는 패키지라 화면·동작은 그대로입니다.

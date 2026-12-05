@@ -39,6 +39,7 @@ describe('check 스크립트 인자', () => {
     )
     expect(scripts).toEqual([
       'lint',
+      'lint:css',
       'lint:fsd',
       'format:check',
       'typecheck',

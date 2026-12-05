@@ -18,9 +18,10 @@ interface Command {
 }
 
 export const STAGES = {
-  /** 린트·FSD·형식·타입 */
+  /** 린트·CSS 린트·FSD·형식·타입 */
   static: [
     { script: 'lint' },
+    { script: 'lint:css' },
     { script: 'lint:fsd' },
     { script: 'format:check' },
     { script: 'typecheck' },
