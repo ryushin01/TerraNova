@@ -24,7 +24,7 @@ function fakeBuild(files: Record<string, string> = {}): string {
     'textures/earth-albedo.webp': 'albedo',
     'data/today.json': '{}',
     'manifest.webmanifest': '{}',
-    'favicon.svg': 'svg',
+    'favicon.png': 'svg',
     'icon-192.png': 'png',
     'og-image.jpg': 'jpg',
     'sitemap.xml': 'xml',
@@ -54,7 +54,7 @@ describe('서비스 워커 빌드 도구', () => {
       // 입력한 글자에만 쓰는 나머지 글꼴 조각, 기기마다 다른 텍스처, 공유 이미지·사이트맵·Storybook은 뺌
       static: [
         'data/today.json',
-        'favicon.svg',
+        'favicon.png',
         'icon-192.png',
         'manifest.webmanifest',
       ],

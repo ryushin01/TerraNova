@@ -33,7 +33,7 @@ const REST_FONT_SLICE = /^paperlogy-\d{3}-\d+-[^/]+\.woff2$/
 /** 오프라인에 필요한 루트 파일 (공유 이미지·사이트맵·404·Storybook은 뺌) */
 const STATIC_ROOT = [
   'manifest.webmanifest',
-  'favicon.svg',
+  'favicon.png',
   'icon-192.png',
   'icon-512.png',
   'icon-maskable-512.png',

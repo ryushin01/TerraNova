@@ -46,8 +46,8 @@ export const Route = createRootRoute({
       },
       {
         rel: 'icon',
-        href: `${import.meta.env.BASE_URL}favicon.svg`,
-        type: 'image/svg+xml',
+        href: `${import.meta.env.BASE_URL}favicon.png`,
+        type: 'image/png',
       },
       {
         rel: 'manifest',
