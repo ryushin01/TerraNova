@@ -19,7 +19,7 @@ function fakeBuild(files: Record<string, string> = {}): string {
     'assets/paperlogy-rest-HHHH8888.css': 'rest css',
     'assets/paperlogy-400-ui-DDDD4444.woff2': 'ui font',
     'assets/paperlogy-400-12-EEEE5555.woff2': 'rest slice',
-    'assets/sora-latin-wght-normal-FFFF6666.woff2': 'latin font',
+    'assets/epilogue-latin-wght-normal-FFFF6666.woff2': 'latin font',
     'assets/earth-600-GGGG7777.webp': 'poster',
     'textures/earth-albedo.webp': 'albedo',
     'data/today.json': '{}',
@@ -45,11 +45,11 @@ describe('서비스 워커 빌드 도구', () => {
       assets: [
         'assets/GlobeCanvas-BBBB2222.js',
         'assets/earth-600-GGGG7777.webp',
+        'assets/epilogue-latin-wght-normal-FFFF6666.woff2',
         'assets/index-AAAA1111.js',
         'assets/index-CCCC3333.css',
         'assets/paperlogy-400-ui-DDDD4444.woff2',
         'assets/paperlogy-rest-HHHH8888.css',
-        'assets/sora-latin-wght-normal-FFFF6666.woff2',
       ],
       // 입력한 글자에만 쓰는 나머지 글꼴 조각, 기기마다 다른 텍스처, 공유 이미지·사이트맵·Storybook은 뺌
       static: [
