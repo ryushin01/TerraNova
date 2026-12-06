@@ -4,6 +4,8 @@ updates:
   # pnpm도 npm 생태계로 지정합니다 (pnpm-lock.yaml과 packageManager의 pnpm 판을 씀)
   - package-ecosystem: npm
     directory: /
+    labels:
+      - dependencies
     schedule:
       interval: weekly
       day: monday
