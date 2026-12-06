@@ -1,7 +1,7 @@
 # TerraNova - 지구 환경·재해 대응 시뮬레이터
 
 [![CI](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml)
-![version](https://img.shields.io/badge/version-1.8.7-00a1ff)
+![version](https://img.shields.io/badge/version-1.8.8-00a1ff)
 
 3D 지구 위에서 해수면 상승, 화산 분화, 쓰나미, 지진, 소행성 충돌, 태양 폭풍, 산불·가뭄을 일으키고 해협 댐·우주 차양·행성 방위 요격망 같은 거대 구조물로 막아 보는 웹 시뮬레이터입니다. 실제 궤도 역학으로 도는 군사·민간 인공위성과 훈련하는 전투기 편대·함대, 대한민국 상공 곡예 비행과 태평양 연합 훈련 장면, 초대형 여객기·화물기도 함께 움직입니다.
 
@@ -187,11 +187,10 @@ src/
 
 ## 출처
 
-| 자료                                         | 저작자                            | 사용 허락                           | 원본                                                                                                  |
-| -------------------------------------------- | --------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 지구 색·불빛·구름 텍스처                     | three.js 기여자                   | MIT                                 | [three.js 예제 텍스처](https://github.com/mrdoob/three.js/tree/r160/examples/textures/planets) (r160) |
-| 지구본 로고 (파비콘·앱 아이콘·공유 미리보기) | Magnific (Flaticon)               | Flaticon 무료 라이선스(저작자 표기) | [World globe](https://www.flaticon.com/free-icon/world-globe_2377860)                                 |
-| 고도 자료 ETOPO1 (전 세계 1/6°, 한반도 1분)  | NOAA NGDC (Amante & Eakins, 2009) | 자유 이용·재배포, 보증 없음         | [NOAA CoastWatch ERDDAP `etopo180`](https://coastwatch.pfeg.noaa.gov/erddap/griddap/etopo180.html)    |
+| 자료                                        | 저작자                            | 사용 허락                   | 원본                                                                                                  |
+| ------------------------------------------- | --------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 지구 색·불빛·구름 텍스처                    | three.js 기여자                   | MIT                         | [three.js 예제 텍스처](https://github.com/mrdoob/three.js/tree/r160/examples/textures/planets) (r160) |
+| 고도 자료 ETOPO1 (전 세계 1/6°, 한반도 1분) | NOAA NGDC (Amante & Eakins, 2009) | 자유 이용·재배포, 보증 없음 | [NOAA CoastWatch ERDDAP `etopo180`](https://coastwatch.pfeg.noaa.gov/erddap/griddap/etopo180.html)    |
 
 인공위성 궤도 값은 운영 기관 공개 자료(NASA, USGS, 기상청 국가기상위성센터, JMA, NOAA, EUSPA, gps.gov, GLONASS-IAC)에서 확인할 수 있는 궤도 종류·고도·경사각·정지 경도만 썼고, 군사 위성은 일반 유형으로만 나타냅니다. 전투기·함선·훈련기·조기경보기·공중급유기·스텔스 폭격기·헬기와 대형 항공기(A380급·747 화물기급·An-225급) 모형은 모두 이 저장소에서 코드로 만든 저폴리 모형이며 외부 3D 에셋·상표·도장·로고를 쓰지 않았습니다(기종 이름은 실루엣 계열 설명용). 훈련 공역·경로·편성은 가상이며 실제 작전·배치와 관계없습니다.
 
