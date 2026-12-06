@@ -1,7 +1,7 @@
 # TerraNova - 지구 환경·재해 대응 시뮬레이터
 
 [![CI](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml)
-![version](https://img.shields.io/badge/version-1.8.6-00a1ff)
+![version](https://img.shields.io/badge/version-1.8.7-00a1ff)
 
 3D 지구 위에서 해수면 상승, 화산 분화, 쓰나미, 지진, 소행성 충돌, 태양 폭풍, 산불·가뭄을 일으키고 해협 댐·우주 차양·행성 방위 요격망 같은 거대 구조물로 막아 보는 웹 시뮬레이터입니다. 실제 궤도 역학으로 도는 군사·민간 인공위성과 훈련하는 전투기 편대·함대, 대한민국 상공 곡예 비행과 태평양 연합 훈련 장면, 초대형 여객기·화물기도 함께 움직입니다.
 
@@ -112,7 +112,7 @@
 | 프레임워크 | TanStack Start 1.169 (정적 사전 렌더링), TanStack Router, React 19, TypeScript 7(타입 검사) · 6(편집기·ESLint·Storybook)                                                |
 | 3D         | three.js, React Three Fiber 9, drei, 직접 작성한 GLSL 셰이더                                                                                                            |
 | 상태       | zustand, TanStack Query(사이트 안 자료 캐시) · ky(HTTP), ArkType(공유 링크·저장값·오늘의 지구 자료 검사)                                                                |
-| 스타일     | Tailwind CSS 4, 웹 폰트(Sora, 페이퍼로지)                                                                                                                               |
+| 스타일     | Tailwind CSS 4, 웹 폰트(Epilogue, 페이퍼로지)                                                                                                                           |
 | 품질       | ESLint, Prettier, Steiger(FSD 검사), Vitest + Testing Library·React Three Test Renderer, 스토리 테스트(Vitest 브라우저 모드 + axe), Playwright E2E + axe, Lighthouse CI |
 | 문서       | Storybook 10 (`@storybook/react-vite`, a11y·Vitest 애드온)                                                                                                              |
 | 배포·CI    | GitHub Pages, GitHub Actions                                                                                                                                            |
@@ -178,10 +178,10 @@ src/
 
 ## 웹 폰트
 
-| 글꼴       | 쓰는 곳               | 굵기         | 저작자                                | 라이선스    | 원본                                                                                                                 |
-| ---------- | --------------------- | ------------ | ------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
-| Sora       | 영문·숫자 (제목·본문) | 100~800 가변 | Jonathan Barnbrook, Julián Moncada    | SIL OFL 1.1 | [Google Fonts](https://fonts.google.com/specimen/Sora) · [sora-xor/sora-font](https://github.com/sora-xor/sora-font) |
-| 페이퍼로지 | 한글 (제목·본문)      | 400·600·700  | 이주임(리디자인)·김도균(기획), 피티앤 | SIL OFL 1.1 | [배포처](https://www.freesentation.blog/paperlogyfont) · [눈누](https://noonnu.cc/font_page/1456)                    |
+| 글꼴       | 쓰는 곳               | 굵기         | 저작자                                          | 라이선스    | 원본                                                                                                                                   |
+| ---------- | --------------------- | ------------ | ----------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Epilogue   | 영문·숫자 (제목·본문) | 100~900 가변 | The Epilogue Project Authors (Etcetera Type Co) | SIL OFL 1.1 | [Google Fonts](https://fonts.google.com/specimen/Epilogue) · [Etcetera-Type-Co/Epilogue](https://github.com/Etcetera-Type-Co/Epilogue) |
+| 페이퍼로지 | 한글 (제목·본문)      | 400·600·700  | 이주임(리디자인)·김도균(기획), 피티앤           | SIL OFL 1.1 | [배포처](https://www.freesentation.blog/paperlogyfont) · [눈누](https://noonnu.cc/font_page/1456)                                      |
 
 두 글꼴 모두 저장소에 넣어 같은 사이트에서 제공합니다(외부 글꼴 CDN 없음). 페이퍼로지는 화면에 쓰는 글자만 담은 작은 파일을 먼저 받고, 나머지 글자는 글자 묶음별 조각으로 나눠 그 글자를 쓸 때만 받습니다([개발 가이드](docs/development.md#웹-폰트)). 라이선스 전문은 `scripts/fonts/paperlogy/OFL.txt`에 있습니다.
 

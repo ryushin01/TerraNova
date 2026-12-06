@@ -17,7 +17,7 @@ EnduroSat 스타일(검은 우주 배경, 하늘색 포인트, 대문자 라벨,
 
 ## 글꼴
 
-영문·숫자는 Sora(Variable), 한글은 페이퍼로지입니다. 제목·라벨(`--font-display`)과 본문(`--font-sans`)이 같은 짝을 씁니다. 한글은 화면에 쓰는 글자만 담은 조각 파일이고, 화면 글자를 바꾸면 `pnpm fonts`를 다시 돌립니다(빠지면 `fonts.test.ts` 실패).
+영문·숫자는 Epilogue(Variable), 한글은 페이퍼로지입니다. 제목·라벨(`--font-display`)과 본문(`--font-sans`)이 같은 짝을 씁니다. 한글은 화면에 쓰는 글자만 담은 조각 파일이고, 화면 글자를 바꾸면 `pnpm fonts`를 다시 돌립니다(빠지면 `fonts.test.ts` 실패).
 
 ## 모양과 유틸리티
 

@@ -124,7 +124,7 @@
 ### 오프라인 동작
 
 - **RSS 피드**(`feed.xml`): `vite.config.ts`의 `feedPlugin()`(`scripts/vite-feed.ts`)이 브라우저용 빌드(client)에만 파일을 냅니다. 입력은 `public/data/today.json`(최근 지진 30건·최근 24시간 Kp 최댓값)과 `CHANGELOG.md`(최근 릴리스 10건, "## x.y.z - 날짜" 절의 첫 문단이 요약)이고, 현재 시각을 쓰지 않아 같은 입력이면 같은 결과입니다(갱신 시각은 자료를 받은 시각). 항목 상한은 41개입니다. CHANGELOG 절 제목 형식을 바꾸면 릴리스 항목이 사라지니 `scripts/vite-feed.test.ts`가 실패합니다. 서비스 워커의 미리 받기 목록에는 넣지 않습니다.
-- 방문자 브라우저는 외부 API·CDN·분석·오류 수집 서비스를 부르지 않습니다. 글꼴(Sora·페이퍼로지)·텍스처·고도 패치·오늘의 지구 자료가 모두 사이트 안 파일이고, 비밀값(`.env`) 없이 `pnpm install → pnpm dev`, `pnpm build → pnpm preview`가 바로 동작합니다. 외부 네트워크는 배포할 때 오늘의 지구 자료를 받는 `scripts/fetch-today.ts`만 쓰며, 실패하면 저장소의 마지막 자료로 배포합니다.
+- 방문자 브라우저는 외부 API·CDN·분석·오류 수집 서비스를 부르지 않습니다. 글꼴(Epilogue·페이퍼로지)·텍스처·고도 패치·오늘의 지구 자료가 모두 사이트 안 파일이고, 비밀값(`.env`) 없이 `pnpm install → pnpm dev`, `pnpm build → pnpm preview`가 바로 동작합니다. 외부 네트워크는 배포할 때 오늘의 지구 자료를 받는 `scripts/fetch-today.ts`만 쓰며, 실패하면 저장소의 마지막 자료로 배포합니다.
 - 오늘의 지구 자료 파일(`data/today.json`)까지 받지 못하면(서비스 워커 캐시도 없는 첫 방문 중 끊김 등) 코드에 넣어 둔 스냅숏(`api/today-snapshot.json`, 필요할 때만 받는 조각)을 보여 주고 "오프라인 자료로 표시 중"을 `role="status"`로 알립니다. "다시 시도"나 다음 불러오기에서 사이트 자료를 다시 받습니다. 스냅숏은 커밋할 때의 자료라 기준 시각이 오래될 수 있어, 큰 변경 때 `public/data/today.json`을 복사해 갱신합니다.
 - `e2e/offline.spec.ts`(CI의 `pnpm test:e2e`에 포함):
   - 첫 방문: 서비스 워커를 막고 localhost 밖 요청을 모두 중단한 채 재해 8종(해수면·화산·쓰나미·지진·소행성·태양 폭풍·산불·가뭄)·구조물·배출 정책·미션·훈련 장면·오늘의 지구·공유 링크·영어·모바일·404가 내용과 함께 뜨고, 화면마다 axe(WCAG 2.2 AA)를 통과하며, 외부 요청과 페이지 오류가 하나도 없는지 봅니다.
@@ -141,7 +141,7 @@
 
 ## 웹 폰트
 
-영문·숫자는 Sora(`@fontsource-variable/sora`), 한글은 페이퍼로지를 씁니다. 전역 CSS(`src/app/styles/index.css`)의 `--font-sans`·`--font-display`가 둘 다 `'Sora Variable', 'Paperlogy', …` 순서라 영문·숫자는 Sora, 한글은 페이퍼로지로 그립니다.
+영문·숫자는 Epilogue(`@fontsource-variable/epilogue`), 한글은 페이퍼로지를 씁니다. 전역 CSS(`src/app/styles/index.css`)의 `--font-sans`·`--font-display`가 둘 다 `'Epilogue Variable', 'Paperlogy', …` 순서라 영문·숫자는 Epilogue, 한글은 페이퍼로지로 그립니다.
 
 페이퍼로지는 저장소에 넣어 같은 사이트에서 제공합니다.
 
