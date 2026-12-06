@@ -12,7 +12,7 @@ export const OG_IMAGE = {
   url: `${SITE_URL}og-image.jpg`,
   width: 1200,
   height: 630,
-  alt: '파란 지구본 로고와 TerraNova, 지구 환경·재해 대응 시뮬레이터 문구',
+  alt: '구름 낀 하늘을 담은 둥근 창 로고와 TerraNova, 지구 환경·재해 대응 시뮬레이터 문구',
 } as const
 
 /** public 폴더의 지구 텍스처 경로 */
