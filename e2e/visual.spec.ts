@@ -94,7 +94,16 @@ test.describe('시각 회귀 · 화면', () => {
     await page.setViewportSize(VIEWPORTS.desktop)
     await openStill(page, '/')
     await page.getByRole('tab', { name: '쓰나미' }).click()
-    await page.getByRole('button', { name: '일본 해구 지진 일으키기' }).click()
+    const trigger = page.getByRole('button', {
+      name: '일본 해구 지진 일으키기',
+    })
+    // 쓰나미 패널은 따로 받는 코드(lazy)이고, React는 "불러오는 중" 안내 직후 받은 패널을 타이머로 잠깐 늦춰 보여 줌.
+    // 시계를 멈춰 두었으므로 조금씩(0.1초) 흘려 그 타이머를 풀어 줌(3D가 저절로 뜨는 5초에는 닿지 않음)
+    await expect(async () => {
+      await page.clock.runFor(100)
+      await expect(trigger).toBeVisible({ timeout: 500 })
+    }).toPass({ timeout: 15_000 })
+    await trigger.click()
     await expect(page.getByRole('table')).toContainText('센다이')
     await posterDecoded(page)
     await expect(page).toHaveScreenshot('tsunami-desktop.png', {

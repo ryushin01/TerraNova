@@ -721,6 +721,23 @@ export const MESSAGES = {
   'share.removeNamed': ['{name} 지우기', 'Delete {name}'],
   // 추이
   'history.title': ['추이', 'Trends'],
+  // 시간 되감기
+  'rewind.title': ['시간 되감기', 'Rewind time'],
+  'rewind.point': ['되돌릴 시점', 'Point to rewind to'],
+  'rewind.option': ['{date} · 해수면 {sea}m', '{date} · sea {sea} m'],
+  'rewind.help': [
+    '재생하면 1년마다 시점이 남습니다. 되돌리면 그 뒤의 기록은 지워집니다.',
+    'Playing leaves a point every year. Rewinding clears everything after it.',
+  ],
+  'rewind.button': ['이 시점으로 되돌리기', 'Rewind to this point'],
+  'rewind.empty': [
+    '아직 남은 시점이 없습니다. 재생하면 1년마다 남습니다.',
+    'No points yet. Playing leaves one every year.',
+  ],
+  'rewind.mission': [
+    '미션 중에는 되돌릴 수 없습니다. 미션을 그만두면 되돌릴 수 있습니다.',
+    'You can’t rewind during a mission. Quit the mission to rewind.',
+  ],
   'history.empty': [
     '재생하면 해수면·기온 기록이 쌓여 그래프로 나옵니다.',
     'Press play to record sea level and temperature over time.',

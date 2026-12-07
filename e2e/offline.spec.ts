@@ -124,6 +124,11 @@ test.describe('오프라인 첫 방문', () => {
     await page.goto('/')
     await showGlobe(page)
 
+    // 시간 되감기(추이 아래): 재생 전에는 남은 시점이 없다는 안내
+    const status = page.getByRole('complementary', { name: '지구 상태' })
+    await status.getByText('시간 되감기').click()
+    await expect(status).toContainText('아직 남은 시점이 없습니다')
+
     // 해수면 상승과 배출 정책(시나리오)
     const sea = await openTab(page, '해수면')
     await sea.getByRole('slider', { name: '해수면 (2020년 대비)' }).fill('4')

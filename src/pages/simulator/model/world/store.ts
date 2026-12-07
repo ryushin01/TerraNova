@@ -14,7 +14,7 @@ import {
   TARGET_LABEL_EN,
 } from '../structure/catalog'
 import type { StructureKind } from '../structure/catalog'
-import { formatBillions } from '@/shared/lib'
+import { decimalYearToDate, formatBillions } from '@/shared/lib'
 import {
   START_BUDGET,
   appendEvents,
@@ -70,6 +70,7 @@ import { trafficConditions } from '../traffic/disruption'
 import { trafficImpactText } from '../traffic/events'
 import { trafficSummary } from '../traffic/summary'
 import type { TrafficSummary } from '../traffic/summary'
+import { findCheckpoint, historyUntil, recordCheckpoint } from './rewind'
 
 /** 동작의 결과: 성공 여부와 사용자에게 보여 줄 글(두 언어) */
 export interface ActionResult {
@@ -120,6 +121,8 @@ interface WorldActions {
   quitMission: () => void
   select: (siteId: string | null) => void
   setFloodCurve: (curve: Float64Array) => void
+  /** 남겨 둔 시점(연도)으로 되돌림. 미션 중이거나 그 시점이 없으면 false */
+  rewindTo: (year: number) => boolean
   reset: () => void
 }
 
@@ -159,6 +162,7 @@ function initialState(): WorldState {
     satellitesLost: 0,
     spent: 0,
     mission: null,
+    checkpoints: [],
   }
   // 추이 그래프의 첫 점을 찍어서 돌려줌
   return { ...state, history: touchHistory([], state) }
@@ -315,8 +319,10 @@ export const useWorld = create<WorldStore>()((set, get) => {
       dtYears = Math.min(dtYears, Math.max(0, stop - state.year) + 1e-9)
     }
     // 엔진이 계산한 "바뀔 값"을 상태에 반영하고, 사건을 기록하고, 미션을 확인
+    // 걸음 직전의 상태를 되돌릴 시점으로 남김(1년마다). 바뀌지 않았으면 같은 배열이라 다시 그리지 않음
+    const checkpoints = recordCheckpoint(state.checkpoints, state)
     const { patch, events } = step(state, dtYears, Math.random, nowMs())
-    set(patch)
+    set(checkpoints === state.checkpoints ? patch : { ...patch, checkpoints })
     log(events)
     runMission()
   }
@@ -1027,6 +1033,42 @@ export const useWorld = create<WorldStore>()((set, get) => {
 
     // 내려받은 침수 곡선을 넣음
     setFloodCurve: (floodCurve) => set({ floodCurve }),
+
+    // 남겨 둔 시점으로 되돌립니다. 그 시점 뒤의 추이 기록과 시점은 지우고(아직 일어나지 않은 일), 사건 기록은 남겨 "되돌렸다"를 덧붙입니다.
+    // 미션 중에는 막습니다: 실패한 뒤 되돌려 다시 하면 미션 판정이 뜻을 잃기 때문입니다(미션을 그만두면 되돌릴 수 있음)
+    rewindTo: (year) => {
+      const state = get()
+      if (state.mission) return false
+      const checkpoint = findCheckpoint(state.checkpoints, year)
+      if (!checkpoint) return false
+      set({
+        // 시점에 담긴 값(해수면·예산·구조물·재해·도시 상태)을 그대로 덮어씀
+        ...checkpoint,
+        // 되돌린 뒤 바로 흘러가 버리지 않게 멈춤
+        running: false,
+        // 고른 시점과 그 뒤 시점은 지움: 다시 재생하면 고른 시점부터 새로 남음
+        checkpoints: state.checkpoints.filter((c) => c.year < checkpoint.year),
+        // 추이 그래프는 고른 시점까지 자르고, 그 시점의 값을 마지막 점으로 찍음
+        history: touchHistory(
+          historyUntil(state.history, checkpoint.year),
+          checkpoint,
+        ),
+      })
+      // 사건 기록에 "몇 년 몇 월로 되돌렸는지"를 두 언어로 남김(소수 연도 → 날짜)
+      const date = decimalYearToDate(checkpoint.year)
+      const y = date.getUTCFullYear()
+      const m = date.getUTCMonth() + 1
+      log([
+        {
+          tone: 'info',
+          text: both(
+            `${y}년 ${m}월로 되돌렸습니다. 그 뒤의 기록은 지웠습니다.`,
+            `Rewound to ${date.toLocaleString('en', { month: 'long', timeZone: 'UTC' })} ${y}. Later records were cleared.`,
+          ),
+        },
+      ])
+      return true
+    },
 
     // 처음으로 되돌림(침수 곡선은 유지)
     reset: () => {

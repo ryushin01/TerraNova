@@ -225,4 +225,24 @@ export interface WorldState {
   /** 육지 고도별 누적 면적 비율 (−50~205m, 1m 간격) */
   floodCurve: Float64Array | null
   nextEventId: number
+  /** 시간 되감기용으로 1년마다 남긴 세계 상태(오래된 것부터). model/world/rewind.ts */
+  checkpoints: Checkpoint[]
 }
+
+/**
+ * 되돌릴 시점 하나: 그때의 세계 상태에서 되감아도 지금 것을 이어 쓰는 값을 뺀 것입니다.
+ * 빼는 것: 추이·사건 기록(되돌린 시점까지 잘라 이어 씀), 내려받은 침수 곡선, 고른 지점, 사건 번호, 재생 여부·속도,
+ * 미션(되돌리기는 미션이 없을 때만 되므로, 그만둔 미션이 시점을 따라 되살아나지 않게)
+ */
+export type Checkpoint = Omit<
+  WorldState,
+  | 'checkpoints'
+  | 'history'
+  | 'events'
+  | 'floodCurve'
+  | 'selectedSiteId'
+  | 'nextEventId'
+  | 'running'
+  | 'speed'
+  | 'mission'
+>
