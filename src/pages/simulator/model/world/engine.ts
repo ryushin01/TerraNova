@@ -661,6 +661,7 @@ export function step(
     Math.max(1, Math.ceil((dtYears * DAYS_PER_YEAR) / 0.5)),
   )
   const subDt = dtYears / substeps
+  // 기온 상승은 이 걸음 안에서 바뀌지 않으므로 한 번만 계산해 폭풍·산불·추이 기록이 함께 씁니다
   const warmingNow = warming(next)
   let storms = state.storms
   let stormDamage = state.stormDamage
@@ -694,7 +695,7 @@ export function step(
     state.structures,
     year,
     dtYears,
-    warming(next),
+    warmingNow,
     now,
     random,
   )
@@ -710,7 +711,7 @@ export function step(
       history: recordHistory(state.history, {
         year,
         seaLevel,
-        warming: warming(next),
+        warming: warmingNow,
         floodedCities: flooding.floodedCityIds.length,
       }),
       wildfires,

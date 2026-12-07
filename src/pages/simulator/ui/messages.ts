@@ -24,7 +24,6 @@ export const MESSAGES = {
   'page.mission': ['미션', 'Missions'],
   'page.mobileNav': ['화면 이동', 'Jump to'],
   'page.language': ['언어', 'Language'],
-  'page.sharedSource': ['공유 링크의', 'a shared link'],
   // 지구본
   'globe.left': ['왼쪽으로 돌리기', 'Rotate left'],
   'globe.right': ['오른쪽으로 돌리기', 'Rotate right'],

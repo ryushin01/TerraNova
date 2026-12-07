@@ -2,18 +2,19 @@
 
 ## 시스템 개요
 
-서버가 없는 정적 웹 앱입니다. 빌드가 HTML을 사전 렌더링하고(TanStack Start), 브라우저에서 React 19와 three.js(React Three Fiber)가 3D 지구를 그립니다. 방문자 브라우저는 외부 요청을 하지 않습니다.
+서버가 없는 정적 웹 앱입니다. 빌드가 HTML을 사전 렌더링하고(TanStack Start), 브라우저에서 React 19.3과 three.js(React Three Fiber)가 3D 지구를 그립니다. 방문자 브라우저는 외부 요청을 하지 않습니다.
 
-| 구성           | 내용                                                                                                |
-| -------------- | --------------------------------------------------------------------------------------------------- |
-| 라우팅         | TanStack Router 파일 라우트(`src/routes/`). 연결만 하고 화면은 `pages`가 그립니다                   |
-| 화면 구조      | FSD 2.1 pages-first: `app` → `pages` → `shared`. 시뮬레이터 코드는 모두 `src/pages/simulator`       |
-| 3D             | three.js + React Three Fiber 9 + drei, 직접 작성한 GLSL(`pages/simulator/lib/shaders.ts`)           |
-| 상태           | zustand 스토어(`model/world`), 패널은 솎은 상태(`useWorldSampled`), 3D 장면은 `useWorld.getState()` |
-| 자료 캐시·호출 | TanStack Query(캐시) + ky(HTTP). 앱 코드는 `fetch`를 직접 부르지 않음                               |
-| 외부 입력 검사 | ArkType(공유 링크 `?s=`, 저장 시나리오, 오늘의 지구 자료)                                           |
-| 스타일         | Tailwind CSS 4(`src/app/styles/index.css`의 `@theme` 토큰)                                          |
-| 오프라인       | 서비스 워커(`public/sw.js`, 버전·미리 받기 목록은 빌드가 채움)                                      |
+| 구성                | 내용                                                                                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 라우팅              | TanStack Router 파일 라우트(`src/routes/`). 연결만 하고 화면은 `pages`가 그립니다                                                                                                   |
+| 화면 구조           | FSD 2.1 pages-first: `app` → `pages` → `shared`. 시뮬레이터 코드는 모두 `src/pages/simulator`                                                                                       |
+| 3D                  | three.js + React Three Fiber 9 + drei, 직접 작성한 GLSL(`pages/simulator/lib/shaders.ts`)                                                                                           |
+| 상태                | zustand 스토어(`model/world`), 패널은 솎은 상태(`useWorldSampled`), 3D 장면은 `useWorld.getState()`                                                                                 |
+| 자료 캐시·호출      | TanStack Query(캐시) + ky(HTTP). 앱 코드는 `fetch`를 직접 부르지 않음                                                                                                               |
+| 외부 입력 검사      | ArkType(공유 링크 `?s=`, 저장 시나리오, 오늘의 지구 자료)                                                                                                                           |
+| 가려진 탭·화면 전환 | 가려진 탭은 React `<Activity>`로 쉬게 하고(`shared/ui/tabs`), 화면 이동은 `<ViewTransition>`으로 겹쳐 바꿈(`shared/ui/page-transition`). 첫 방문의 하이드레이션에는 둘 다 넣지 않음 |
+| 스타일              | Tailwind CSS 4(`src/app/styles/index.css`의 `@theme` 토큰)                                                                                                                          |
+| 오프라인            | 서비스 워커(`public/sw.js`, 버전·미리 받기 목록은 빌드가 채움)                                                                                                                      |
 
 ## 시뮬레이션과 렌더링 분리
 
@@ -29,6 +30,8 @@
 1. 배포 워크플로가 USGS 지진·NOAA 지자기 Kp를 받아 `public/data/today.json`과 코드에 넣는 오프라인 스냅숏(`api/today-snapshot.json`)을 갱신합니다(`scripts/fetch-today.ts`).
 2. 빌드가 사이트와 Storybook을 `dist/client`에 만듭니다(`BASE_PATH`로 하위 경로 반영).
 3. 브라우저는 사이트 안 파일(`textures/`, `data/`, 글꼴)만 받고, 서비스 워커가 한 번 방문 뒤 오프라인 동작을 맡습니다.
+
+흐름을 시간 순서로 그린 그림은 [시퀀스 다이어그램](sequence-diagrams.md)에 있습니다.
 
 ## 배포 구조
 

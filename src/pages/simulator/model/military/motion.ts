@@ -22,6 +22,7 @@ import type {
 } from './formation'
 import {
   EARTH_RADIUS_KM,
+  MU_EARTH,
   displayRadius,
   orbitState,
   radiusOf,
@@ -194,7 +195,7 @@ export function satellitePose(sat: Satellite, tSec: number, out: Pose): Pose {
 
 /** 위성의 궤도 한 바퀴를 선으로 그릴 점들(화면 좌표). 지구 자전은 지금 시각에 고정해, 선이 지금 순간의 지구 위에 놓이게 합니다 */
 export function orbitLine(sat: Satellite, tSec: number, out: Vec3[]): number {
-  const n = Math.sqrt(398_600.4418 / sat.elements.aKm ** 3)
+  const n = Math.sqrt(MU_EARTH / sat.elements.aKm ** 3)
   const period = (2 * Math.PI) / n
   for (let k = 0; k < out.length; k++) {
     const t = tSec + (k / (out.length - 1)) * period
