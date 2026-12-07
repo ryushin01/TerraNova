@@ -28,12 +28,12 @@ export function SelectField({
   description,
 }: SelectFieldProps) {
   const id = useId()
-  // 그룹 이름을 겹치지 않게 뽑음: Set은 같은 값을 한 번만 담고, [...set]으로 다시 배열로 폅니다. 그룹 없는 것은 ''
   // 페이지가 준비되기 전에 고른 값이 있으면 받아 반영(목록에 있는 값일 때만)
   useEarlyInput(id, (early) => {
     if (early !== value && options.some((o) => o.value === early))
       onChange(early)
   })
+  // 그룹 이름을 겹치지 않게 뽑음: Set은 같은 값을 한 번만 담고, [...set]으로 다시 배열로 폅니다. 그룹 없는 것은 ''
   const groups = [...new Set(options.map((o) => o.group ?? ''))]
   return (
     <div className="grid gap-2">

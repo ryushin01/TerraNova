@@ -47,3 +47,13 @@ it('하이드레이션 전에 움직인 슬라이더 값을 준비된 뒤에도 
     '4 m',
   )
 })
+
+it('하이드레이션이 끝난 뒤(finishEarlyInput)에는 입력을 더 적지 않는다', () => {
+  new Function(EARLY_INPUT_SCRIPT)()
+  finishEarlyInput()
+  const input = document.createElement('input')
+  input.id = 'late'
+  document.body.append(input)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  expect(window.__terraNovaEarlyInput).toBeUndefined()
+})
