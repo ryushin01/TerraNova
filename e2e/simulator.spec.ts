@@ -397,6 +397,26 @@ test.describe('미션과 추이', () => {
     ).toContainText('2031.')
   })
 
+  test('재생한 뒤 시간 되감기로 남긴 시점에 돌아간다', async ({ page }) => {
+    await page.goto('/')
+    const aside = page.getByRole('complementary', { name: '지구 상태' })
+    await aside.getByRole('radio', { name: '10년' }).check({ force: true })
+    await aside.getByRole('button', { name: '재생' }).click()
+    await aside.getByText('시간 되감기').click()
+    const point = aside.getByRole('combobox', { name: '되돌릴 시점' })
+    // 1년마다 시점이 남으므로 몇 개 쌓일 때까지 기다림
+    await expect(point.getByRole('option').nth(2)).toBeAttached({
+      timeout: 15_000,
+    })
+    await aside.getByRole('button', { name: '일시정지' }).click()
+    await point.selectOption({ index: 2 })
+    await aside.getByRole('button', { name: '이 시점으로 되돌리기' }).click()
+    await expect(page.getByRole('list', { name: '사건 기록' })).toContainText(
+      '로 되돌렸습니다',
+    )
+    await expect(aside.getByRole('button', { name: '재생' })).toBeVisible()
+  })
+
   test('태양 폭풍 미션은 폭풍이 오면 1일 속도로 늦추고 운항 영향을 알린다', async ({
     page,
   }) => {
