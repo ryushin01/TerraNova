@@ -1,3 +1,12 @@
+// 시뮬레이터의 E2E(End-to-End) 테스트입니다. 실제 브라우저(Chromium)로 프로덕션 빌드를 열어, 사용자가 하는 그대로 누르고 입력해 봅니다.
+// 단위 테스트와의 차이: 단위 테스트는 부품 하나를 가짜 환경(jsdom)에서 보고, E2E는 다 조립된 앱을 진짜 브라우저에서 봅니다(느리지만 "정말 되는지"를 확인).
+// 도구는 Playwright입니다.
+// - page: 브라우저 탭 하나. page.goto(주소)로 열고, page.getByRole(역할, { name })으로 요소를 찾습니다(낭독기가 보는 것과 같은 기준).
+// - expect(…).toBeVisible() 같은 확인은 조건이 맞을 때까지 잠깐 기다려 줍니다(화면이 바뀌는 데 걸리는 시간을 따로 기다리지 않아도 됨).
+// - page.clock: 브라우저의 시계를 테스트가 쥡니다("5초 뒤에 3D를 불러온다"를 5초 기다리지 않고 검사).
+// - AxeBuilder: 화면의 접근성 위반을 자동으로 찾는 검사(axe).
+// 3D는 GPU가 없는 CI에서도 돌도록 소프트웨어 WebGL(SwiftShader)로 그립니다(playwright.config.ts).
+
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 

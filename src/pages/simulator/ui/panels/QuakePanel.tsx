@@ -1,3 +1,5 @@
+// 지진 패널입니다: 단층과 규모를 골라 지진을 일으키고, 흔들림 범위 안 도시의 피해를 보여 줍니다.
+
 import { useState } from 'react'
 import { FAULTS } from '../../model/site/data'
 import {
@@ -17,12 +19,14 @@ import { useT } from '../i18n'
 import { Button, RangeField, SelectField, StatusMessage } from '@/shared/ui'
 import { formatNumber } from '@/shared/lib'
 
+/** 피해 정도별 글자색 */
 const OUTCOME_STYLE = {
   severe: 'text-danger',
   moderate: 'text-warn',
   reduced: 'text-accent',
 } as const
 
+/** 지진 패널 */
 export function QuakePanel() {
   const { t, pick, locale } = useT()
   const selectedSiteId = useWorldSampled((s) => s.selectedSiteId)
@@ -36,15 +40,18 @@ export function QuakePanel() {
   const [magnitude, setMagnitude] = useState(7)
   const [result, setResult] = useState({ message: EMPTY_TEXT, ok: true })
 
+  // 지구에서 단층을 고르면 패널의 선택이 따라갑니다
   const fault =
     FAULTS.find((f) => f.id === selectedSiteId) ??
     FAULTS.find((f) => f.id === faultId) ??
     FAULTS[0]
+  // 미리 보기: 지금 설정으로 지진이 나면 피해를 입을 도시(내진 보강 반영)
   const preview = quakeImpacts(fault, magnitude, structures, year)
   const latest = quakes.at(-1)
 
   return (
     <div className="grid gap-5">
+      {/* 단층 선택 */}
       <SelectField
         label={t('quake.fault')}
         value={fault.id}
@@ -62,6 +69,7 @@ export function QuakePanel() {
           m: fault.historicMagnitude,
         })}
       />
+      {/* 규모 슬라이더 */}
       <RangeField
         label={t('quake.magnitude')}
         min={5.5}
@@ -94,6 +102,7 @@ export function QuakePanel() {
             : t('quake.noCities')}
         </p>
       </div>
+      {/* 지진을 일으키는 버튼 */}
       <Button
         variant="danger"
         onClick={() => {
@@ -108,6 +117,7 @@ export function QuakePanel() {
         tone={result.ok ? 'info' : 'error'}
       />
       {latest?.impacts.length ? (
+        // 가장 최근 지진의 도시별 피해 목록
         <section aria-labelledby="quake-impacts" className="grid gap-2">
           <h3 id="quake-impacts" className="label-caps">
             {t('quake.latest')}

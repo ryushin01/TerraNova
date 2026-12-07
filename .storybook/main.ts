@@ -1,3 +1,5 @@
+// Storybook의 주 설정입니다: 어떤 파일을 스토리로 읽을지(stories), 어떤 부가 기능을 쓸지(addons: 접근성 검사, vitest 연동), 어떤 빌드 도구를 쓸지(framework).
+
 import type { StorybookConfig } from '@storybook/react-vite'
 
 const config: StorybookConfig = {

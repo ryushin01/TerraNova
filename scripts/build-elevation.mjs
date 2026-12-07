@@ -1,3 +1,6 @@
+// 전 세계 고도 텍스처와 육지 고도 격자를 만드는 스크립트입니다(pnpm data:elevation). 개발자가 자료를 갱신할 때만 돌립니다.
+// 지구 셰이더가 침수를 판정하는 고도 텍스처와, 침수 면적 계산에 쓰는 512×256 격자가 여기서 나옵니다.
+
 import fs from 'node:fs'
 import { NetCDFReader } from 'netcdfjs'
 import { PNG } from 'pngjs'

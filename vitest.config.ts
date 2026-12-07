@@ -1,3 +1,8 @@
+// Vitest 설정입니다. 테스트를 두 묶음(project)으로 나눠 돌립니다.
+// - unit: jsdom(가짜 브라우저)에서 도는 단위·컴포넌트 테스트. 빠릅니다.
+// - storybook: 모든 스토리를 진짜 Chromium에서 그려 보고 접근성 검사까지 하는 테스트. 실제 WebGL과 배치를 봅니다.
+// 커버리지(테스트가 코드의 몇 %를 실행했는지)는 둘을 합쳐 재고, 기준선 아래로 내려가면 실패합니다.
+
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import viteReact from '@vitejs/plugin-react'

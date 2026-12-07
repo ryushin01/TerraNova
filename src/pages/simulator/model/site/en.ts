@@ -1,4 +1,9 @@
-/** 지점 영어 이름·설명 (id → [이름, 설명]) */
+// 지점의 영어 이름과 설명입니다. 한국어 자료(data.ts)와 따로 두어, 영어를 쓰지 않는 방문자는 이 글을 화면에서 쓰지 않습니다.
+
+/**
+ * 지점 id → [영어 이름, 영어 설명?]. 설명은 없을 수 있습니다(물음표가 붙은 튜플 칸).
+ * Partial<Record<…>>인 까닭: 모든 id가 들어 있다는 보장이 없으므로, 꺼낸 값이 undefined일 수 있다고 타입에 적어 둡니다
+ */
 export const SITE_EN: Partial<Record<string, readonly [string, string?]>> = {
   'seoul-incheon': ['Incheon'],
   busan: ['Busan'],
@@ -149,6 +154,7 @@ export const SITE_EN: Partial<Record<string, readonly [string, string?]>> = {
   hayward: ['Hayward Fault', 'East side of San Francisco Bay'],
 }
 
+/** 권역 이름(한국어) → 영어 */
 export const REGION_EN: Partial<Record<string, string>> = {
   동아시아: 'East Asia',
   동남아시아: 'Southeast Asia',

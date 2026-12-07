@@ -1,3 +1,12 @@
+// 비행기·배·우주왕복선의 3D 모형을 코드로 만드는 파일입니다(외부 3D 파일을 받지 않음).
+//
+// 만드는 법: 상자·원기둥·원뿔·평면 날개 같은 기본 도형을 조각으로 만들고, 조각마다 색을 "정점에" 칠한 뒤, 하나의 도형으로 합칩니다(merge).
+// - 하나로 합치는 까닭: 조각마다 물체를 만들면 비행기 한 대가 그리기 명령 수십 번이 됩니다. 합치면 한 번입니다.
+// - 색을 정점에 칠하는 까닭: 재질 하나로 여러 색을 낼 수 있어, 모든 모형이 재질(= 셰이더) 하나를 함께 씁니다.
+//   새 재질을 만들면 그때마다 셰이더를 컴파일하느라 화면이 멈칫합니다.
+// 같은 종류의 모형은 인스턴스 메시 하나로 여러 대를 그립니다(Traffic.tsx).
+// 좌표 약속: 앞쪽이 +Z, 위쪽이 +Y, 길이는 약 1. 화면에 놓을 때 크기를 곱합니다.
+
 import {
   BoxGeometry,
   BufferGeometry,
@@ -8,11 +17,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-/**
- * 항공·선박 저폴리 모형. 상자·원기둥·원뿔·평면 날개를 정점 색과 함께 하나의 도형으로 합쳐
- * 종류마다 인스턴스 메시 하나로 그립니다. 앞쪽 +Z, 위쪽 +Y, 길이 약 1.
- * (발사 모습 stack은 맨 아래가 원점이고 +Z로 섬)
- */
+/** 모형의 종류: 여객기, 초대형 여객기, 화물기, 초대형 수송기, 전투기, 항공모함, 크루즈선, 컨테이너선, 궤도선(우주왕복선 본체), 발사 모습(탱크·부스터를 단 채 서 있는 모습. 맨 아래가 원점이고 +Z로 섬) */
 export type ModelKind =
   | 'airliner'
   | 'superjumbo'
@@ -25,11 +30,16 @@ export type ModelKind =
   | 'orbiter'
   | 'stack'
 
+/** 조각을 놓을 자리 [x, y, z] */
 type At = [number, number, number]
 
+// 색을 계산할 때 쓰는 임시 Color 객체(매번 새로 만들지 않음)
 const tint = new Color()
 
-/** 색인을 풀고 uv를 지운 뒤 정점 색을 칠함 (합치기 쉽게) */
+/**
+ * 조각에 색을 칠합니다(정점마다 같은 색).
+ * 먼저 색인을 풀고(toNonIndexed) uv를 지웁니다: 합치려면 모든 조각의 속성 구성이 같아야 하는데, 직접 만든 날개에는 색인과 uv가 없기 때문입니다
+ */
 export function paint(geometry: BufferGeometry, hex: string): BufferGeometry {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry
   if (flat !== geometry) geometry.dispose()
@@ -46,6 +56,7 @@ export function paint(geometry: BufferGeometry, hex: string): BufferGeometry {
   return flat
 }
 
+/** 상자 조각: 폭(w)·높이(h)·길이(l), 색, 자리, 옆으로 돌린 각(yaw) */
 export function box(
   w: number,
   h: number,
@@ -60,7 +71,7 @@ export function box(
   return paint(g, hex)
 }
 
-/** Z축으로 누운 원기둥 (앞 반지름 front, 뒤 반지름 back) */
+/** Z축으로 누운 원기둥 조각(동체, 엔진). 앞과 뒤의 반지름을 다르게 주면 점점 가늘어집니다 */
 export function tube(
   front: number,
   back: number,
@@ -74,7 +85,7 @@ export function tube(
   return paint(g, hex)
 }
 
-/** 원뿔: forward면 끝이 +Z, 아니면 -Z를 향함 */
+/** 원뿔 조각(기수, 꼬리). forward면 뾰족한 끝이 +Z(앞), 아니면 −Z(뒤)를 향합니다 */
 export function cone(
   r: number,
   l: number,
@@ -88,7 +99,10 @@ export function cone(
   return paint(g, hex)
 }
 
-/** 높이 y인 XZ 평면의 볼록 다각형 (x > 0 쪽 꼭짓점을 주면 좌우 대칭으로 만듦) */
+/**
+ * 평면 날개 조각: 높이 y의 XZ 평면에 놓인 볼록 다각형. 오른쪽(x > 0) 꼭짓점만 주면 왼쪽을 거울처럼 만들어 좌우 대칭이 됩니다.
+ * 다각형을 첫 꼭짓점에서 부채꼴로 삼각형들로 나눕니다(GPU는 삼각형만 그릴 수 있음)
+ */
 export function wings(points: [number, number][], y: number, hex: string) {
   const position: number[] = []
   for (const side of [1, -1])
@@ -101,6 +115,7 @@ export function wings(points: [number, number][], y: number, hex: string) {
   return paint(g, hex)
 }
 
+/** 조각들을 하나의 도형으로 합치고, 쓴 조각들은 해제합니다 */
 export function merge(parts: BufferGeometry[]): BufferGeometry {
   const merged = mergeGeometries(parts)
   for (const p of parts) p.dispose()
@@ -108,6 +123,7 @@ export function merge(parts: BufferGeometry[]): BufferGeometry {
   return merged
 }
 
+/** 강조색(사이트의 포인트 색과 같은 하늘색) */
 const ACCENT = '#00a1ff'
 
 function airliner() {
@@ -374,6 +390,7 @@ function stack() {
   ]
 }
 
+/** 종류 → 조각을 만드는 함수 */
 const BUILDERS: Record<ModelKind, () => BufferGeometry[]> = {
   airliner,
   superjumbo,
@@ -387,6 +404,7 @@ const BUILDERS: Record<ModelKind, () => BufferGeometry[]> = {
   stack,
 }
 
+/** 종류의 모형을 만듭니다(조각을 만들어 합침) */
 export function buildModel(kind: ModelKind): BufferGeometry {
   return merge(BUILDERS[kind]())
 }

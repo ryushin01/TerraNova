@@ -1,3 +1,6 @@
+// Storybook 스토리 전용 무대입니다(앱에서는 쓰지 않음).
+// 3D 부품(표식, 구조물, 분출 효과 등)은 캔버스와 지구, 조명이 있어야 보이므로, 스토리마다 같은 준비를 되풀이하지 않게 무대를 따로 두었습니다.
+
 import { Suspense, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
@@ -7,10 +10,7 @@ import { TEXTURES_SMALL } from '@/shared/config'
 import { latLonToVector3 } from '@/shared/lib'
 import type { LatLon, Vec3 } from '@/shared/lib'
 
-/*
- * 지구본 컴포넌트 스토리 전용 무대 (앱에서는 쓰지 않음)
- */
-
+/** 무대 설정 */
 interface StageProps {
   children: ReactNode
   /** 카메라가 바라볼 지점 */
@@ -22,12 +22,13 @@ interface StageProps {
   height?: number
 }
 
-/** 스토리의 parameters.stage로 넘기는 무대 설정 */
+/** 스토리가 parameters.stage로 넘기는 무대 설정(children만 뺀 것). Omit<T, K>는 T에서 K 필드를 뺀 타입입니다 */
 export type StageOptions = Omit<StageProps, 'children'>
 
+/** 카메라가 내려다보는 각(40도) */
 const ELEVATION = (40 * Math.PI) / 180
 
-/** 카메라 위치와 바라보는 점 */
+/** 보여 줄 지점(focus)과 거리에서 카메라 위치와 바라볼 점을 구합니다 */
 function view(focus: LatLon, distance: number, range?: number) {
   if (range === undefined)
     return {
@@ -50,7 +51,7 @@ function view(focus: LatLon, distance: number, range?: number) {
   }
 }
 
-/** 위치를 알아보기 쉽게 지구 사진만 입힌 구 (지구 본체 셰이더 없이) */
+/** 위치를 알아보기 쉽게 지구 사진만 입힌 구(지구 본체의 셰이더 없이 가볍게) */
 function TexturedEarth() {
   const map = useTexture(TEXTURES_SMALL.albedo, (texture) => {
     texture.colorSpace = SRGBColorSpace
@@ -63,7 +64,7 @@ function TexturedEarth() {
   )
 }
 
-/** 3D 부품(마커·구조물·분출 효과)용: 지구, 햇빛, 태양 방향 기준점, 카메라 조작 */
+/** 3D 부품용 무대: 지구, 햇빛, 태양 방향 기준점, 카메라 조작을 갖춥니다 */
 export function StoryStage({
   children,
   focus = { lat: 34, lon: 132 },
@@ -103,8 +104,8 @@ export function StoryStage({
 }
 
 /**
- * 지구가 보이게 된 뒤 한 번 그려지면 알림.
- * three.js는 셰이더 오류를 처음 그릴 때 검사하므로 그다음 프레임까지 기다림
+ * 지구가 보이게 된 뒤 한 프레임이 그려지면 알립니다.
+ * three.js는 셰이더 오류를 "처음 그릴 때" 검사하므로, 오류가 있는지 알려면 그다음 프레임까지 기다려야 합니다
  */
 function PlanetReady({ onReady }: { onReady: () => void }) {
   const drawn = useRef(0)
@@ -118,8 +119,8 @@ function PlanetReady({ onReady }: { onReady: () => void }) {
 }
 
 /**
- * 지구 본체용 무대. 셰이더 오류 수(data-shader-errors)와 준비 여부(data-planet-ready)를 남겨
- * 스토리 테스트가 실제 WebGL에서 셰이더가 컴파일되고 지구가 보이는지 확인할 수 있게 함
+ * 지구 본체용 무대. 셰이더 오류 수(data-shader-errors)와 준비 여부(data-planet-ready)를 DOM 속성으로 남깁니다.
+ * 스토리 테스트가 이 값을 읽어, 실제 WebGL에서 셰이더가 컴파일되고 지구가 보이는지 확인합니다(jsdom 단위 테스트로는 볼 수 없는 것)
  */
 export function PlanetStage({
   children,

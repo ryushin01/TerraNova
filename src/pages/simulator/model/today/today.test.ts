@@ -1,3 +1,8 @@
+// today.ts의 테스트입니다. 검사하는 주제: USGS 지진 자료 / NOAA 지자기 Kp 자료 / 오늘의 지구 자료.
+// 읽는 법: describe는 묶음, it은 검사 하나입니다. it의 제목이 곧 "지켜야 할 동작"을 적은 문장이라, 제목만 훑어도 이 코드가 무엇을 약속하는지 알 수 있습니다.
+// describe·it·expect·vi는 가져오지 않고 씁니다(vitest.config.ts의 globals: true).
+// 순수 함수 검사: 입력을 주고 결과를 비교하기만 하면 되므로 화면도 브라우저도 필요 없습니다. 계산을 모델(순수 함수)로 떼어 둔 덕분입니다.
+
 import { SOLAR_SPEC } from '../world/hazards'
 import { parseKp, parseTodayData, parseUsgs } from './parse'
 import { kpAurora, kpLevel, summarizeToday } from './today'

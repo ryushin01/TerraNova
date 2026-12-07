@@ -1,3 +1,5 @@
+// 위성·군사 패널입니다: 지구에 보일 종류를 고르고, 위성·편대·함대를 골라 지금 정보를 보고(고도, 속도, 대형), 훈련 장면을 켜고 끕니다.
+
 import { useId, useState } from 'react'
 import {
   formationKey,
@@ -36,15 +38,20 @@ import { AIRCRAFT, SHIPS } from '../../model/military/units'
 import type { ShipClass } from '../../model/military/units'
 import { useT } from '../i18n'
 
-/** 패널의 지금 값(고도·대형)은 1초마다 다시 읽음 */
+/**
+ * 군사 화면 시계를 1초마다 읽는 훅. 시계는 3D 장면이 매 프레임 올리지만(상태 저장소 밖), 패널의 숫자는 1초에 한 번만 바뀌면 충분합니다.
+ * 가려진 탭에서는 <Activity>가 이 타이머도 쉬게 합니다
+ */
 function useMilitaryTime() {
   const [t, setT] = useState(() => militaryClock.t)
   useInterval(() => setT(militaryClock.t), 1000)
   return t
 }
 
+/** km 값을 반올림해 쉼표를 넣은 글로 */
 const km = (v: number) => formatNumber(Math.round(v), 0)
 
+/** 초 → "1시간 35분" 같은 주기 글. t의 타입 `ReturnType<typeof useT>['t']`는 "useT가 돌려주는 것의 t 필드의 타입"이라는 뜻입니다 */
 function period(sec: number, t: ReturnType<typeof useT>['t']) {
   const total = Math.round(sec / 60)
   const h = Math.floor(total / 60)
@@ -52,9 +59,11 @@ function period(sec: number, t: ReturnType<typeof useT>['t']) {
   return h > 0 ? t('mil.periodValue', { h, m }) : t('mil.periodMinutes', { m })
 }
 
+/** 위도·경도를 글로 */
 const latLonText = (lat: number, lon: number) =>
   `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'} ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'}`
 
+/** 고른 개체의 "지금 정보" 줄들을 만드는 훅. 위성이면 궤도·고도·속도·주기·지금 위치, 편대·함대면 기종·속도·대형·다음 전환까지 남은 시간 */
 function useFacts(unit: MilitaryUnit, screenSec: number) {
   const { t, pick } = useT()
   const facts: Array<[string, string]> = []
@@ -151,10 +160,12 @@ function useFacts(unit: MilitaryUnit, screenSec: number) {
   return { facts, status }
 }
 
+/** 고른 개체의 정보 카드 */
 function UnitCard({ unit }: { unit: MilitaryUnit }) {
   const { t, pick } = useT()
   const id = useId()
   const screenSec = useMilitaryTime()
+  // 그 개체의 종류(와 훈련 장면)가 지금 켜져 있는지
   const visible = useMilitary(
     (s) =>
       s.enabled &&
@@ -189,12 +200,13 @@ function UnitCard({ unit }: { unit: MilitaryUnit }) {
   )
 }
 
+/** 훈련 장면의 설명 문구 키 */
 const SCENE_DESC: Record<ExerciseId, 'ex.korea.desc' | 'ex.pacific.desc'> = {
   korea: 'ex.korea.desc',
   pacific: 'ex.pacific.desc',
 }
 
-/** 훈련 장면 켜기·끄기와 지금 진행 요약. 재해로 멈추거나 옮기면 상태로 알림 */
+/** 훈련 장면 영역: 장면마다 켜고 끄는 체크 상자와 지금 진행 요약. 재해로 비행을 멈추거나 장면을 옮기면 화면 낭독기에 알립니다 */
 function ExerciseSection() {
   const { t, pick } = useT()
   const id = useId()
@@ -205,14 +217,19 @@ function ExerciseSection() {
   const holds = useHoldText()
   const sceneText = useSceneText()
 
-  // 멈춤·옮김이 바뀔 때만 알림 (1초마다 바뀌는 대형·헬기 단계는 알리지 않음)
+  // 알림은 "멈춤·옮김"이 바뀔 때만 냅니다. 1초마다 바뀌는 대형·헬기 단계까지 알리면 낭독기가 쉴 새 없이 떠듭니다.
+  // 그래서 멈춤 까닭만 모아 하나의 글자(holdKey)로 만들고, 이 글자가 달라졌을 때만 처리합니다
   const holdKey = reports
     .map((r) => (r.on ? holds(r).join(' · ') : '-'))
     .join('|')
+  // "그리는 도중에 상태를 맞추는" 패턴: 지난번에 본 값(seen)과 지금 값이 다르면 그 자리에서 setState를 부릅니다.
+  // 이펙트에서 하면 한 번 더 그린 뒤에야 바뀌어 한 박자 늦지만, 그리는 중에 하면 React가 곧바로 다시 그려 어긋난 화면이 보이지 않습니다.
+  // (조건 없이 부르면 무한 반복이 되므로, 반드시 "달라졌을 때만" 부릅니다)
   const [seen, setSeen] = useState(holdKey)
   const [announce, setAnnounce] = useState('')
   if (seen !== holdKey) {
     const before = seen.split('|')
+    // 장면마다 지난번과 달라진 것만 고릅니다: 새 까닭이 생겼으면 그 까닭을, 까닭이 사라졌으면 "재개"를 알림
     const changed = reports.flatMap((r, k) => {
       const now = r.on ? holds(r).join(' · ') : '-'
       if (!r.on || now === before[k]) return []
@@ -271,6 +288,7 @@ function ExerciseSection() {
   )
 }
 
+/** 개체 선택 상자의 묶음 이름(위성·편대·함대) */
 const GROUP_LABEL = {
   militarySat: 'mil.layer.militarySat',
   civilSat: 'mil.layer.civilSat',
@@ -278,7 +296,7 @@ const GROUP_LABEL = {
   fleets: 'mil.layer.fleets',
 } as const
 
-/** 인공위성(군사·민간)과 전투기 편대·함대 훈련 */
+/** 위성·군사 패널 */
 export function MilitaryPanel() {
   const { t, pick } = useT()
   const id = useId()

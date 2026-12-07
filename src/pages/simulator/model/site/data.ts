@@ -1,3 +1,7 @@
+// 지구 위 지점들의 자료입니다: 도시, 화산, 해구, 해협, 빙하, 지역, 바다, 단층.
+// 코드가 아니라 "표"에 가까운 파일입니다. 지점을 더하려면 해당 배열에 한 줄을 더하면 됩니다.
+// 고도·인구·규모는 모두 대략값이며 교육·탐색용입니다(출처는 docs/data-sources.md).
+
 import type {
   Fault,
   Ocean,
@@ -11,6 +15,11 @@ import type {
   Volcano,
 } from './types'
 
+/**
+ * 도시 한 곳을 만드는 줄임 함수. 인자를 순서대로 받아 City 객체로 바꿉니다.
+ * 도시가 수십 곳이라 { kind: 'city', id: …, name: … }을 매번 쓰면 표가 너무 길어지므로 한 줄로 적게 해 줍니다.
+ * coastal(해안 도시 여부)은 따로 받지 않고 "접한 바다가 있거나 강 하구 도시면 참"으로 계산합니다
+ */
 const city = (
   id: string,
   name: string,
@@ -38,8 +47,8 @@ const city = (
 })
 
 /**
- * 주요 도시. 고도는 저지대 대표값, 인구는 도시권 기준 대략값입니다.
- * 마지막 값은 이미 있는 방어 시설 높이입니다 (델타 웍스, 템스 방벽, MOSE 등).
+ * 주요 도시. 인자 순서: id, 이름, 권역, 위도, 경도, 저지대 대표 고도(m), 도시권 인구(백만 명), 접한 바다, [이미 있는 방어 시설 높이(m)], [강 하구 도시 여부].
+ * 방어 시설 높이는 네덜란드의 델타 웍스, 런던의 템스 방벽, 베네치아의 MOSE처럼 지금 실제로 있는 시설을 반영한 값입니다
  */
 export const CITIES: City[] = [
   city('seoul-incheon', '인천', '동아시아', 37.46, 126.71, 6, 3, [
@@ -167,6 +176,7 @@ export const CITIES: City[] = [
   city('gyeongju', '경주', '동아시아', 35.86, 129.22, 50, 0.25, []),
 ]
 
+/** 화산 한 곳을 만드는 줄임 함수 */
 const volcano = (
   id: string,
   name: string,
@@ -186,6 +196,7 @@ const volcano = (
   note,
 })
 
+/** 화산. historicVei는 기록상 가장 컸던 폭발 지수, note는 화면에 보이는 한 줄 설명 */
 export const VOLCANOES: Volcano[] = [
   volcano(
     'baekdu',
@@ -317,6 +328,7 @@ export const VOLCANOES: Volcano[] = [
   ),
 ]
 
+/** 해구 한 곳을 만드는 줄임 함수 */
 const trench = (
   id: string,
   name: string,
@@ -338,6 +350,7 @@ const trench = (
   note,
 })
 
+/** 해구. historicMagnitude는 기록상 최대 지진 규모, basin은 쓰나미가 퍼지는 바다 */
 export const TRENCHES: Trench[] = [
   trench(
     'japan-trench',
@@ -421,6 +434,7 @@ export const TRENCHES: Trench[] = [
   ),
 ]
 
+/** 해협. protects는 댐으로 막았을 때 지켜지는 도시들입니다 */
 export const STRAITS: Strait[] = [
   {
     kind: 'strait',
@@ -454,6 +468,7 @@ export const STRAITS: Strait[] = [
   },
 ]
 
+/** 빙하·빙상. potentialRise는 전부 녹으면 오르는 해수면(m) */
 const GLACIERS: Glacier[] = [
   {
     kind: 'glacier',
@@ -487,6 +502,7 @@ const GLACIERS: Glacier[] = [
   },
 ]
 
+/** 지역 한 곳을 만드는 줄임 함수. 두 번째 권역 인자의 이름이 area인 까닭: 함수 이름(region)과 겹치지 않게 하려는 것 */
 const region = (
   id: string,
   name: string,
@@ -512,7 +528,7 @@ const region = (
   note,
 })
 
-/** 산불·가뭄 지역. 인구와 성향 값은 대략값입니다. */
+/** 산불·가뭄이 일어나는 넓은 지역. 인구와 성향(fireProne·droughtProne, 0~1) 값은 대략값입니다 */
 export const REGIONS: Region[] = [
   region(
     'korea',
@@ -648,7 +664,7 @@ export const REGIONS: Region[] = [
   ),
 ]
 
-/** 소행성 낙하 후보 바다 지점 */
+/** 소행성이 떨어질 수 있는 바다 지점 */
 export const OCEANS: Ocean[] = [
   {
     kind: 'ocean',
@@ -702,6 +718,7 @@ export const OCEANS: Ocean[] = [
   },
 ]
 
+/** 단층 한 곳을 만드는 줄임 함수 */
 const fault = (
   id: string,
   name: string,
@@ -721,7 +738,7 @@ const fault = (
   note,
 })
 
-/** 활성 단층. 규모는 기록상 또는 추정 최대값입니다. */
+/** 활성 단층. 규모는 기록상 또는 추정 최대값입니다 */
 export const FAULTS: Fault[] = [
   fault(
     'yangsan',
@@ -797,6 +814,7 @@ export const FAULTS: Fault[] = [
   ),
 ]
 
+/** 모든 지점을 한 배열로. ...은 배열을 펼쳐 넣는 전개 연산자입니다 */
 export const ALL_SITES: Site[] = [
   ...CITIES,
   ...VOLCANOES,
@@ -808,8 +826,11 @@ export const ALL_SITES: Site[] = [
   ...FAULTS,
 ]
 
+// id → 지점을 바로 찾는 Map. 배열에서 find로 찾으면 매번 처음부터 훑지만(지점 수에 비례), Map은 한 번에 찾습니다.
+// getSite는 매 프레임 여러 번 불리므로 이 차이가 큽니다
 const byId = new Map(ALL_SITES.map((site) => [site.id, site]))
 
+/** id로 지점을 찾습니다. 없으면 undefined */
 export function getSite(id: string): Site | undefined {
   return byId.get(id)
 }

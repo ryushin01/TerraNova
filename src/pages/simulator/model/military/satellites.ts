@@ -1,3 +1,9 @@
+// 인공위성 목록입니다.
+// 지키는 원칙(보안·정확성):
+// - 실명 위성은 운영 기관이 공개한 자료로 확인할 수 있는 궤도 종류·고도·경사각·정지 경도만 씁니다.
+// - 군사 위성은 기밀이나 추정 정보를 넣지 않습니다. "정찰 위성", "조기 경보 위성" 같은 일반 유형 이름과 궤도 종류로만 나타내고,
+//   정지 경도·위상(궤도의 어디에 있는지)은 설명용 가상 값입니다.
+
 import type { Text } from '../text'
 import {
   EARTH_RADIUS_KM,
@@ -7,13 +13,10 @@ import {
 } from './orbit'
 import type { OrbitElements } from './orbit'
 
-/**
- * 인공위성 목록. 실명 위성은 공개 자료(운영 기관 발표)로 확인할 수 있는 궤도 종류·고도·경사각·정지 경도만 씁니다.
- * 군사 위성은 기밀·추정 정보를 넣지 않고 일반 유형 이름과 궤도 종류로만 나타내며, 정지 경도·위상은 설명용입니다.
- */
-
+/** 쓰임: 군사 · 민간 */
 export type SatelliteUse = 'military' | 'civil'
 
+/** 하는 일: 우주 정거장, 과학, 지구 관측, 기상, 통신, 방송, 항법, 정찰, 조기 경보 */
 export type SatelliteRole =
   | 'station'
   | 'science'
@@ -25,12 +28,14 @@ export type SatelliteRole =
   | 'reconnaissance'
   | 'early-warning'
 
+/** 궤도 종류: 저궤도(LEO) · 태양동기궤도(SSO) · 중궤도(MEO) · 정지궤도(GEO) · 몰니야 궤도 */
 export type OrbitClass = 'leo' | 'sso' | 'meo' | 'geo' | 'molniya'
 
-/** 3D 모형 종류 */
+/** 3D 모형의 종류(코드로 만든 단순한 저폴리 모형) */
 export type SatelliteModel =
   'station' | 'telescope' | 'bus' | 'geo' | 'recon' | 'nav'
 
+/** 위성 하나 */
 export interface Satellite {
   id: string
   name: Text
@@ -43,6 +48,7 @@ export interface Satellite {
   source?: string
 }
 
+/** 원궤도의 궤도 요소를 만드는 줄임 함수(고도, 경사각, [승교점 적경], [시각 0의 위치]) */
 const circular = (
   altitudeKm: number,
   iDeg: number,
@@ -57,7 +63,7 @@ const circular = (
   meanAnomalyDeg,
 })
 
-/** 정지궤도: 시각 0에 지구 자전각이 0이므로 평균 근점 이각 = 경도 */
+/** 정지궤도의 궤도 요소. 시각 0에 지구 자전각이 0이라고 보므로, "시각 0의 위치(평균 근점 이각)"가 곧 떠 있는 경도입니다 */
 const geostationary = (lonDeg: number): OrbitElements => ({
   aKm: geostationaryRadius(),
   e: 0,
@@ -67,10 +73,14 @@ const geostationary = (lonDeg: number): OrbitElements => ({
   meanAnomalyDeg: lonDeg,
 })
 
+/** 태양동기궤도의 궤도 요소. 경사각은 고도에서 계산합니다(orbit.ts) */
 const sunSync = (altitudeKm: number, raanDeg: number, m = 0) =>
   circular(altitudeKm, sunSynchronousInclination(altitudeKm), raanDeg, m)
 
-/** 몰니야 궤도: 근지점 약 600km, 원지점 약 39,700km, 경사각 63.4°(근지점이 움직이지 않는 각), 원지점은 북반구 위 */
+/**
+ * 몰니야 궤도: 근지점 약 600km, 원지점 약 39,700km의 아주 길쭉한 궤도. 원지점이 북반구 위에 있어
+ * 고위도 지역을 오래 내려다봅니다(정지궤도가 잘 안 보이는 고위도용). 경사각 63.4도는 근지점이 움직이지 않는 특별한 각입니다
+ */
 const molniya = (raanDeg: number, meanAnomalyDeg: number): OrbitElements => ({
   ...ellipseFromAltitudes(600, 39_700),
   iDeg: 63.4,
@@ -79,8 +89,10 @@ const molniya = (raanDeg: number, meanAnomalyDeg: number): OrbitElements => ({
   meanAnomalyDeg,
 })
 
+/** 두 언어의 글을 묶음 */
 const both = (ko: string, en: string): Text => ({ ko, en })
 
+/** 저궤도 통신 군집 위성 여섯 기를 한꺼번에 만듭니다. Array.from({ length: 6 }, (_, k) => …)는 길이 6인 배열을 만들며 칸마다 함수를 부릅니다 */
 const starlinkLike = Array.from({ length: 6 }, (_, k): Satellite => ({
   id: `leo-comms-${k + 1}`,
   name: both(
@@ -91,10 +103,11 @@ const starlinkLike = Array.from({ length: 6 }, (_, k): Satellite => ({
   role: 'communication',
   orbit: 'leo',
   model: 'bus',
-  // 고도 약 550km, 경사각 53° 궤도면 하나에 고르게 (일반 유형)
+  // 고도 약 550km, 경사각 53도의 궤도면 하나에 60도씩 고르게 놓음(일반 유형)
   elements: circular(550, 53, 210, k * 60),
 }))
 
+/** 위성 목록 */
 export const SATELLITES: Satellite[] = [
   // ── 민간 ──
   {

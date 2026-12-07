@@ -1,3 +1,6 @@
+// 지어진 구조물을 지구 위에 3D 모형으로 그립니다(방조제, 쓰나미 방벽, 해협 댐 등).
+// 공사 중인 구조물은 주황색 반투명, 완공된 구조물은 파란색으로 보여 상태를 색과 투명도 둘로 구별합니다.
+
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Quaternion, Vector3 } from 'three'
@@ -6,8 +9,10 @@ import { latLonToVector3 } from '@/shared/lib'
 import type { LatLon } from '@/shared/lib'
 import type { BuiltStructure } from '../../model/structure/types'
 
+/** 위쪽(y축). 모형을 지표의 바깥 방향으로 세울 때 기준 */
 const UP = new Vector3(0, 1, 0)
 
+/** StructureModels가 받는 값 */
 interface StructureModelsProps {
   structures: BuiltStructure[]
   /** 완공되어 가동 중인 구조물 id */
@@ -16,6 +21,11 @@ interface StructureModelsProps {
   locate: (siteId: string) => LatLon | undefined
 }
 
+/**
+ * 구조물 하나의 모형. 종류(kind)에 따라 다른 도형을 그립니다.
+ * meshStandardMaterial은 조명의 영향을 받는 표준 재질이고, emissive는 스스로 내는 빛(밤 쪽에서도 보이게)입니다.
+ * 지표에 놓이지 않는 종류(궤도·전 지구)는 여기서 그리지 않고 null을 돌려줍니다(아래의 따로 만든 컴포넌트가 그림)
+ */
 function Model({
   structure,
   active,
@@ -23,6 +33,7 @@ function Model({
   structure: BuiltStructure
   active: boolean
 }) {
+  // 가동 중이면 파랑, 공사 중이면 주황 반투명
   const color = active ? '#00a1ff' : '#fc6a18'
   const opacity = active ? 1 : 0.55
   switch (structure.kind) {
@@ -191,9 +202,10 @@ function Model({
   }
 }
 
-/** 지구 둘레를 도는 행성 방위 요격 위성 */
+/** 행성 방위 요격 위성: 지구 둘레의 기울어진 궤도에 네 기가 고르게 놓여 천천히 돕니다. 궤도는 가는 고리로 그립니다 */
 function DefenseSatellites({ active }: { active: boolean }) {
   const ref = useRef<Group>(null)
+  // 매 프레임 조금씩 돌림. delta(지난 프레임 뒤 흐른 초)를 곱해 화면 주사율과 상관없이 같은 빠르기로 돕니다
   useFrame((_, delta) => {
     if (ref.current) ref.current.rotation.y += delta * 0.25
   })
@@ -217,16 +229,18 @@ function DefenseSatellites({ active }: { active: boolean }) {
   )
 }
 
-/** 태양 쪽을 향해 지구 밖에 떠 있는 우주 차양 */
+/** 우주 차양막: 태양과 지구 사이에 떠서 햇빛을 조금 가리는 큰 막. 늘 태양 쪽에 있어야 하므로 매 프레임 태양 방향을 따라갑니다 */
 function SolarShade({ active }: { active: boolean }) {
   const ref = useRef<Group>(null)
-  // 태양 방향 그룹(Planet 안)은 한 번 찾아 두고, 지구가 다시 만들어져 떨어져 나가면 다시 찾음
+  // 태양 방향을 나타내는 그룹(Planet 안의 "sun-light")을 이름으로 찾아 기억해 둡니다.
+  // 매 프레임 찾으면 느리므로 한 번 찾아 두고, 지구가 다시 만들어져 그 그룹이 장면에서 떨어져 나가면(parent가 없어짐) 다시 찾습니다
   const anchor = useRef<Object3D | undefined>(undefined)
   useFrame(({ scene }) => {
     if (!anchor.current?.parent)
       anchor.current = scene.getObjectByName('sun-light')
     const sun = anchor.current
     if (sun && ref.current) {
+      // 태양 방향으로 지구 반지름의 1.9배 지점에 놓고, 지구 중심을 바라보게 합니다
       ref.current.position.copy(sun.position).normalize().multiplyScalar(1.9)
       ref.current.lookAt(0, 0, 0)
     }
@@ -250,7 +264,7 @@ function SolarShade({ active }: { active: boolean }) {
   )
 }
 
-/** 태양 쪽 L1 지점에서 태양을 지켜보는 우주 기상 감시 위성 (차양보다 가깝고 조금 위) */
+/** 우주 기상 감시 위성: 태양 쪽에서 태양을 지켜봅니다(차양막보다 가깝고 조금 위). 몸체와 좌우 태양전지판 */
 function WeatherSentinel({ active }: { active: boolean }) {
   const ref = useRef<Group>(null)
   const anchor = useRef<Object3D | undefined>(undefined)
@@ -291,11 +305,14 @@ function WeatherSentinel({ active }: { active: boolean }) {
   )
 }
 
+/** 구조물 모형들 */
 export function StructureModels({
   structures,
   activeIds,
   locate,
 }: StructureModelsProps) {
+  // 지표에 놓이는 구조물마다 자리와 회전을 계산합니다(구조물 목록이 바뀔 때만).
+  // 궤도·전 지구 종류는 지점이 없으므로 여기서 빼고(flatMap에서 빈 배열), 아래에서 따로 그립니다
   const placed = useMemo(
     () =>
       structures.flatMap((structure) => {
@@ -318,12 +335,14 @@ export function StructureModels({
       }),
     [structures, locate],
   )
+  // 지점 없이 그리는 구조물이 있는지 찾음
   const shade = structures.find((s) => s.kind === 'solar-shade')
   const defense = structures.find((s) => s.kind === 'planetary-defense')
   const sentinel = structures.find((s) => s.kind === 'space-weather-shield')
 
   return (
     <group>
+      {/* 지표 위의 구조물들: 자리에 놓고 지표에 수직으로 세운 그룹 안에 모형을 그립니다 */}
       {placed.map(({ structure, position, quaternion }) => (
         <group key={structure.id} position={position} quaternion={quaternion}>
           <Model
@@ -332,6 +351,7 @@ export function StructureModels({
           />
         </group>
       ))}
+      {/* 궤도·우주 구조물 */}
       {shade ? <SolarShade active={activeIds.includes(shade.id)} /> : null}
       {defense ? (
         <DefenseSatellites active={activeIds.includes(defense.id)} />

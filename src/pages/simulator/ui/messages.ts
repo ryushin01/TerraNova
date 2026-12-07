@@ -1,4 +1,10 @@
-/** 화면 문구: [한국어, 영어] */
+// 화면 문구 표입니다. 화면에 보이는 글은 컴포넌트에 직접 쓰지 않고 모두 여기에 [한국어, 영어] 쌍으로 적습니다.
+// - 쓰는 법: const { t } = useT(); t('page.skip')
+// - 값 끼우기: 글 안의 {percent} 같은 자리에 t('globe.loading', { percent: 30 })처럼 넣습니다
+// - 문구를 바꾸거나 더했으면 `pnpm fonts`를 다시 돌려야 합니다. 화면에 쓰는 글자만 담은 한글 글꼴을 만들기 때문에,
+//   새 글자가 글꼴에 없으면 그 글자만 다른 글꼴로 보입니다(fonts.test.ts가 잡아냄)
+// 맨 끝의 `as const satisfies Record<…>`: 값은 글자 그대로의 타입으로 고정하면서(as const), 모든 항목이 [문자열, 문자열] 쌍인지 검사합니다(satisfies)
+
 export const MESSAGES = {
   // 페이지
   'page.title': ['TerraNova', 'TerraNova'],

@@ -1,3 +1,5 @@
+// 공용 UI 부품의 공개 창구입니다. 바깥에서는 '@/shared/ui'에서만 가져옵니다.
+
 export { Button } from './button/Button'
 export type { ButtonProps } from './button/Button'
 export { Tabs } from './tabs/Tabs'

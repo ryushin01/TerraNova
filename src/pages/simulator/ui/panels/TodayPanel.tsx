@@ -1,3 +1,6 @@
+// '오늘의 지구' 패널입니다: 실제 세계의 최근 지진(USGS)과 지자기 활동(NOAA Kp)을 보여 줍니다.
+// 자료는 배포할 때 받아 사이트에 넣은 것이라, 방문자의 브라우저는 외부 API를 부르지 않습니다(오프라인에서도 마지막 자료가 보임).
+
 import { useEffect, useId, useRef } from 'react'
 import { fetchToday, loadTodaySnapshot } from '../../api/loadToday'
 import { useToday } from '../../model/today/store'
@@ -6,9 +9,10 @@ import { useT } from '../i18n'
 import { formatKp, formatUtc } from '../todayFormat'
 import { Button } from '@/shared/ui'
 
-/** 목록에 보일 지진 수 (규모 큰 순) */
+/** 목록에 보여 줄 지진 수(규모가 큰 순) */
 const SHOWN = 10
 
+/** 자료의 출처 링크(기관 이름과 주소). 출처를 밝히는 것은 자료를 쓰는 조건이기도 합니다 */
 const SOURCES = [
   { name: 'USGS', href: 'https://earthquake.usgs.gov/earthquakes/map/' },
   {
@@ -17,12 +21,15 @@ const SOURCES = [
   },
 ] as const
 
+/** 자료를 불러옵니다(사이트 안의 파일 → 실패하면 내장 스냅숏) */
 const load = () =>
   useToday.getState().ensureLoaded(fetchToday, loadTodaySnapshot)
 
 /**
- * 탭 패널은 처음부터 모두 그려지고 감춰져 있으므로, 이 패널이 화면에 보일 때 자료를 불러옴.
- * IntersectionObserver가 없는 환경에서는 바로 불러옴
+ * 이 패널이 화면에 보일 때 자료를 불러오는 훅.
+ * 가려진 탭은 <Activity>가 이펙트를 쉬게 하므로, 이 이펙트는 탭이 보일 때에야 실행됩니다.
+ * 그 위에 IntersectionObserver(요소가 화면에 들어왔는지 알려 주는 브라우저 기능)를 써서, 모바일처럼 패널이 화면 아래에 있을 때는 스크롤해 들어올 때 불러옵니다.
+ * IntersectionObserver가 없는 환경에서는 바로 불러옵니다
  */
 function useLoadWhenVisible() {
   const ref = useRef<HTMLDivElement>(null)
@@ -33,6 +40,7 @@ function useLoadWhenVisible() {
       return
     }
     const observer = new IntersectionObserver((entries) => {
+      // 화면에 들어왔으면 한 번만 불러오고 지켜보기를 끝냄
       if (entries.some((entry) => entry.isIntersecting)) {
         observer.disconnect()
         void load()
@@ -44,7 +52,7 @@ function useLoadWhenVisible() {
   return ref
 }
 
-/** 오늘의 지구: 배포할 때 받은 실제 지진·지자기 기록 */
+/** 오늘의 지구 패널 */
 export function TodayPanel() {
   const { t, locale } = useT()
   const id = useId()
@@ -55,6 +63,7 @@ export function TodayPanel() {
   const fromSnapshot = useToday((s) => s.fromSnapshot)
   const setEnabled = useToday((s) => s.setEnabled)
   const focus = useToday((s) => s.focus)
+  // 받은 자료를 요약(자료가 아직 없으면 null)
   const summary = data ? summarizeToday(data) : null
   const kp = summary?.kpNow?.kp ?? 0
   const largest = data

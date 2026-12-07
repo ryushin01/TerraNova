@@ -1,3 +1,8 @@
+// 지을 수 있는 구조물·정책의 카탈로그입니다: 이름, 설명, 어디에 짓는지, 비용, 공사 기간, 그리고 효과.
+// 효과는 있는 필드만 적습니다(예: 방조제는 seaProtection, 우주 차양막은 cooling). 엔진은 필드가 없으면 0으로 봅니다.
+// 새 구조물을 더하려면 StructureKind에 이름을 더하고 STRUCTURES·STRUCTURE_EN에 항목을 더합니다(타입이 빠뜨린 곳을 알려 줌).
+
+/** 구조물의 종류 */
 export type StructureKind =
   | 'sea-wall'
   | 'tsunami-barrier'
@@ -13,9 +18,11 @@ export type StructureKind =
   | 'renewable-transition'
   | 'space-weather-shield'
 
+/** 어디에 짓는지: 도시·해협·빙하·화산·지역, 그리고 지점이 없는 궤도(orbit)·전 지구(global) */
 export type StructureTarget =
   'city' | 'strait' | 'glacier' | 'volcano' | 'region' | 'orbit' | 'global'
 
+/** 구조물 한 종류의 명세. 이름 끝에 ?가 붙은 필드는 "있을 수도 없을 수도" 있습니다 */
 export interface StructureSpec {
   kind: StructureKind
   name: string
@@ -49,6 +56,7 @@ export interface StructureSpec {
   rampYears?: number
 }
 
+/** 구조물 표(한국어 이름·설명 포함). Record<StructureKind, …>라서 종류를 하나라도 빠뜨리면 타입 오류가 납니다 */
 export const STRUCTURES: Record<StructureKind, StructureSpec> = {
   'sea-wall': {
     kind: 'sea-wall',
@@ -187,7 +195,7 @@ export const STRUCTURES: Record<StructureKind, StructureSpec> = {
   },
 }
 
-/** 구조물 영어 이름·설명 */
+/** 구조물의 영어 이름·설명 */
 export const STRUCTURE_EN: Record<
   StructureKind,
   { name: string; summary: string }
@@ -258,6 +266,7 @@ export const STRUCTURE_EN: Record<
   },
 }
 
+/** 그 언어의 구조물 이름 */
 export function structureName(
   kind: StructureKind,
   locale: 'ko' | 'en',
@@ -265,6 +274,7 @@ export function structureName(
   return locale === 'en' ? STRUCTURE_EN[kind].name : STRUCTURES[kind].name
 }
 
+/** 그 언어의 구조물 설명 */
 export function structureSummary(
   kind: StructureKind,
   locale: 'ko' | 'en',
@@ -272,6 +282,7 @@ export function structureSummary(
   return locale === 'en' ? STRUCTURE_EN[kind].summary : STRUCTURES[kind].summary
 }
 
+/** 짓는 곳의 이름(영어) */
 export const TARGET_LABEL_EN: Record<StructureTarget, string> = {
   city: 'City',
   strait: 'Strait',
@@ -282,8 +293,10 @@ export const TARGET_LABEL_EN: Record<StructureTarget, string> = {
   global: 'Global',
 }
 
+/** 구조물 명세를 배열로(화면에서 목록으로 그릴 때) */
 export const STRUCTURE_LIST = Object.values(STRUCTURES)
 
+/** 짓는 곳의 이름(한국어) */
 export const TARGET_LABEL: Record<StructureTarget, string> = {
   city: '도시',
   strait: '해협',

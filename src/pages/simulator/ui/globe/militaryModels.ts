@@ -1,3 +1,10 @@
+// 군용기·군함·인공위성의 3D 모형을 코드로 만드는 파일입니다. 만드는 법은 운항 모형(trafficModels.ts)과 같고, 그쪽의 조각 도우미(box, tube, cone, wings, merge, paint)를 함께 씁니다.
+//
+// 규칙(AGENTS.md): 모형은 코드로 만든 저폴리만 쓰고, 상표·도장·로고를 넣지 않습니다. 실제 기종을 그대로 본뜨는 것이 아니라
+// "실루엣 계열"의 특징(꼬리날개의 수와 기울기, 앞날개, 포탑, 비행갑판 등)만 살려 종류를 구별할 수 있게 했습니다.
+// 재질은 운항 모형과 같은 것을 써서 셰이더를 새로 컴파일하지 않습니다.
+// 아래 함수마다 달린 한 줄 설명은 "어떤 계열의 실루엣을 어떤 특징으로 나타냈는지"입니다.
+
 import { BoxGeometry, CylinderGeometry } from 'three'
 import type { BufferGeometry } from 'three'
 import type { SatelliteModel } from '../../model/military/satellites'
@@ -12,15 +19,13 @@ import {
   wings,
 } from './trafficModels'
 
-/**
- * 군용기·군함·인공위성 저폴리 모형 (코드로 만듦, 외부 에셋 없음).
- * 앞쪽 +Z, 위쪽 +Y, 길이 약 1. 종류마다 인스턴스 메시 하나로 그립니다.
- * 실루엣이 구별되도록 계열별 특징(꼬리날개 수·기울기, 카나드, 포탑·VLS·마스트, 비행갑판)을 살렸습니다.
- */
-
+/** 조각을 놓을 자리 [x, y, z] */
 type At = [number, number, number]
 
-/** 기울인 상자 (roll: 앞쪽 축 기준, pitch: 오른쪽 축 기준) */
+/**
+ * 기울인 상자 조각(날개, 꼬리날개). roll은 앞쪽 축(Z)을 기준으로, pitch는 오른쪽 축(X)을 기준으로, yaw는 위쪽 축(Y)을 기준으로 돌린 각입니다.
+ * 마지막 인자 `{ roll = 0, pitch = 0, yaw = 0 } = {}`는 "이름 붙은 선택 인자"를 받는 흔한 방법: 객체를 구조 분해하며 기본값을 줍니다
+ */
 function slab(
   w: number,
   h: number,
@@ -37,7 +42,7 @@ function slab(
   return paint(g, hex)
 }
 
-/** 각진 동체: sides각 기둥을 Z축으로 눕히고 위아래로 납작하게 (sides=4면 마름모 단면) */
+/** 각진 동체 조각: sides각 기둥을 Z축으로 눕히고 위아래로 납작하게 누릅니다(sides가 4면 마름모 단면) */
 function prism(
   front: number,
   back: number,
@@ -581,6 +586,7 @@ function nav() {
   ]
 }
 
+/** 항공기 유형 → 조각을 만드는 함수 */
 const AIR_BUILDERS: Record<AircraftType, () => BufferGeometry[]> = {
   'gen4-heavy': gen4Heavy,
   'gen4-light': gen4Light,
@@ -593,6 +599,7 @@ const AIR_BUILDERS: Record<AircraftType, () => BufferGeometry[]> = {
   helicopter,
 }
 
+/** 함선 유형 → 조각을 만드는 함수. Exclude<ShipClass, 'carrier'>는 ShipClass에서 'carrier'를 뺀 타입입니다(항공모함은 운항 모형을 같이 씀) */
 const SHIP_BUILDERS: Record<
   Exclude<ShipClass, 'carrier'>,
   () => BufferGeometry[]
@@ -604,6 +611,7 @@ const SHIP_BUILDERS: Record<
   submarine,
 }
 
+/** 위성 모형 → 조각을 만드는 함수 */
 const SAT_BUILDERS: Record<SatelliteModel, () => BufferGeometry[]> = {
   station,
   telescope,
@@ -613,23 +621,25 @@ const SAT_BUILDERS: Record<SatelliteModel, () => BufferGeometry[]> = {
   nav,
 }
 
+/** 항공기 모형을 만듭니다 */
 export function buildAircraft(type: AircraftType): BufferGeometry {
   return merge(AIR_BUILDERS[type]())
 }
 
-/** 항공모함은 기존 운항 모형을 같이 씀 */
+/** 함선 모형을 만듭니다. 항공모함은 기존 운항 모형을 같이 씁니다 */
 export function buildShip(kind: ShipClass): BufferGeometry {
   return kind === 'carrier'
     ? buildModel('carrier')
     : merge(SHIP_BUILDERS[kind]())
 }
 
+/** 위성 모형을 만듭니다 */
 export function buildSatellite(model: SatelliteModel): BufferGeometry {
   return merge(SAT_BUILDERS[model]())
 }
 
-// ── 멀리서 보는 단순 모형 (LOD) ──
-
+// ── 멀리서 보는 단순 모형(LOD) ──
+// LOD(Level of Detail): 멀리 있어 작게 보일 때는 정점이 적은 단순한 모형으로 바꿔 그려 GPU 일을 줄이는 기법입니다
 /** 기종별 단순 모형의 색과 날개폭 (길이 1 기준) */
 const FAR_AIR: Record<AircraftType, { hex: string; span: number }> = {
   'gen4-heavy': { hex: '#8f9ba6', span: 0.9 },

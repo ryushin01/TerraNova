@@ -1,3 +1,5 @@
+// 구조물 패널입니다: 지을 구조물(또는 정책)과 지을 곳을 골라, 예산이 되면 짓습니다.
+
 import { useId, useState } from 'react'
 import { ALL_SITES, getSite } from '../../model/site/data'
 import {
@@ -24,6 +26,7 @@ import { useT } from '../i18n'
 import { decimalYearToDate, formatBillions } from '@/shared/lib'
 import { Button, ChoiceGroup, SelectField, StatusMessage } from '@/shared/ui'
 
+/** 구조물 패널 */
 export function BuildPanel() {
   const { t, pick, locale } = useT()
   const budget = useWorldSampled((s) => s.budget)
@@ -31,28 +34,37 @@ export function BuildPanel() {
   const structures = useWorldSampled((s) => s.structures)
   const selectedSiteId = useWorldSampled((s) => s.selectedSiteId)
   const build = useWorldSampled((s) => s.build)
+  // 미션 진행 중인지(미션 중에는 "바로 완공"을 쓸 수 없음). 선택자 안에서 비교까지 해서 참·거짓만 구독합니다
   const inMission = useWorldSampled((s) => s.mission?.status === 'active')
   const select = useWorldSampled((s) => s.select)
 
+  // 고른 구조물 종류와, 종류마다 마지막으로 고른 지점. 종류를 바꿨다 돌아와도 그 종류에서 골랐던 곳이 남아 있습니다.
+  // Partial<Record<…>>: 아직 고르지 않은 종류는 값이 없습니다
   const [kind, setKind] = useState<StructureKind>('sea-wall')
   const [siteByKind, setSiteByKind] = useState<
     Partial<Record<StructureKind, string>>
   >({})
   const [instant, setInstant] = useState(false)
   const [result, setResult] = useState({ message: EMPTY_TEXT, ok: true })
+  // "바로 완공" 체크 상자와 그 이름표를 잇는 id
   const instantId = useId()
 
+  // 고른 종류의 명세와, 그것을 지을 수 있는 지점들
   const spec = STRUCTURES[kind]
   const targetLabel = (target: StructureTarget) =>
     locale === 'en' ? TARGET_LABEL_EN[target] : TARGET_LABEL[target]
   const candidates = ALL_SITES.filter((site) => site.kind === spec.target)
   const selected = candidates.find((c) => c.id === selectedSiteId)
+  // 지을 곳을 정하는 순서: 궤도·전 지구 구조물은 지점이 따로 없음 → 지구에서 고른 지점이 후보에 있으면 그곳 → 이 종류에서 전에 고른 곳 → 첫 후보
   const siteId =
     spec.target === 'orbit' || spec.target === 'global'
       ? spec.target
       : (selected?.id ?? siteByKind[kind] ?? candidates.at(0)?.id ?? '')
+  // 예산이 되는지(안 되면 버튼을 못 누르게 하고 까닭을 보여 줌)
   const affordable = budget >= spec.cost
 
+  // 고른 지점의 설명 글. 지점 종류마다 보여 줄 정보가 다릅니다(해협은 지켜지는 도시, 빙하는 해수면 상승 잠재량 등).
+  // site.kind를 확인하면 그 뒤로 그 종류의 필드(protects, potentialRise …)를 쓸 수 있습니다(타입 좁히기)
   const describe = () => {
     const site = getSite(siteId)
     if (!site) return undefined

@@ -1,3 +1,7 @@
+// 시각 회귀 테스트입니다: 화면을 찍어 저장해 둔 기준 이미지와 픽셀 단위로 비교합니다. 의도하지 않게 모양이 바뀐 것을 잡아냅니다.
+// 글꼴 그리기가 운영 체제마다 조금씩 달라, 기준 이미지는 Linux CI에서 만든 것만 쓰고 다른 OS에서는 건너뜁니다.
+// 화면을 일부러 바꿨으면 CI 실패 리포트의 실제 이미지(*-actual.png)를 기준 이미지로 커밋합니다.
+
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'

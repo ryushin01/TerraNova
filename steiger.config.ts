@@ -1,3 +1,6 @@
+// Steiger 설정입니다. Steiger는 FSD(Feature-Sliced Design) 구조 규칙을 검사합니다(pnpm lint:fsd):
+// 위층이 아래층만 가져오는지, 슬라이스 밖에서 안쪽 파일을 직접 가져오지 않는지 등.
+
 import { defineConfig } from 'steiger'
 import fsd from '@feature-sliced/steiger-plugin'
 

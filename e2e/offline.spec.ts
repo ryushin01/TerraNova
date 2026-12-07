@@ -1,3 +1,7 @@
+// 오프라인 E2E 테스트입니다. "인터넷이 끊겨도 화면이 비거나 깨지지 않는다"는 이 프로젝트의 약속을 지킵니다.
+// 새 화면이나 상태를 더하면 이 파일에도 더해야 합니다(AGENTS.md).
+// 방법: context.route로 localhost 밖의 요청을 모두 끊고(끊긴 주소를 모아 "외부 요청 0건"도 확인), 화면마다 내용이 뜨는지와 axe를 봅니다.
+
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { BrowserContext, Page } from '@playwright/test'
