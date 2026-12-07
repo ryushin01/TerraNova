@@ -1042,14 +1042,19 @@ export const useWorld = create<WorldStore>()((set, get) => {
       const checkpoint = findCheckpoint(state.checkpoints, year)
       if (!checkpoint) return false
       set({
+        // 시점에 담긴 값(해수면·예산·구조물·재해·도시 상태)을 그대로 덮어씀
         ...checkpoint,
+        // 되돌린 뒤 바로 흘러가 버리지 않게 멈춤
         running: false,
+        // 고른 시점과 그 뒤 시점은 지움: 다시 재생하면 고른 시점부터 새로 남음
         checkpoints: state.checkpoints.filter((c) => c.year < checkpoint.year),
+        // 추이 그래프는 고른 시점까지 자르고, 그 시점의 값을 마지막 점으로 찍음
         history: touchHistory(
           historyUntil(state.history, checkpoint.year),
           checkpoint,
         ),
       })
+      // 사건 기록에 "몇 년 몇 월로 되돌렸는지"를 두 언어로 남김(소수 연도 → 날짜)
       const date = decimalYearToDate(checkpoint.year)
       const y = date.getUTCFullYear()
       const m = date.getUTCMonth() + 1

@@ -46,9 +46,11 @@ export function recordCheckpoint(
   state: WorldState,
 ): Checkpoint[] {
   const last = checkpoints.at(-1)
+  // 마지막 시점에서 1년이 안 지났으면 그대로(같은 참조라 저장소가 바뀐 것으로 보지 않음)
   if (last && state.year - last.year < CHECKPOINT_INTERVAL) return checkpoints
   const next = [...checkpoints, toCheckpoint(state)]
   if (next.length <= MAX_CHECKPOINTS) return next
+  // 한도를 넘으면 짝수 번째만 남겨 절반으로 줄임: 0번(맨 처음 시점)은 늘 남고, 간격은 고르게 2배가 됨
   return next.filter((_, i) => i % 2 === 0)
 }
 
@@ -57,6 +59,7 @@ export function findCheckpoint(
   checkpoints: Checkpoint[],
   year: number,
 ): Checkpoint | undefined {
+  // 연도는 소수(예: 2031.4166…)라 === 대신 아주 작은 차이까지 같은 것으로 봄
   return checkpoints.find((c) => Math.abs(c.year - year) < 1e-6)
 }
 
@@ -65,5 +68,6 @@ export function historyUntil(
   history: HistoryPoint[],
   year: number,
 ): HistoryPoint[] {
+  // 되돌린 연도의 점까지는 남김(같은 연도를 소수 오차로 놓치지 않게 1e-6 여유)
   return history.filter((p) => p.year <= year + 1e-6)
 }

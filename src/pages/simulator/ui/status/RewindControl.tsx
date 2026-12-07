@@ -18,11 +18,13 @@ const monthLabel = (year: number) => {
 export function RewindControl() {
   const { t } = useT()
   const checkpoints = useWorldSampled((s) => s.checkpoints)
+  // 미션 중에는 저장소가 되돌리기를 막으므로 화면에서도 고르기 대신 안내를 보여 줌
   const inMission = useWorldSampled((s) => s.mission !== null)
   const rewindTo = useWorldSampled((s) => s.rewindTo)
   // 최근 시점이 위로 오게 뒤집어 보여 줌(대개 조금 전으로 돌아가고 싶으므로)
   const options = checkpoints
     .map((c) => ({
+      // 선택 상자 값은 글자여야 해서 연도를 글자로(되돌릴 때 Number로 되돌림. 소수까지 그대로 왕복됨)
       value: String(c.year),
       label: t('rewind.option', {
         date: monthLabel(c.year),
@@ -30,6 +32,7 @@ export function RewindControl() {
       }),
     }))
     .reverse()
+  // 사용자가 고른 값. 처음('')에는 아래에서 가장 최근 시점으로 봄
   const [picked, setPicked] = useState('')
   // 고른 값이 목록에서 사라졌으면(되돌리거나 솎아져서) 가장 최근 시점을 고른 것으로 봄
   const value = options.some((o) => o.value === picked)
@@ -41,6 +44,7 @@ export function RewindControl() {
       <summary className="label-caps min-h-11 cursor-pointer content-center">
         {t('rewind.title')}
       </summary>
+      {/* mt-2: 요약 줄의 초점 외곽선이 아래 글자를 덮지 않게 펼친 내용에만 여백 */}
       <div className="mt-2 grid gap-2">
         {inMission ? (
           <p className="text-muted">{t('rewind.mission')}</p>
