@@ -15,8 +15,9 @@ describe('ControlPanel', () => {
     expect(screen.getByRole('tabpanel', { name: '해수면' })).toBeVisible()
     await user.click(screen.getByRole('tab', { name: '구조물' }))
     expect(screen.getByRole('tabpanel', { name: '구조물' })).toBeVisible()
+    // 구조물 패널은 따로 받는 코드(lazy)라 조금 늦게 나타나므로 findByRole로 기다립니다
     expect(
-      screen.getByRole('group', { name: '거대 구조물' }),
+      await screen.findByRole('group', { name: '거대 구조물' }),
     ).toBeInTheDocument()
   })
 })

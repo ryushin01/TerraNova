@@ -18,17 +18,6 @@ export function interpolate(template: string, params: Params = {}): string {
   )
 }
 
-/**
- * 언어별 사전을 받아 "언어와 키를 주면 문구를 돌려주는 함수"를 만듭니다(함수를 돌려주는 함수).
- * <TKey extends string>은 제네릭: 사전에 있는 키 이름만 받도록 타입을 좁혀, 없는 키를 쓰면 컴파일 때 잡힙니다.
- */
-export function createTranslator<TKey extends string>(
-  dictionaries: Record<Locale, Record<TKey, string>>,
-) {
-  return (locale: Locale, key: TKey, params?: Params) =>
-    interpolate(dictionaries[locale][key], params)
-}
-
 /** 숫자·날짜 서식(Intl)에 넘길 언어 이름 */
 export function numberLocale(locale: Locale): string {
   return locale === 'ko' ? 'ko-KR' : 'en-US'

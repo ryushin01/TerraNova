@@ -8,7 +8,7 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocale, useLocaleSync } from '@/shared/i18n'
-import { cn, useDocumentTitle } from '@/shared/lib'
+import { cn, finishEarlyInput, useDocumentTitle } from '@/shared/lib'
 import { PageTransition } from '@/shared/ui'
 import { useT } from './i18n'
 import { floodCurveQuery } from '../api/loadFloodCurve'
@@ -94,6 +94,8 @@ export function SimulatorPage() {
   const { t } = useT()
   useDocumentTitle(`TerraNova · ${t('page.tagline')}`)
   useSimulationClock()
+  // 하이드레이션 전 입력 기록을 지움. 이 이펙트는 자식(입력 칸)들의 이펙트가 자기 값을 꺼낸 뒤에 돕니다
+  useEffect(() => finishEarlyInput(), [])
 
   // 서비스 워커 등록(프로덕션 빌드에서만). 서비스 워커가 텍스처와 코드를 캐시해 두어, 다시 방문하면 빠르고 오프라인에서도 열립니다.
   // import.meta.env.PROD는 Vite가 넣어 주는 값으로 개발 서버에서는 false입니다. 등록 실패는 조용히 넘깁니다(없어도 앱은 동작)
