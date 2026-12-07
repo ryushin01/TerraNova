@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 import { useLocale, useLocaleSync } from '@/shared/i18n'
+import { useDocumentTitle } from '@/shared/lib'
 import {
   Button,
   ButtonIndicator,
@@ -36,9 +37,7 @@ export function AppErrorPage({ error, reset }: ErrorComponentProps) {
     // 원인을 찾을 수 있게 콘솔에는 남김
     console.error(error)
   }, [error])
-  useEffect(() => {
-    document.title = `${text.title} · TerraNova`
-  }, [text])
+  useDocumentTitle(`${text.title} · TerraNova`)
   return (
     <MessageScreen
       label="Error"

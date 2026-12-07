@@ -1,11 +1,12 @@
 import {
-  forwardRef,
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
 } from 'react'
+import type { Ref } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
@@ -23,6 +24,8 @@ export interface GlobeControlsProps {
   maxDistance: number
   /** 사용자가 끌기·확대를 시작하면 */
   onStart?: () => void
+  /** 바깥에서 조작기를 다룰 손잡이 (React 19부터 ref는 일반 prop) */
+  ref?: Ref<GlobeControlsHandle>
 }
 
 export interface GlobeControlsHandle {
@@ -37,10 +40,11 @@ export interface GlobeControlsHandle {
  * 자동 회전만 있을 때도 매 화면 갱신마다 그리게 되므로, three.js 조작기를 직접 씀.
  * 사용자 조작 중에만 바뀔 때마다 그리고, 자동 회전은 지난 시간에 비례해 돌림(화면 주사율과 무관)
  */
-export const GlobeControls = forwardRef<
-  GlobeControlsHandle,
-  GlobeControlsProps
->(function GlobeControlsImpl({ onStart, ...options }, ref) {
+export function GlobeControls({
+  onStart,
+  ref,
+  ...options
+}: GlobeControlsProps) {
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)
   const target = useThree((state) => state.events.connected) as
@@ -48,8 +52,7 @@ export const GlobeControls = forwardRef<
   const invalidate = useThree((state) => state.invalidate)
   const controls = useMemo(() => new OrbitControls(camera), [camera])
   const activity = useRef({ dragging: false, settleUntil: 0 })
-  const onStartRef = useRef(onStart)
-  onStartRef.current = onStart
+  const notifyStart = useEffectEvent(() => onStart?.())
 
   useLayoutEffect(() => {
     Object.assign(controls, options, { enablePan: false })
@@ -70,7 +73,7 @@ export const GlobeControls = forwardRef<
       performance.now() < activity.current.settleUntil
     const start = () => {
       activity.current.dragging = true
-      onStartRef.current?.()
+      notifyStart()
       invalidate()
     }
     const end = () => {
@@ -112,4 +115,4 @@ export const GlobeControls = forwardRef<
   })
 
   return null
-})
+}

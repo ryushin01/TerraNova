@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { runWhenIdleAfterLoad } from '@/shared/lib'
 
 /** 페이지를 다 받은 뒤 기다리는 시간. 첫 화면 그리기와 겹치지 않게 3D 미리 받기와 같은 때 붙임 */
 const DELAY_MS = 1000
@@ -10,8 +11,6 @@ const IDLE_TIMEOUT_MS = 2000
  */
 export function useRestFonts(href: string) {
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let idle: number | undefined
     let link: HTMLLinkElement | undefined
     const attach = () => {
       link = document.createElement('link')
@@ -24,21 +23,12 @@ export function useRestFonts(href: string) {
       }
       document.head.append(link)
     }
-    const schedule = () => {
-      timer = setTimeout(() => {
-        if (typeof window.requestIdleCallback === 'function')
-          idle = window.requestIdleCallback(attach, {
-            timeout: IDLE_TIMEOUT_MS,
-          })
-        else attach()
-      }, DELAY_MS)
-    }
-    if (document.readyState === 'complete') schedule()
-    else window.addEventListener('load', schedule, { once: true })
+    const cancel = runWhenIdleAfterLoad(attach, {
+      delayMs: DELAY_MS,
+      timeoutMs: IDLE_TIMEOUT_MS,
+    })
     return () => {
-      clearTimeout(timer)
-      window.removeEventListener('load', schedule)
-      if (idle !== undefined) window.cancelIdleCallback(idle)
+      cancel()
       link?.remove()
     }
   }, [href])

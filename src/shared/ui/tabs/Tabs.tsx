@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { Activity, useId, useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { cn } from '@/shared/lib'
 
@@ -101,19 +101,25 @@ export function Tabs({ items, value, onChange, label, className }: TabsProps) {
           )
         })}
       </div>
-      {items.map((item) => (
-        <div
-          key={item.id}
-          role="tabpanel"
-          id={panelId(item.id)}
-          aria-labelledby={tabId(item.id)}
-          tabIndex={0}
-          hidden={item.id !== value}
-          className="pt-4 focus-visible:outline-offset-4"
-        >
-          {item.content}
-        </div>
-      ))}
+      {items.map((item) => {
+        const selected = item.id === value
+        return (
+          <div
+            key={item.id}
+            role="tabpanel"
+            id={panelId(item.id)}
+            aria-labelledby={tabId(item.id)}
+            tabIndex={0}
+            hidden={!selected}
+            className="pt-4 focus-visible:outline-offset-4"
+          >
+            {/* 가려진 탭은 상태(입력값)는 그대로 두고 이펙트·구독·타이머를 쉬게 함 */}
+            <Activity mode={selected ? 'visible' : 'hidden'}>
+              {item.content}
+            </Activity>
+          </div>
+        )
+      })}
     </div>
   )
 }

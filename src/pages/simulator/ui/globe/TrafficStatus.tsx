@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { trafficConditions } from '../../model/traffic/disruption'
 import { trafficSummary } from '../../model/traffic/summary'
 import { useWorldSampled } from '../../model/world/sampled'
 import { useT } from '../i18n'
-import { cn } from '@/shared/lib'
+import { cn, useInterval } from '@/shared/lib'
 
 /** 재해의 화면 시간 창은 시뮬레이션이 멈춰 있어도 끝나므로 1초마다 다시 봄 */
 const REFRESH_MS = 1000
@@ -24,10 +24,7 @@ function useTrafficSummary() {
     })),
   )
   const [now, setNow] = useState(() => performance.now())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(performance.now()), REFRESH_MS)
-    return () => window.clearInterval(id)
-  }, [])
+  useInterval(() => setNow(performance.now()), REFRESH_MS)
   return useMemo(
     () => trafficSummary(trafficConditions(world, now)),
     [world, now],

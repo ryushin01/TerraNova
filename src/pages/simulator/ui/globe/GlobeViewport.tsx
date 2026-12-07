@@ -4,6 +4,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -11,7 +12,7 @@ import {
 } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/shared/ui'
-import { cn } from '@/shared/lib'
+import { cn, runWhenIdleAfterLoad, usePrefersReducedMotion } from '@/shared/lib'
 import type { CameraApi } from '../../model/camera'
 import { SHARE_PARAM } from '../../model/world/snapshot'
 import { useT } from '../i18n'
@@ -42,21 +43,6 @@ export const IDLE_LOAD_MS = 5000
 export const PREFETCH_DELAY_MS = 1000
 
 const STEP = Math.PI / 12
-const MOTION_QUERY = '(prefers-reduced-motion: reduce)'
-
-function subscribeMotion(onChange: () => void) {
-  const query = window.matchMedia(MOTION_QUERY)
-  query.addEventListener('change', onChange)
-  return () => query.removeEventListener('change', onChange)
-}
-
-function usePrefersReducedMotion() {
-  return useSyncExternalStore(
-    subscribeMotion,
-    () => window.matchMedia(MOTION_QUERY).matches,
-    () => false,
-  )
-}
 
 const subscribeNothing = () => () => {}
 
@@ -94,10 +80,7 @@ function usePrefetchGlobe(skip: boolean) {
   useEffect(() => {
     if (skip || prefersSaveData() || slowConnection()) return
     let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let idle: number | undefined
     const run = () => {
-      if (cancelled) return
       loadGlobeCanvas()
         .then((m) => {
           if (!cancelled) m.preloadGlobe()
@@ -106,20 +89,13 @@ function usePrefetchGlobe(skip: boolean) {
         .catch(() => undefined)
     }
     // 첫 화면(정지 이미지)을 그리는 일과 겹치지 않게, 페이지를 다 받고 잠시 뒤 한가할 때
-    const schedule = () => {
-      timer = setTimeout(() => {
-        if (typeof window.requestIdleCallback === 'function')
-          idle = window.requestIdleCallback(run, { timeout: IDLE_LOAD_MS })
-        else run()
-      }, PREFETCH_DELAY_MS)
-    }
-    if (document.readyState === 'complete') schedule()
-    else window.addEventListener('load', schedule, { once: true })
+    const cancel = runWhenIdleAfterLoad(run, {
+      delayMs: PREFETCH_DELAY_MS,
+      timeoutMs: IDLE_LOAD_MS,
+    })
     return () => {
       cancelled = true
-      clearTimeout(timer)
-      window.removeEventListener('load', schedule)
-      if (idle !== undefined) window.cancelIdleCallback(idle)
+      cancel()
     }
   }, [skip])
 }
@@ -134,7 +110,9 @@ function useWake(immediate: boolean) {
   useEffect(() => {
     if (awake) return
     const wake = () => setAwake(true)
-    const options = { capture: true, passive: true } as const
+    // 리스너 여러 개를 신호 하나로 한 번에 뗌 (종류마다 removeEventListener를 부르지 않음)
+    const abort = new AbortController()
+    const options = { capture: true, passive: true, signal: abort.signal }
     for (const type of WAKE_EVENTS) window.addEventListener(type, wake, options)
     const now = immediate || wokeEarly()
     const timer =
@@ -143,8 +121,7 @@ function useWake(immediate: boolean) {
         : undefined
     return () => {
       clearTimeout(timer)
-      for (const type of WAKE_EVENTS)
-        window.removeEventListener(type, wake, options)
+      abort.abort()
     }
   }, [awake, immediate])
   return awake
@@ -230,6 +207,11 @@ function ToggleButton({
   )
 }
 
+/** 지구 아래 요약 한 칸. 좁은 화면에서는 지구를 가리지 않게 낭독기에만 둠 */
+function StatusSlot({ children }: { children: ReactNode }) {
+  return <div className="sr-only lg:not-sr-only lg:self-center">{children}</div>
+}
+
 /**
  * 끌어서 돌리고 확대할 수 있는 3D 지구본.
  * 처음에는 같은 시점의 정지 이미지를 보여 주고, 첫 상호작용이나 잠시 뒤에 3D를 불러와 바꿉니다.
@@ -298,19 +280,21 @@ export function GlobeViewport({
   }, [])
 
   // 초점을 받은 조작 영역의 키 입력은 DOM 이벤트로 받습니다(JSX 핸들러를 달면 jsx-a11y가 비대화형 요소로 봄).
+  // 리스너는 한 번만 달고, 눌린 순간의 최신 perform(ready 상태를 봄)은 useEffectEvent로 읽음
   const viewportRef = useRef<HTMLDivElement>(null)
+  const onKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    const action = KEY_ACTIONS[event.key]
+    if (!action || event.target !== event.currentTarget) return
+    event.preventDefault()
+    perform(action)
+  })
   useEffect(() => {
     const element = viewportRef.current
     if (!element) return
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      const action = KEY_ACTIONS[event.key]
-      if (!action || event.target !== event.currentTarget) return
-      event.preventDefault()
-      perform(action)
-    }
+    const onKeyDown = (event: globalThis.KeyboardEvent) => onKey(event)
     element.addEventListener('keydown', onKeyDown)
     return () => element.removeEventListener('keydown', onKeyDown)
-  })
+  }, [])
 
   const showPoster = !shared && !(ready && (posterFaded || reducedMotion))
   const status = failed
@@ -389,30 +373,29 @@ export function GlobeViewport({
       </p>
       <div className="pointer-events-none absolute inset-x-0 bottom-1 flex flex-wrap items-end justify-center gap-2 px-3 lg:bottom-8 lg:gap-3 lg:p-3">
         {showTraffic ? (
-          // 좁은 화면에서는 지구를 가리지 않게 낭독기에만 둠
-          <div className="sr-only lg:not-sr-only lg:self-center">
+          <StatusSlot>
             <TrafficStatus />
-          </div>
+          </StatusSlot>
         ) : null}
         {militaryEnabled ? (
-          <div className="sr-only lg:not-sr-only lg:self-center">
-            <MilitaryStatus />
-          </div>
-        ) : null}
-        {militaryEnabled ? (
-          <div className="sr-only lg:not-sr-only lg:self-center">
-            <ExerciseStatus />
-          </div>
+          <>
+            <StatusSlot>
+              <MilitaryStatus />
+            </StatusSlot>
+            <StatusSlot>
+              <ExerciseStatus />
+            </StatusSlot>
+          </>
         ) : null}
         {todayEnabled ? (
-          <div className="sr-only lg:not-sr-only lg:self-center">
+          <StatusSlot>
             <TodayStatus />
-          </div>
+          </StatusSlot>
         ) : null}
         {showMigration ? (
-          <div className="sr-only lg:not-sr-only lg:self-center">
+          <StatusSlot>
             <MigrationStatus />
-          </div>
+          </StatusSlot>
         ) : null}
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-xs border border-line bg-panel p-1.5">
           {BUTTONS.map((button) => (

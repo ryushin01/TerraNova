@@ -56,6 +56,13 @@
       transition-duration: 0.01ms !important;
       animation-duration: 0.01ms !important;
     }
+
+    /* 화면 전환(<ViewTransition>)의 겹쳐 바뀌는 움직임도 끔: 바로 바뀜 */
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
   }
 }
 

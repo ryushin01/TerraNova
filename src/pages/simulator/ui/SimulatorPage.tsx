@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocale, useLocaleSync } from '@/shared/i18n'
-import { cn } from '@/shared/lib'
+import { cn, useDocumentTitle } from '@/shared/lib'
+import { PageTransition } from '@/shared/ui'
 import { useT } from './i18n'
 import { floodCurveQuery } from '../api/loadFloodCurve'
 import { useWorld } from '../model/world/store'
@@ -75,10 +76,8 @@ function FloodCurveSync() {
 
 export function SimulatorPage() {
   useLocaleSync()
-  const { t, locale } = useT()
-  useEffect(() => {
-    document.title = `TerraNova · ${t('page.tagline')}`
-  }, [locale, t])
+  const { t } = useT()
+  useDocumentTitle(`TerraNova · ${t('page.tagline')}`)
   useSimulationClock()
 
   // 프로덕션에서만 서비스 워커 등록 (다시 방문할 때 텍스처·코드를 캐시에서)
@@ -108,103 +107,106 @@ export function SimulatorPage() {
   }, [])
 
   return (
-    <div className="relative min-h-svh bg-space pb-20 text-ice lg:h-svh lg:overflow-hidden lg:pb-0">
-      <FloodCurveSync />
-      <a
-        href="#controls"
-        className="sr-only z-50 rounded-xs bg-accent px-4 py-3 font-semibold text-black focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
-      >
-        {t('page.skip')}
-      </a>
-
-      <header className="relative z-20 flex items-center justify-between gap-4 px-4 pt-4 lg:absolute lg:inset-x-0 lg:top-0 lg:pointer-events-none">
-        <div className="lg:pointer-events-auto">
-          <h1 className="font-display text-2xl font-semibold uppercase leading-none tracking-[-0.03em]">
-            Terra<span className="text-accent">Nova</span>
-          </h1>
-          <p className="mt-1 text-xs text-muted">{t('page.tagline')}</p>
-        </div>
-        <div className="lg:pointer-events-auto">
-          <LanguageSwitch />
-        </div>
-      </header>
-
-      <main className="lg:absolute lg:inset-0">
-        <section
-          aria-labelledby="globe-title"
-          className="sticky top-0 z-30 flex h-[45svh] flex-col bg-space lg:fixed lg:inset-0 lg:z-auto lg:block lg:h-auto lg:bg-transparent"
+    // 404·오류 화면과 오갈 때만 겹쳐 바뀜 (첫 방문과 화면 안의 변화는 움직이지 않음)
+    <PageTransition>
+      <div className="relative min-h-svh bg-space pb-20 text-ice lg:h-svh lg:overflow-hidden lg:pb-0">
+        <FloodCurveSync />
+        <a
+          href="#controls"
+          className="sr-only z-50 rounded-xs bg-accent px-4 py-3 font-semibold text-black focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
         >
-          <h2 id="globe-title" className="sr-only">
-            {t('page.globe')}
-          </h2>
-          <div className="relative min-h-0 flex-1 lg:absolute lg:inset-0">
-            {/* 정지 이미지와 조작 버튼은 사전 렌더링하고, three.js 묶음은 필요할 때 받음 */}
-            <GlobeViewport hintId="globe-hint" />
-          </div>
-          {/* 사전 렌더링되도록 3D 묶음 밖에 둠 */}
-          <p
-            id="globe-hint"
-            className="sr-only text-center text-xs text-muted lg:not-sr-only lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-3 lg:z-10"
-          >
-            {t('page.hint')}
-          </p>
-        </section>
+          {t('page.skip')}
+        </a>
 
-        <div className="relative z-10 grid gap-4 p-4 lg:pointer-events-none lg:absolute lg:inset-0 lg:top-16 lg:flex lg:items-start lg:justify-between lg:pb-28">
+        <header className="relative z-20 flex items-center justify-between gap-4 px-4 pt-4 lg:absolute lg:inset-x-0 lg:top-0 lg:pointer-events-none">
+          <div className="lg:pointer-events-auto">
+            <h1 className="font-display text-2xl font-semibold uppercase leading-none tracking-[-0.03em]">
+              Terra<span className="text-accent">Nova</span>
+            </h1>
+            <p className="mt-1 text-xs text-muted">{t('page.tagline')}</p>
+          </div>
+          <div className="lg:pointer-events-auto">
+            <LanguageSwitch />
+          </div>
+        </header>
+
+        <main className="lg:absolute lg:inset-0">
           <section
-            id="controls"
-            tabIndex={-1}
-            aria-labelledby="controls-title"
-            className={`${panel} ${anchor} lg:pointer-events-auto lg:max-h-full lg:w-[23rem] lg:overflow-y-auto`}
+            aria-labelledby="globe-title"
+            className="sticky top-0 z-30 flex h-[45svh] flex-col bg-space lg:fixed lg:inset-0 lg:z-auto lg:block lg:h-auto lg:bg-transparent"
           >
-            <h2
-              id="controls-title"
-              className="mb-3 font-display text-lg font-semibold uppercase tracking-[-0.02em]"
-            >
-              {t('page.controls')}
+            <h2 id="globe-title" className="sr-only">
+              {t('page.globe')}
             </h2>
-            <ControlPanel />
+            <div className="relative min-h-0 flex-1 lg:absolute lg:inset-0">
+              {/* 정지 이미지와 조작 버튼은 사전 렌더링하고, three.js 묶음은 필요할 때 받음 */}
+              <GlobeViewport hintId="globe-hint" />
+            </div>
+            {/* 사전 렌더링되도록 3D 묶음 밖에 둠 */}
+            <p
+              id="globe-hint"
+              className="sr-only text-center text-xs text-muted lg:not-sr-only lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-3 lg:z-10"
+            >
+              {t('page.hint')}
+            </p>
           </section>
 
-          <aside
-            id="status"
-            aria-labelledby="status-title"
-            className={`${panel} ${anchor} grid gap-5 lg:pointer-events-auto lg:max-h-full lg:w-[22rem] lg:overflow-y-auto`}
-          >
-            <h2
-              id="status-title"
-              className="font-display text-lg font-semibold uppercase tracking-[-0.02em]"
+          <div className="relative z-10 grid gap-4 p-4 lg:pointer-events-none lg:absolute lg:inset-0 lg:top-16 lg:flex lg:items-start lg:justify-between lg:pb-28">
+            <section
+              id="controls"
+              tabIndex={-1}
+              aria-labelledby="controls-title"
+              className={`${panel} ${anchor} lg:pointer-events-auto lg:max-h-full lg:w-[23rem] lg:overflow-y-auto`}
             >
-              {t('page.status')}
-            </h2>
-            <TimeControls />
-            <MissionPanel />
-            <SiteFinder />
-            <SiteInfoCard />
-            <MissionHud />
-            <HistoryPanel />
-            <ScenarioShare />
-          </aside>
-        </div>
-      </main>
-      {/* 모바일 화면 이동 */}
-      <nav
-        aria-label={t('page.mobileNav')}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-panel-solid/95 lg:hidden"
-      >
-        <ul className="grid grid-cols-3">
-          {MOBILE_LINKS.map((link) => (
-            <li key={link.href}>
-              <a
-                href={link.href}
-                className="flex min-h-14 items-center justify-center font-display text-sm font-semibold uppercase tracking-[0.04em] text-ice hover:text-accent"
+              <h2
+                id="controls-title"
+                className="mb-3 font-display text-lg font-semibold uppercase tracking-[-0.02em]"
               >
-                {t(link.label)}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </div>
+                {t('page.controls')}
+              </h2>
+              <ControlPanel />
+            </section>
+
+            <aside
+              id="status"
+              aria-labelledby="status-title"
+              className={`${panel} ${anchor} grid gap-5 lg:pointer-events-auto lg:max-h-full lg:w-[22rem] lg:overflow-y-auto`}
+            >
+              <h2
+                id="status-title"
+                className="font-display text-lg font-semibold uppercase tracking-[-0.02em]"
+              >
+                {t('page.status')}
+              </h2>
+              <TimeControls />
+              <MissionPanel />
+              <SiteFinder />
+              <SiteInfoCard />
+              <MissionHud />
+              <HistoryPanel />
+              <ScenarioShare />
+            </aside>
+          </div>
+        </main>
+        {/* 모바일 화면 이동 */}
+        <nav
+          aria-label={t('page.mobileNav')}
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-panel-solid/95 lg:hidden"
+        >
+          <ul className="grid grid-cols-3">
+            {MOBILE_LINKS.map((link) => (
+              <li key={link.href}>
+                <a
+                  href={link.href}
+                  className="flex min-h-14 items-center justify-center font-display text-sm font-semibold uppercase tracking-[0.04em] text-ice hover:text-accent"
+                >
+                  {t(link.label)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </PageTransition>
   )
 }

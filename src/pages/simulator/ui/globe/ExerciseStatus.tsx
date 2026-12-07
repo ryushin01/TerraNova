@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { cn } from '@/shared/lib'
+import { useMemo, useState } from 'react'
+import { cn, useInterval, useMediaQuery } from '@/shared/lib'
 import {
   EXERCISE_COMPACT_WIDTH,
   exerciseConditions,
@@ -41,21 +41,6 @@ const REFRESH_MS = 1000
 
 const COMPACT_QUERY = `(max-width: ${EXERCISE_COMPACT_WIDTH - 1}px)`
 
-function subscribeCompact(onChange: () => void) {
-  const query = window.matchMedia(COMPACT_QUERY)
-  query.addEventListener('change', onChange)
-  return () => query.removeEventListener('change', onChange)
-}
-
-/** 작은 화면(기체 수를 줄여 그리는 화면)인지. 사전 렌더링과 처음 그릴 때는 넓은 화면으로 봄 */
-function useCompactScreen(): boolean {
-  return useSyncExternalStore(
-    subscribeCompact,
-    () => window.matchMedia(COMPACT_QUERY).matches,
-    () => false,
-  )
-}
-
 function readReports(
   korea: boolean,
   pacific: boolean,
@@ -81,12 +66,10 @@ function readReports(
 export function useExerciseReports(): ExerciseReport[] {
   const korea = useMilitary((s) => s.enabled && s.exercises.korea)
   const pacific = useMilitary((s) => s.enabled && s.exercises.pacific)
-  const compact = useCompactScreen()
+  // 작은 화면(기체 수를 줄여 그리는 화면)인지. 사전 렌더링과 처음 그릴 때는 넓은 화면으로 봄
+  const compact = useMediaQuery(COMPACT_QUERY)
   const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const id = window.setInterval(() => setTick((n) => n + 1), REFRESH_MS)
-    return () => window.clearInterval(id)
-  }, [])
+  useInterval(() => setTick((n) => n + 1), REFRESH_MS)
   // tick: 1초마다 다시 읽음 (재해 시간 창·헬기 단계·대형은 상태 저장소 밖에서 바뀜)
   return useMemo(
     () => readReports(korea, pacific, compact, tick),
