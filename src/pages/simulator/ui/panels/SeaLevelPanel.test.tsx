@@ -5,7 +5,7 @@
 // 요소는 역할과 이름으로 찾습니다(getByRole). 클래스나 테스트용 id가 아니라 화면 낭독기가 보는 것과 같은 기준이라, 테스트가 통과하면 접근성도 함께 확인됩니다(Testing Library 원칙: 구현이 아니라 사용자가 보는 동작을 검사).
 // 상태 저장소: zustand 저장소는 컴포넌트 밖에서도 getState·setState로 다룰 수 있어, 원하는 상태를 미리 만들어 놓고 검사합니다. 파일마다 따로 도는 환경이라 다른 테스트 파일의 상태와 섞이지 않습니다.
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useWorld } from '../../model/world/store'
 import { SeaLevelPanel } from './SeaLevelPanel'
@@ -39,5 +39,30 @@ describe('SeaLevelPanel', () => {
     expect(useWorld.getState().seaLevel).toBe(58)
     await userEvent.click(screen.getByRole('radio', { name: /고배출/ }))
     expect(useWorld.getState().scenario).toBe('high')
+  })
+
+  it('2100년 시나리오 비교를 펼치면 네 시나리오가 표로 나오고, 고른 시나리오에 "지금"이 붙는다', async () => {
+    render(<SeaLevelPanel />)
+    await userEvent.click(screen.getByText('2100년 시나리오 비교'))
+    const table = screen.getByRole('table', { name: /시나리오별 2100년/ })
+    // 머리줄 1 + 시나리오 4
+    expect(within(table).getAllByRole('row')).toHaveLength(5)
+    expect(
+      within(table).getByRole('rowheader', { name: '중간 지금' }),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /빙상 붕괴/ }))
+    expect(
+      within(table).getByRole('rowheader', { name: '빙상 붕괴 지금' }),
+    ).toBeInTheDocument()
+    expect(
+      within(table).getByRole('row', { name: /빙상 붕괴.*\+1\.\d{2}m/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('2100년이 지나면 비교 대신 안내 글을 보여 준다', async () => {
+    useWorld.setState({ year: 2101 })
+    render(<SeaLevelPanel />)
+    await userEvent.click(screen.getByText('2100년 시나리오 비교'))
+    expect(screen.getByText(/2100년이 지나/)).toBeInTheDocument()
   })
 })
