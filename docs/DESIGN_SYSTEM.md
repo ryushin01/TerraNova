@@ -24,19 +24,21 @@ EnduroSat 스타일(검은 우주 배경, 하늘색 포인트, 대문자 라벨,
 - 모서리 `--radius-xs: 2px`. `.label-caps`(작은 대문자 라벨), `.display-num`(숫자용 서체·자리 맞춤).
 - `:focus-visible`은 2px `--color-accent` 외곽선, `prefers-reduced-motion: reduce`이면 전환·애니메이션을 사실상 끕니다.
 - 조작 요소는 최소 높이 44px(`min-h-11`)를 씁니다.
+- 움직임: 404·오류 화면에서 처음 화면으로 갈 때 두 화면이 겹쳐 바뀝니다(브라우저 기본 교차 페이드, 따로 정한 시간·곡선 없음). 첫 방문에는 전환이 없고, 동작 줄이기에서는 바로 바뀝니다.
 
 ## 공용 컴포넌트(`src/shared/ui`)
 
-각 컴포넌트 옆에 Storybook 스토리(axe 검사)와 테스트가 있습니다.
+각 컴포넌트 옆에 Storybook 스토리(axe 검사)와 테스트가 있습니다(`PageTransition`은 보이는 모양이 없어 테스트만).
 
-| 컴포넌트        | 내용                                          |
-| --------------- | --------------------------------------------- |
-| `Button`        | `buttonClasses`로 버튼 모양 링크도 만듦       |
-| `Tabs`          | APG 탭 패턴(화살표·Home·End, roving tabindex) |
-| `RangeField`    | 슬라이더, 값은 `aria-valuetext`로 전달        |
-| `SelectField`   | 직접 그린 화살표(`aria-hidden`)를 쓰는 셀렉트 |
-| `ChoiceGroup`   | `fieldset` + 라디오 버튼 묶음                 |
-| `StatusMessage` | 결과 알림(`role="status"`), 톤(info·error)    |
-| `MessageScreen` | 404·오류 안내 틀                              |
+| 컴포넌트         | 내용                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `Button`         | `buttonClasses`로 버튼 모양 링크도 만듦                                                  |
+| `Tabs`           | APG 탭 패턴(화살표·Home·End, roving tabindex). 가려진 탭의 내용은 `<Activity>`로 쉬게 함 |
+| `RangeField`     | 슬라이더, 값은 `aria-valuetext`로 전달                                                   |
+| `SelectField`    | 직접 그린 화살표(`aria-hidden`)를 쓰는 셀렉트                                            |
+| `ChoiceGroup`    | `fieldset` + 라디오 버튼 묶음                                                            |
+| `StatusMessage`  | 결과 알림(`role="status"`), 톤(info·error)                                               |
+| `MessageScreen`  | 404·오류 안내 틀                                                                         |
+| `PageTransition` | 화면 이동 때 겹쳐 바뀌는 전환(React `<ViewTransition>`)                                  |
 
 접근성 기준은 [개발 가이드](development.md#접근성)에 있습니다.

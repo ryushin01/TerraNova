@@ -4,27 +4,37 @@
 
 [Feature-Sliced Design 2.1](https://feature-sliced.design)을 따릅니다. 시뮬레이터 화면에서만 쓰는 코드는 모두 `pages/simulator` 슬라이스 안에 두고(pages-first), 없는 주소 안내는 `pages/not-found`, 여러 곳에서 쓰는 UI와 유틸만 `shared`에 둡니다. `pnpm lint:fsd`(Steiger)로 검사하며 `src/routes`, `src/router.tsx`, 생성 파일은 검사에서 뺍니다.
 
-| 위치                                        | 내용                                                                                                                                                                            |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/routes/`                               | TanStack Router 파일 라우트. `index.tsx`는 `SimulatorPage`를 연결만 합니다                                                                                                      |
-| `src/app/`                                  | 전역 CSS(Tailwind 테마 토큰), HTML 문서 틀(`lang="ko"`), 오류 화면(`AppErrorPage`, 라우터 기본 오류 화면), 배포 뒤 옛 코드 조각을 받지 못하면 새로고침(`useReloadOnStaleBuild`) |
-| `src/pages/not-found/`                      | 없는 주소 안내(`NotFoundPage`, 라우터 기본 404 화면)                                                                                                                            |
-| `pages/simulator/model/world/`              | 시뮬레이션 엔진(순수 함수)·재해 계산·시나리오·시간·zustand 스토어, 화면 표시용으로 솎은 상태(`sampled.ts`)                                                                      |
-| `pages/simulator/model/site/`, `structure/` | 도시·화산·해구·해협·빙하 데이터, 거대 구조물 목록                                                                                                                               |
-| `pages/simulator/model/frame.ts`            | 스토어 상태 → 매 프레임 셰이더 입력(태양 방향, 파면, 화산재, 폭풍, 오로라)                                                                                                      |
-| `pages/simulator/lib/shaders.ts`            | 지구·구름·대기 GLSL                                                                                                                                                             |
-| `pages/simulator/ui/globe/`                 | 지구본 화면(`GlobeViewport`: 정지 이미지·조작 버튼), 3D 묶음(`GlobeCanvas`: Canvas·장면), 지구, 마커, 구조물, 분출 기둥 (옆에 스토리·테스트, 스토리 전용 3D 무대 `StoryStage`)  |
-| `shared/ui/`                                | Button(`buttonClasses`로 버튼 모양 링크도), Tabs, RangeField, SelectField, ChoiceGroup, StatusMessage, MessageScreen(404·오류 안내 틀) (옆에 스토리·테스트)                     |
-| `shared/lib/`                               | 위경도 ↔ 3D 좌표, 대권 거리, 태양 직하점·계절, 숫자 서식                                                                                                                        |
+| 위치                                            | 내용                                                                                                                                                                                   |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/routes/`                                   | TanStack Router 파일 라우트. `index.tsx`는 `SimulatorPage`를 연결만 합니다                                                                                                             |
+| `src/app/`                                      | 전역 CSS(Tailwind 테마 토큰), HTML 문서 틀(`lang="ko"`), 오류 화면(`AppErrorPage`, 라우터 기본 오류 화면), 배포 뒤 옛 코드 조각을 받지 못하면 새로고침(`useReloadOnStaleBuild`)        |
+| `src/pages/not-found/`                          | 없는 주소 안내(`NotFoundPage`, 라우터 기본 404 화면)                                                                                                                                   |
+| `pages/simulator/model/world/`                  | 시뮬레이션 엔진(순수 함수)·재해 계산·시나리오·시간·zustand 스토어, 화면 표시용으로 솎은 상태(`sampled.ts`)                                                                             |
+| `pages/simulator/model/site/`, `structure/`     | 도시·화산·해구·해협·빙하 데이터, 거대 구조물 목록                                                                                                                                      |
+| `pages/simulator/model/frame.ts`                | 스토어 상태 → 매 프레임 셰이더 입력(태양 방향, 파면, 화산재, 폭풍, 오로라)                                                                                                             |
+| `pages/simulator/lib/shaders.ts`                | 지구·구름·대기 GLSL                                                                                                                                                                    |
+| `pages/simulator/ui/globe/`                     | 지구본 화면(`GlobeViewport`: 정지 이미지·조작 버튼), 3D 묶음(`GlobeCanvas`: Canvas·장면), 지구, 마커, 구조물, 분출 기둥 (옆에 스토리·테스트, 스토리 전용 3D 무대 `StoryStage`)         |
+| `shared/ui/`                                    | Button(`buttonClasses`로 버튼 모양 링크도), Tabs, RangeField, SelectField, ChoiceGroup, StatusMessage, MessageScreen(404·오류 안내 틀), PageTransition(화면 전환) (옆에 스토리·테스트) |
+| `shared/lib/`                                   | 위경도 ↔ 3D 좌표, 대권 거리, 태양 직하점·계절, 숫자 서식, 공용 훅(`hooks.ts`), 한가할 때 실행(`idle.ts`), 저장소·오프라인 캐시 도우미                                                  |
+| `shared/api/`, `shared/config/`, `shared/i18n/` | TanStack Query 클라이언트·ky, 사이트 주소·텍스처·고도 패치 목록, 언어 상태                                                                                                             |
 
 화면은 빌드 때 HTML로 사전 렌더링합니다(`dist/client`, 정적 호스팅 가능). three.js를 쓰는 `GlobeCanvas`만 `lazy`로 따로 받습니다.
 
 ### 화면 갱신 솎기
 
-재생 중에는 시뮬레이션 시각이 매 프레임 바뀝니다. 화면 패널(탭 패널은 숨겨져도 마운트돼 있음)이 스토어를 그대로 구독하면 프레임마다 모두 다시 그리므로, 패널은 `useWorld` 대신 `useWorldSampled`(`model/world/sampled.ts`)로 읽습니다.
+재생 중에는 시뮬레이션 시각이 매 프레임 바뀝니다. 화면 패널이 스토어를 그대로 구독하면 프레임마다 다시 그리므로, 패널은 `useWorld` 대신 `useWorldSampled`(`model/world/sampled.ts`)로 읽습니다.
 
 - 사본 스토어가 `useWorld`를 구독해, 시간 진행(`tick`, `isTicking()`)에서 나온 변경은 100ms(`SAMPLE_MS`)마다 한 번, 사용자 조작(건설·슬라이더·재생 버튼 등)은 바로 옮깁니다. 한 프레임 안의 진행·사건·미션 변경이 끝난 뒤 옮기도록 늘 타이머로 미룹니다.
 - 3D 장면은 지금처럼 `useWorld.getState()`로 매 프레임 직접 읽고, 동작(함수)은 어느 쪽에서 읽어도 같습니다.
+
+### 가려진 탭과 화면 전환
+
+1.9.0부터 React 19.3의 두 컴포넌트를 씁니다. 둘 다 사전 렌더링한 HTML의 하이드레이션과 부딪히는 점이 있어 예외를 둡니다.
+
+- **가려진 탭 쉬게 하기:** `Tabs`가 가려진 탭의 내용을 `<Activity mode="hidden">`으로 감쌉니다. 입력값·스크롤은 남기고 이펙트·스토어 구독·타이머를 정리하므로, 보이지 않는 패널이 0.1초마다 다시 그려지지 않습니다. 다시 보이면 이펙트를 다시 실행합니다. 사전 렌더링 HTML에는 보이는 탭만 들어갑니다.
+- **처음 보이는 탭은 감싸지 않습니다.** `<Activity>` 경계 안쪽은 React가 따로, 낮은 우선순위로 하이드레이션해서 첫 화면의 슬라이더가 늦게 살아납니다(느린 기기에서 첫 입력을 놓침, E2E가 잡음). `Tabs`는 처음 선택된 탭을 `useState`로 고정해 그 탭만 그대로 그립니다.
+- **화면 전환:** `PageTransition`(`shared/ui/page-transition`)이 화면을 `<ViewTransition>`으로 감싸 404·오류 화면과 처음 화면 사이를 겹쳐 바꿉니다. 서버 HTML에 `<ViewTransition>`이 들어 있으면 첫 방문에 전환이 한 번 돌아 입력을 막으므로, 하이드레이션으로 그려진 화면에는 넣지 않습니다(`useHydrated`가 처음 그릴 때의 값을 고정). 동작 줄이기에서는 전역 CSS가 전환 애니메이션을 끕니다.
+- **공용 훅(`shared/lib/hooks.ts`):** `useMediaQuery`, `usePrefersReducedMotion`, `useDocumentTitle`, `useInterval`(콜백은 `useEffectEvent`라 타이머를 다시 걸지 않음), `useHydrated`. 이펙트 안에서 최신 값을 읽어야 하는 콜백은 ref에 베껴 두지 않고 `useEffectEvent`를 씁니다. `runWhenIdleAfterLoad`(`idle.ts`)는 페이지를 다 받고 한가할 때 한 번 실행하고 취소 함수를 돌려줍니다(3D 미리 받기, 나머지 글꼴 붙이기).
 
 ### 필요할 때만 그리기
 
@@ -115,7 +125,7 @@
 - `public/manifest.webmanifest`, 아이콘(192·512·maskable·apple-touch)으로 홈 화면에 설치할 수 있습니다.
 - `public/sw.js`는 프로덕션에서만 등록합니다. 페이지는 네트워크 먼저(끊기면 캐시, 404 응답은 저장하지 않음), `assets/`·`textures/`·`data/`·매니페스트·아이콘은 캐시 먼저, Storybook은 건드리지 않습니다.
 - **오프라인:** 한 번 방문하면 네트워크 없이도 모든 기능이 동작합니다. 설치할 때 코드·CSS·화면 글꼴·첫 화면 이미지와 자료·매니페스트·아이콘을 미리 받습니다(`PRECACHE`, 입력한 글자에만 쓰는 나머지 글꼴 조각 약 1MB는 뺌). 텍스처는 기기마다 쓰는 크기가 달라 미리 받지 않고, 이 기기가 쓰는 텍스처·육지 격자·패치(`PLANET_FILES`)를 서비스 워커를 거쳐 한 번 더 요청해 캐시에 넣습니다(`warmOfflineCache`, 브라우저 캐시에서 오므로 다시 내려받지 않음). 한가할 때 3D 묶음을 미리 받으면서 한 번, 지구가 보이고 고도 패치를 다 받은 뒤 한 번 하므로 지구를 그리기 전에 떠나도 다시 올 때 오프라인에서 그립니다. 서비스 워커는 받는 중인 같은 주소를 한 번만 받아 나눠 줍니다. 페이지는 첫 화면 주소일 때만 저장하고(브라우저로 연 `feed.xml` 등이 첫 화면을 덮어쓰지 않게), 오프라인에서 다른 주소를 열면 설치 때 받아 둔 404 셸(`404.html`)을 내줘 하이드레이션이 어긋나지 않고 라우터가 404 안내를 그립니다. 그래도 지구 자료를 받지 못하면 정지 이미지를 두고 "오프라인이라 3D 지구 자료를 받지 못해…"를 알립니다(WebGL 없음과 구분). 캐시를 찾을 때 `Vary`는 무시합니다: 미리 받은 요청에는 `Origin`이 없지만 모듈 스크립트·글꼴 요청에는 있어, `Vary: Origin`(로컬 미리보기)이면 오프라인에서 찾지 못합니다. e2e가 한 번 방문 → 오프라인 → 새로고침 → 3D·패널·글꼴을 확인합니다.
-- **오늘의 지구 자료**(`public/data/today.json`)는 배포할 때 받은 USGS·NOAA 기록을 사이트 안에 넣은 것이라, 서비스 워커가 설치될 때 미리 받아 둡니다(`data/`). 왼쪽 "오늘" 탭은 모든 탭 패널이 처음부터 그려지므로 화면에 보일 때(IntersectionObserver) 불러오고, 지구본의 "오늘의 지구"를 켜도 불러옵니다([데이터 출처](data-sources.md#오늘의-지구-usgsnoaa)).
+- **오늘의 지구 자료**(`public/data/today.json`)는 배포할 때 받은 USGS·NOAA 기록을 사이트 안에 넣은 것이라, 서비스 워커가 설치될 때 미리 받아 둡니다(`data/`). 왼쪽 "오늘" 탭은 탭을 골라 화면에 보일 때(가려진 탭은 `<Activity>`가 이펙트를 쉬게 하고, 모바일처럼 패널이 화면 아래에 있으면 IntersectionObserver로 스크롤해 들어올 때) 불러오고, 지구본의 "오늘의 지구"를 켜도 불러옵니다([데이터 출처](data-sources.md#오늘의-지구-usgsnoaa)).
 - **자료 받기:** 앱 코드는 `fetch`를 직접 부르지 않고, 캐시 계층은 TanStack Query(`shared/api`의 `queryClient`, 앱 루트 `QueryClientProvider`), HTTP 호출은 ky(`shared/api`의 `http`, 재시도·시간 제한 없음)로 합니다. 오늘의 지구 자료는 `fetchToday`(`queryClient.fetchQuery`), 침수 면적 곡선은 `useQuery(floodCurveQuery)`이고 취소 신호는 TanStack Query의 `signal`을 ky에 넘깁니다. 쿼리 결과는 따로 저장하지 않으며 오프라인의 마지막 값은 서비스 워커 캐시와 스냅숏이 맡습니다.
 - 캐시 이름의 버전과 미리 받을 목록은 빌드할 때 Vite 플러그인(`scripts/vite-sw-version.ts`)이 채웁니다. 코드(`assets/`)는 파일 이름에 해시가 있으므로 이름 목록으로, 텍스처·자료·매니페스트·아이콘은 이름이 그대로이므로 내용으로 만듭니다. 새 서비스 워커가 켜지면 이름이 다른 옛 캐시를 지웁니다. 손으로 버전을 올릴 일은 없습니다.
 - 배포 직후 열려 있던 옛 화면이 사라진 코드 조각을 받지 못하면(`vite:preloadError`) 한 번 새로고침합니다. 1분 안에 다시 실패하면 반복하지 않습니다(`sessionStorage`).
@@ -138,6 +148,16 @@
 - `pages/simulator/ui/messages.ts`: 화면 문구를 키마다 `[한국어, 영어]` 쌍으로 적고 `useT()`의 `t(키, 값)`로 씀. 두 언어의 `{자리}`가 같은지 테스트로 검사
 - `model/site/en.ts`, `STRUCTURE_EN`, `labelEn`: 데이터의 영어 이름·설명
 - 사건 기록·결과 메시지는 생길 때 `{ ko, en }`을 함께 만들고(`model/text.ts`의 `compose`), 화면에서 현재 언어를 고름
+
+## 주석
+
+1.9.1에서 소스 전체에 설명 주석을 달았습니다. 실행 파일은 파일 머리의 역할 설명과 줄별 설명("무엇"보다 "왜"), 테스트·스토리는 머리말(무엇을 어떤 도구로 검사하는지)입니다.
+
+- 코드를 고치면 그 줄의 주석도 함께 고칩니다. 틀린 주석은 없는 것보다 나쁩니다.
+- JSX 자식 자리는 `{/* */}`, 속성 자리와 `return (` 바로 다음은 `//`를 씁니다.
+- 메서드 체이닝 줄 사이에는 주석을 넣지 않습니다(Prettier가 괄호를 더해 코드가 바뀜).
+- Tailwind 4는 주석·문서의 글자도 클래스 이름 후보로 읽습니다. 주석에 새 클래스 이름을 적으면 CSS가 늘어나므로, 주석만 고친 PR도 빌드한 CSS가 그대로인지 확인합니다.
+- 화면에 나오는 글자가 아니므로 `pnpm fonts`는 다시 돌리지 않아도 됩니다(글꼴 수집은 주석을 뺌).
 
 ## 웹 폰트
 
