@@ -34,7 +34,7 @@
 - **가려진 탭 쉬게 하기:** `Tabs`가 가려진 탭의 내용을 `<Activity mode="hidden">`으로 감쌉니다. 입력값·스크롤은 남기고 이펙트·스토어 구독·타이머를 정리하므로, 보이지 않는 패널이 0.1초마다 다시 그려지지 않습니다. 다시 보이면 이펙트를 다시 실행합니다. 사전 렌더링 HTML에는 보이는 탭만 들어갑니다.
 - **처음 보이는 탭은 감싸지 않습니다.** `<Activity>` 경계 안쪽은 React가 따로, 낮은 우선순위로 하이드레이션해서 첫 화면의 슬라이더가 늦게 살아납니다(느린 기기에서 첫 입력을 놓침, E2E가 잡음). `Tabs`는 처음 선택된 탭을 `useState`로 고정해 그 탭만 그대로 그립니다.
 - **화면 전환:** `PageTransition`(`shared/ui/page-transition`)이 화면을 `<ViewTransition>`으로 감싸 404·오류 화면과 처음 화면 사이를 겹쳐 바꿉니다. 서버 HTML에 `<ViewTransition>`이 들어 있으면 첫 방문에 전환이 한 번 돌아 입력을 막으므로, 하이드레이션으로 그려진 화면에는 넣지 않습니다(`useHydrated`가 처음 그릴 때의 값을 고정). 동작 줄이기에서는 전역 CSS가 전환 애니메이션을 끕니다.
-- **공용 훅(`shared/lib/hooks.ts`):** `useMediaQuery`, `usePrefersReducedMotion`, `useDocumentTitle`, `useInterval`(콜백은 `useEffectEvent`라 타이머를 다시 걸지 않음), `useHydrated`. 이펙트 안에서 최신 값을 읽어야 하는 콜백은 ref에 베껴 두지 않고 `useEffectEvent`를 씁니다. `runWhenIdleAfterLoad`(`idle.ts`)는 페이지를 다 받고 한가할 때 한 번 실행하고 취소 함수를 돌려줍니다(3D 미리 받기, 나머지 글꼴 붙이기).
+- **공용 훅(`shared/lib/hooks.ts`):** `useMediaQuery`, `usePrefersReducedMotion`, `useDocumentTitle`, `useInterval`(콜백은 `useEffectEvent`라 타이머를 다시 걸지 않음), `useHydrated`, `useEarlyInput`(하이드레이션 전에 슬라이더·셀렉트에 넣은 값을 문서 머리의 `EARLY_INPUT_SCRIPT`가 요소 id별로 적어 두면, 입력 칸이 마운트될 때 꺼내 반영. 그러지 않으면 React가 처음 값으로 되돌림. 페이지가 `finishEarlyInput`으로 기록을 지움). 이펙트 안에서 최신 값을 읽어야 하는 콜백은 ref에 베껴 두지 않고 `useEffectEvent`를 씁니다. `runWhenIdleAfterLoad`(`idle.ts`)는 페이지를 다 받고 한가할 때 한 번 실행하고 취소 함수를 돌려줍니다(3D 미리 받기, 나머지 글꼴 붙이기).
 
 ### 필요할 때만 그리기
 

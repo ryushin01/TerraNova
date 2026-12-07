@@ -2,6 +2,7 @@
 
 import { useId } from 'react'
 import type { ReactNode } from 'react'
+import { useEarlyInput } from '@/shared/lib'
 
 interface RangeFieldProps {
   label: string
@@ -30,6 +31,11 @@ export function RangeField({
   // label의 htmlFor와 input의 id를 같은 값으로 이어 주면, 이름표를 눌러도 슬라이더에 초점이 가고 낭독기가 이름을 읽습니다
   const id = useId()
   const descId = `${id}-desc`
+  // 페이지가 준비되기 전에 사용자가 움직인 값이 있으면 받아 반영(그러지 않으면 React가 처음 값으로 되돌림)
+  useEarlyInput(id, (early) => {
+    const next = Number(early)
+    if (Number.isFinite(next) && next !== value) onChange(next)
+  })
   return (
     <div className="grid gap-2">
       <div className="flex items-baseline justify-between gap-3">

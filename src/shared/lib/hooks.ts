@@ -83,3 +83,50 @@ export function useHydrated(): boolean {
     () => false,
   )
 }
+
+// ─── 하이드레이션 전에 움직인 입력 살리기 ─────────────────────────────────────
+//
+// 사전 렌더링한 HTML은 하이드레이션(React가 붙는 일)이 끝나기 전에도 보이고 만질 수 있습니다.
+// 그 사이에 슬라이더를 움직이면 React는 그 사실을 모른 채 자기 상태(처음 값)로 DOM 값을 되돌려, 입력이 사라집니다
+// (느린 기기에서 실제로 일어남: CPU를 6배 느리게 하면 첫 화면 해수면 슬라이더의 값이 0으로 돌아감).
+// 그래서 문서 머리의 짧은 스크립트가 그동안의 입력을 요소 id별로 적어 두고, 각 입력 칸이 마운트될 때 꺼내 반영합니다.
+
+declare global {
+  interface Window {
+    /** 하이드레이션 전 입력 기록(요소 id → 값). 하이드레이션이 끝나면 지워 더 적지 않음 */
+    __terraNovaEarlyInput?: Record<string, string>
+  }
+}
+
+/**
+ * 문서 머리에 넣는 인라인 스크립트(글자). 번들보다 먼저 돌아야 해서 import 없이 한 줄로 썼습니다.
+ * input·change 이벤트를 문서 전체에서(capture) 듣다가, id와 value가 있는 요소(슬라이더·셀렉트)면 값을 적어 둡니다.
+ * 기록 객체가 없어지면(finishEarlyInput 뒤) 아무것도 하지 않습니다
+ */
+export const EARLY_INPUT_SCRIPT = `(()=>{window.__terraNovaEarlyInput={};const r=e=>{const m=window.__terraNovaEarlyInput,t=e.target;if(m&&t&&t.id&&"value"in t)m[t.id]=String(t.value)};addEventListener("input",r,true);addEventListener("change",r,true)})()`
+
+/**
+ * 입력 칸이 마운트될 때, 하이드레이션 전에 적어 둔 그 칸의 값이 있으면 한 번 꺼내 apply에 넘깁니다(꺼낸 값은 지움).
+ * apply는 useEffectEvent로 감싸 늘 최신 함수를 부르되 이펙트를 다시 돌리지 않습니다
+ */
+export function useEarlyInput(
+  id: string,
+  apply: (value: string) => void,
+): void {
+  const onEarly = useEffectEvent(apply)
+  useEffect(() => {
+    const record = window.__terraNovaEarlyInput
+    const value = record?.[id]
+    if (record === undefined || value === undefined) return
+    delete record[id]
+    onEarly(value)
+  }, [id])
+}
+
+/**
+ * 하이드레이션이 끝났으니 더는 적지 않게 기록을 지웁니다. 페이지 맨 위 컴포넌트의 이펙트에서 부릅니다.
+ * 같은 커밋의 이펙트는 자식부터 돌므로, 입력 칸들이 먼저 자기 값을 꺼낸 뒤에 지워집니다
+ */
+export function finishEarlyInput(): void {
+  delete window.__terraNovaEarlyInput
+}

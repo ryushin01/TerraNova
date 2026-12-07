@@ -1,7 +1,7 @@
 # TerraNova - 지구 환경·재해 대응 시뮬레이터
 
 [![CI](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryushin01/TerraNova/actions/workflows/ci.yml)
-![version](https://img.shields.io/badge/version-1.9.3-00a1ff)
+![version](https://img.shields.io/badge/version-1.9.4-00a1ff)
 
 3D 지구 위에서 해수면 상승, 화산 분화, 쓰나미, 지진, 소행성 충돌, 태양 폭풍, 산불·가뭄을 일으키고 해협 댐·우주 차양·행성 방위 요격망 같은 거대 구조물로 막아 보는 웹 시뮬레이터입니다. 실제 궤도 역학으로 도는 군사·민간 인공위성과 훈련하는 전투기 편대·함대, 대한민국 상공 곡예 비행과 태평양 연합 훈련 장면, 초대형 여객기·화물기도 함께 움직입니다.
 

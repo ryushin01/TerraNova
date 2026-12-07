@@ -2,6 +2,7 @@
 // 모바일에서는 기기의 선택 화면이 뜨고, 키보드·낭독기도 그대로 됩니다.
 
 import { useId } from 'react'
+import { useEarlyInput } from '@/shared/lib'
 
 /** 선택지 하나. group이 있으면 같은 group끼리 묶어 보여 줍니다(예: 대륙별 도시) */
 export interface SelectOption {
@@ -28,6 +29,11 @@ export function SelectField({
 }: SelectFieldProps) {
   const id = useId()
   // 그룹 이름을 겹치지 않게 뽑음: Set은 같은 값을 한 번만 담고, [...set]으로 다시 배열로 폅니다. 그룹 없는 것은 ''
+  // 페이지가 준비되기 전에 고른 값이 있으면 받아 반영(목록에 있는 값일 때만)
+  useEarlyInput(id, (early) => {
+    if (early !== value && options.some((o) => o.value === early))
+      onChange(early)
+  })
   const groups = [...new Set(options.map((o) => o.group ?? ''))]
   return (
     <div className="grid gap-2">

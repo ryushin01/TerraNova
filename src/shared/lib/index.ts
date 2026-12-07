@@ -9,7 +9,10 @@ export { readMigrated } from './storage'
 export { warmOfflineCache } from './offline'
 export type { StoredValue } from './storage'
 export {
+  EARLY_INPUT_SCRIPT,
+  finishEarlyInput,
   useDocumentTitle,
+  useEarlyInput,
   useHydrated,
   useInterval,
   useMediaQuery,
