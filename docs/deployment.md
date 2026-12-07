@@ -1,6 +1,6 @@
 # 배포
 
-`main`에 올라가면 `.github/workflows/pages.yml`이 GitHub Pages에 배포합니다.
+`main`에 올라가면 `.github/workflows/pages.yml`이 GitHub Pages에 배포합니다. 사이트를 빌드해 올리는 일(`build`)과 GitHub Pages에 배포하는 일(`deploy`)로 나뉘어 있어, 배포만 실패하면 배포 일만 다시 실행할 수 있습니다([운영 런북](RUNBOOK.md#배포가-산출물을-찾지-못함으로-실패)).
 
 | 주소                                             | 내용       |
 | ------------------------------------------------ | ---------- |
