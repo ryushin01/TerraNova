@@ -35,6 +35,11 @@
 
 - 사라진 코드 조각(`vite:preloadError`)을 받지 못하면 화면이 한 번 새로고침합니다(1분 안에 다시 실패하면 반복하지 않음). 서비스 워커는 새 버전이 켜질 때 옛 캐시를 지웁니다([개발 가이드](development.md#설치캐시)).
 
+### 배포가 "산출물을 찾지 못함"으로 실패
+
+- 1.9.2까지는 한 일 안에서 올리자마자 배포해, 올린 산출물이 목록에 잡히기 전이라 "No artifacts named github-pages"(0개)로 실패할 때가 있었습니다. 같은 실행을 다시 돌리면 산출물이 둘이 되어 "Multiple artifacts"로 또 실패합니다.
+- 1.9.3부터 빌드(`build`)와 배포(`deploy`)가 다른 일입니다. 배포 일만 실패하면 **Re-run failed jobs**로 배포만 다시 돌립니다. 그래도 안 되면 Actions에서 **Run workflow**로 새 실행을 겁니다(`gh workflow run pages.yml --ref main`).
+
 ### 하위 경로에서 파일이 404
 
 - 빌드에 `BASE_PATH=/TerraNova/`가 빠졌는지 확인합니다. 워크플로는 저장소 이름에서 계산합니다. `public`의 파일은 `import.meta.env.BASE_URL`을 앞에 붙여 부릅니다([배포](deployment.md#하위-경로)).

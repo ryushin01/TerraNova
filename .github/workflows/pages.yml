@@ -18,12 +18,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    name: GitHub Pages 배포
+  # 빌드와 배포를 두 일(job)로 나눔(GitHub의 Pages 기본 구성).
+  # 한 일 안에서 올리자마자 배포하면 올린 산출물이 목록에 아직 잡히지 않아 "산출물 0개"로 실패할 때가 있었음(2026-12-08 두 번).
+  # 일이 바뀌면 올리기가 끝난 뒤에 배포가 시작되고, 배포만 다시 실행해도 산출물이 둘로 늘지 않음
+  build:
+    name: 사이트 빌드
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6.1.1
@@ -45,5 +45,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist/client
+
+  deploy:
+    name: GitHub Pages 배포
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
