@@ -1,11 +1,4 @@
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Stars } from '@react-three/drei'
 import { Vector3 } from 'three'
@@ -252,9 +245,6 @@ export function GlobeScene({
     [select],
   )
 
-  const locate = useCallback((id: string) => getSite(id), [])
-  const sites = useMemo(() => ALL_SITES, [])
-
   return (
     <>
       <color attach="background" args={['#000000']} />
@@ -280,7 +270,7 @@ export function GlobeScene({
       </Suspense>
       {showMarkers ? (
         <SiteMarkers
-          sites={sites}
+          sites={ALL_SITES}
           selectedId={selectedSiteId}
           tones={tones}
           onSelect={select}
@@ -289,7 +279,7 @@ export function GlobeScene({
       <StructureModels
         structures={structures}
         activeIds={activeIds}
-        locate={locate}
+        locate={getSite}
       />
       {showTraffic ? <Traffic reducedMotion={reducedMotion} /> : null}
       {showMigration ? <MigrationLayer reducedMotion={reducedMotion} /> : null}

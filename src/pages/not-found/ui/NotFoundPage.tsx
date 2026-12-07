@@ -1,6 +1,7 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useLocale, useLocaleSync } from '@/shared/i18n'
+import { useDocumentTitle } from '@/shared/lib'
 import { ButtonIndicator, MessageScreen, buttonClasses } from '@/shared/ui'
 
 const TEXT = {
@@ -42,9 +43,7 @@ export function NotFoundPage() {
   const locale = useLocale((s) => s.locale)
   const text = TEXT[locale]
   const hydratingShell = useHydratingEmptyShell()
-  useEffect(() => {
-    document.title = `${text.title} · TerraNova`
-  }, [text])
+  useDocumentTitle(`${text.title} · TerraNova`)
   if (hydratingShell) return null
   return (
     <MessageScreen

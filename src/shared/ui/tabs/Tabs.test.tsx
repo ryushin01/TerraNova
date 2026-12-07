@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { render, screen } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import userEvent from '@testing-library/user-event'
 import { Tabs, tabColumns } from './Tabs'
 
@@ -58,5 +59,62 @@ describe('Tabs', () => {
       'aria-selected',
       'true',
     )
+  })
+
+  it('가려진 탭의 이펙트는 쉬고, 다시 보이면 입력값을 그대로 둔 채 이어서 돈다', async () => {
+    const user = userEvent.setup()
+    const effects = { on: 0, off: 0 }
+    function Field() {
+      const [text, setText] = useState('')
+      useEffect(() => {
+        effects.on += 1
+        return () => {
+          effects.off += 1
+        }
+      }, [])
+      return (
+        <label>
+          메모
+          <input value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+      )
+    }
+    function Stateful() {
+      const [value, setValue] = useState('a')
+      return (
+        <Tabs
+          label="테스트"
+          value={value}
+          onChange={setValue}
+          items={[
+            { id: 'a', label: '가', content: <p>가 내용</p> },
+            { id: 'b', label: '나', content: <Field /> },
+          ]}
+        />
+      )
+    }
+    render(<Stateful />)
+    // 처음에 가려져 있는 탭: 보이기 전에는 이펙트가 돌지 않음
+    expect(effects).toEqual({ on: 0, off: 0 })
+    await user.click(screen.getByRole('tab', { name: '나' }))
+    await user.type(screen.getByRole('textbox', { name: '메모' }), '기억')
+    expect(effects).toEqual({ on: 1, off: 0 })
+
+    await user.click(screen.getByRole('tab', { name: '가' }))
+    // 가려지면 정리 함수가 불림 (타이머·구독이 멈춤)
+    expect(effects).toEqual({ on: 1, off: 1 })
+    expect(screen.queryByRole('textbox', { name: '메모' })).toBeNull()
+
+    await user.click(screen.getByRole('tab', { name: '나' }))
+    expect(effects).toEqual({ on: 2, off: 1 })
+    expect(screen.getByRole('textbox', { name: '메모' })).toHaveValue('기억')
+  })
+
+  it('처음 보이는 탭은 첫 화면과 함께 살아나도록 감싸지 않는다 (서버 HTML에 경계 표시가 없음)', () => {
+    const html = renderToString(<Demo />)
+    expect(html).toContain('가 내용')
+    expect(html).not.toContain('나 내용')
+    // <Activity> 경계는 서버 HTML에 주석 표시(<!--&-->)를 남김
+    expect(html.split('가 내용')[0]).not.toContain('<!--&-->')
   })
 })

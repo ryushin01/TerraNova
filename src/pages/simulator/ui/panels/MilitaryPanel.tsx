@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import {
   formationKey,
   useExerciseReports,
@@ -7,7 +7,7 @@ import {
 } from '../globe/ExerciseStatus'
 import { EXERCISES, EXERCISE_IDS } from '../../model/military/exercise'
 import type { ExerciseId } from '../../model/military/exercise'
-import { formatNumber } from '@/shared/lib'
+import { formatNumber, useInterval } from '@/shared/lib'
 import { SelectField, StatusMessage } from '@/shared/ui'
 import {
   MILITARY_UNITS,
@@ -39,10 +39,7 @@ import { useT } from '../i18n'
 /** 패널의 지금 값(고도·대형)은 1초마다 다시 읽음 */
 function useMilitaryTime() {
   const [t, setT] = useState(() => militaryClock.t)
-  useEffect(() => {
-    const id = window.setInterval(() => setT(militaryClock.t), 1000)
-    return () => window.clearInterval(id)
-  }, [])
+  useInterval(() => setT(militaryClock.t), 1000)
   return t
 }
 

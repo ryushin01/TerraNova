@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useT } from '../i18n'
 import type { MessageKey } from '../i18n'
 import { useShallow } from 'zustand/react/shallow'
@@ -64,33 +64,32 @@ interface Announcement {
  */
 function useEventAnnouncement(events: WorldEvent[]): Announcement | null {
   const [announcement, setAnnouncement] = useState<Announcement | null>(null)
-  const latest = useRef(events)
   // 마지막으로 알린 사건 (처음 그릴 때 있던 사건은 알리지 않음)
   const announced = useRef<WorldEvent | undefined>(events.at(0))
   const lastAt = useRef(Number.NEGATIVE_INFINITY)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
+  // 타이머가 울리는 순간의 사건 목록을 읽음 (타이머를 건 뒤에 생긴 사건까지 함께 셈)
+  const announce = useEffectEvent(() => {
+    timer.current = undefined
+    const seen = announced.current ? events.indexOf(announced.current) : -1
+    const count = seen === -1 ? events.length : seen
+    const event = events.at(0)
+    if (!event || count === 0) return
+    const notes = events
+      .slice(1, count)
+      .filter((e) => e.mission)
+      .reverse()
+    announced.current = event
+    lastAt.current = performance.now()
+    setAnnouncement({ count, event, notes })
+  })
+
   useEffect(() => {
-    latest.current = events
-    const announce = () => {
-      timer.current = undefined
-      const list = latest.current
-      const seen = announced.current ? list.indexOf(announced.current) : -1
-      const count = seen === -1 ? list.length : seen
-      const event = list.at(0)
-      if (!event || count === 0) return
-      const notes = list
-        .slice(1, count)
-        .filter((e) => e.mission)
-        .reverse()
-      announced.current = event
-      lastAt.current = performance.now()
-      setAnnouncement({ count, event, notes })
-    }
     if (events.at(0) === announced.current || timer.current) return
     const wait = ANNOUNCE_MS - (performance.now() - lastAt.current)
     if (wait <= 0) announce()
-    else timer.current = setTimeout(announce, wait)
+    else timer.current = setTimeout(() => announce(), wait)
   }, [events])
 
   useEffect(() => () => clearTimeout(timer.current), [])
