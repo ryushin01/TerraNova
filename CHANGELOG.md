@@ -5,7 +5,7 @@
 **React 19.3의 새 API로 코드를 정리하고, 가려진 탭이 쉬게 했습니다.** 디자인과 오프라인 동작은 그대로입니다. 눈에 보이는 변화는 하나뿐입니다: 404·오류 화면에서 처음 화면으로 이동할 때 두 화면이 겹쳐 바뀝니다(동작 줄이기에서는 바로 바뀜).
 
 - 새 기능: 화면 이동 전환(`PageTransition`, React `<ViewTransition>`). 첫 방문(하이드레이션)에는 넣지 않아 첫 화면 입력을 막지 않음
-- 성능: 제어판의 가려진 탭을 `<Activity mode="hidden">`으로 감쌈. 입력값은 그대로 두고 이펙트·상태 구독·타이머를 쉬게 해, 보이지 않는 패널 아홉 개가 0.1초마다(위성·군사 탭은 1초 타이머까지) 다시 그려지던 일이 없어짐. 사전 렌더링 HTML에는 보이는 탭만 들어감
+- 성능: 제어판의 가려진 탭을 `<Activity mode="hidden">`으로 감쌈. 입력값은 그대로 두고 이펙트·상태 구독·타이머를 쉬게 해, 보이지 않는 패널이 0.1초마다(위성·군사 탭은 1초 타이머까지) 다시 그려지던 일이 없어짐. 사전 렌더링 HTML에는 보이는 탭만 들어감. 처음 보이는 탭(해수면)만은 감싸지 않음: `<Activity>` 안쪽은 따로 늦게 하이드레이션되어 첫 화면의 슬라이더가 늦게 살아나는 것을 CI의 E2E가 잡아냄
 - 변경(최신 API): `GlobeControls`의 `forwardRef` → `ref` prop, 최신 값을 ref에 베껴 두던 곳(`GlobeControls`의 시작 알림, `MissionHud`의 사건 알림, 지구본 키 입력) → `useEffectEvent`. 지구본 키 입력 리스너를 다시 그릴 때마다 뗐다 붙이지 않고 한 번만 붙임. 깨우기 이벤트 리스너를 `AbortController` 신호 하나로 한 번에 뗌
 - 공통화: `shared/lib`에 `useMediaQuery`·`usePrefersReducedMotion`·`useInterval`·`useDocumentTitle`·`useHydrated` 훅과 `runWhenIdleAfterLoad`(페이지를 다 받고 한가할 때 실행)를 두고, 같은 코드를 따로 갖고 있던 곳(동작 줄이기·작은 화면 판정, 1초 타이머 세 곳, 탭 제목 세 곳, 나머지 글꼴 붙이기와 3D 미리 받기)을 바꿈. 지구 아래 요약 칸의 반복 마크업을 `StatusSlot`으로 묶음
 - 정리: `GlobeScene`의 쓸모없는 `useMemo`·`useCallback`(바뀌지 않는 값을 감싸던 것) 제거

@@ -1,4 +1,4 @@
-import { Activity, useId, useRef } from 'react'
+import { Activity, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { cn } from '@/shared/lib'
 
@@ -30,6 +30,10 @@ export function tabColumns(count: number): number {
 
 export function Tabs({ items, value, onChange, label, className }: TabsProps) {
   const baseId = useId()
+  // 가려진 탭은 <Activity>로 감싸 상태(입력값)는 그대로 두고 이펙트·구독·타이머를 쉬게 함.
+  // 처음 보이는 탭만은 감싸지 않음: <Activity> 안쪽은 React가 따로, 낮은 우선순위로 하이드레이션해서
+  // 첫 화면의 입력(슬라이더 등)이 늦게 살아남. 탭마다 감쌀지가 도중에 바뀌면 그 탭이 새로 만들어지므로 처음 값으로 고정
+  const [firstId] = useState(value)
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const tabId = (id: string) => `${baseId}-tab-${id}`
   const panelId = (id: string) => `${baseId}-panel-${id}`
@@ -113,10 +117,13 @@ export function Tabs({ items, value, onChange, label, className }: TabsProps) {
             hidden={!selected}
             className="pt-4 focus-visible:outline-offset-4"
           >
-            {/* 가려진 탭은 상태(입력값)는 그대로 두고 이펙트·구독·타이머를 쉬게 함 */}
-            <Activity mode={selected ? 'visible' : 'hidden'}>
-              {item.content}
-            </Activity>
+            {item.id === firstId ? (
+              item.content
+            ) : (
+              <Activity mode={selected ? 'visible' : 'hidden'}>
+                {item.content}
+              </Activity>
+            )}
           </div>
         )
       })}
