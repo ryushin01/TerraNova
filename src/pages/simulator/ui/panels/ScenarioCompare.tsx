@@ -32,7 +32,7 @@ export function ScenarioCompare() {
       <summary className="label-caps min-h-11 cursor-pointer content-center">
         {t('compare.title')}
       </summary>
-      <div className="grid gap-2">
+      <div className="mt-2 grid gap-2">
         {outcomes === null ? (
           <p className="text-muted">{t('compare.past')}</p>
         ) : (
