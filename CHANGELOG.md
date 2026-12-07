@@ -8,7 +8,7 @@
 - 성능: 셰이더(GLSL) 문자열 안의 주석·들여쓰기를 빌드할 때 지우는 Vite 플러그인(`scripts/vite-glsl.ts`). 3D 묶음 272.36 → 270.92 kB, 셰이더 설명의 한글이 빠져 화면 글꼴도 굵기마다 약 0.8 KB 줄어듦
 - 고침: 느린 기기에서 하이드레이션이 끝나기 전에 슬라이더·셀렉트를 움직이면 React가 처음 값으로 되돌리던 문제. 문서 머리의 짧은 스크립트가 그동안의 값을 적어 두고 입력 칸이 마운트될 때 반영함(`useEarlyInput`)
 - 정리: 쓰지 않는 `seasonLabel`·`createTranslator` 제거
-- 테스트: 하이드레이션 전 입력이 살아남는지(`RangeField.hydration.test.tsx`, 고치기 전에는 실패), 셰이더 주석 제거(`vite-glsl.test.ts`)
+- 테스트: 하이드레이션 전 입력이 살아남는지(`RangeField.hydration.test.tsx`, 고치기 전에는 실패), 셰이더 주석 제거(`vite-glsl.test.ts`). 탭 패널이 늦게 나타나는 것을 기다리도록 언어 전환·제어판 테스트를 `findByRole`로
 
 ## 1.9.3 - 2026-12-08
 

@@ -52,6 +52,9 @@ describe('언어 전환', () => {
       'Vesuvius erupts at VEI 5',
     )
     await userEvent.click(screen.getByRole('tab', { name: 'Volcano' }))
-    expect(screen.getByRole('button', { name: /Erupt / })).toBeInTheDocument()
+    // 화산 패널은 따로 받는 코드(lazy)라 조금 늦게 나타나므로 findByRole로 기다립니다
+    expect(
+      await screen.findByRole('button', { name: /Erupt / }),
+    ).toBeInTheDocument()
   })
 })
