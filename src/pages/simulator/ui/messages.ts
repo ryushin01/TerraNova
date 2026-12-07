@@ -345,6 +345,25 @@ export const MESSAGES = {
     '{code} · 2100년 +{rise}m',
     '{code} · +{rise} m by 2100',
   ],
+  // 시나리오 비교
+  'compare.title': ['2100년 시나리오 비교', 'Compare scenarios in 2100'],
+  'compare.help': [
+    '지금 해수면과 지은 구조물에서 시나리오만 바꿔 2100년까지 가 본 값입니다. 폭풍·쓰나미 같은 우연한 재해는 넣지 않았습니다.',
+    'From today’s sea level and structures, each scenario run to 2100. Random disasters such as storms and tsunamis are left out.',
+  ],
+  'compare.region': ['시나리오 비교 표', 'Scenario comparison table'],
+  'compare.caption': [
+    '시나리오별 2100년 해수면·기온·침수 도시·이주 추정(백만 명)',
+    'Sea level, temperature, flooded cities and displaced people (millions) in 2100 by scenario',
+  ],
+  'compare.col.scenario': ['시나리오', 'Scenario'],
+  'compare.col.people': ['이주(백만)', 'Displaced (M)'],
+  'compare.current': ['지금', 'Current'],
+  'compare.cities': ['{count}곳', '{count}'],
+  'compare.past': [
+    '2100년이 지나 비교할 앞날이 없습니다.',
+    'It is past 2100, so there is nothing ahead to compare.',
+  ],
   'sea.level': ['해수면 (2020년 대비)', 'Sea level (vs. 2020)'],
   'sea.levelHelp': [
     '재생하면 시나리오 속도대로 오르고, 직접 옮겨 극단적인 상황도 볼 수 있습니다.',

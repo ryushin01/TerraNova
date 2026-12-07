@@ -130,6 +130,11 @@ test.describe('오프라인 첫 방문', () => {
     await expect(page.getByRole('button', { name: /도쿄.*침수/ })).toBeVisible()
     await page.getByRole('radio', { name: /고배출/ }).check({ force: true })
     await expect(page.getByRole('radio', { name: /고배출/ })).toBeChecked()
+    // 2100년 시나리오 비교(외부 자료 없이 계산): 펼치면 고른 시나리오에 "지금"이 붙은 표
+    await sea.getByText('2100년 시나리오 비교').click()
+    await expect(
+      sea.getByRole('rowheader', { name: '고배출 지금' }),
+    ).toBeVisible()
     await expectAccessible(page, '해수면')
 
     const volcano = await openTab(page, '화산')

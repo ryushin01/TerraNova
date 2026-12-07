@@ -1,4 +1,4 @@
-// 해수면 패널입니다: 배출 시나리오 고르기, 해수면 직접 바꾸기, "이 빙하가 다 녹으면" 버튼, 침수 면적과 상승 속도, 영향을 받는 도시 목록.
+// 해수면 패널입니다: 배출 시나리오 고르기와 2100년 시나리오 비교, 해수면 직접 바꾸기, "이 빙하가 다 녹으면" 버튼, 침수 면적과 상승 속도, 영향을 받는 도시 목록.
 //
 // 패널들의 공통 규칙:
 // - 상태는 useWorld가 아니라 useWorldSampled로 읽습니다(재생 중에도 0.1초에 한 번만 다시 그리게).
@@ -13,6 +13,7 @@ import { useWorldSampled } from '../../model/world/sampled'
 import type { CityState } from '../../model/world/types'
 import type { ScenarioId } from '../../model/world/scenario'
 import { useT } from '../i18n'
+import { ScenarioCompare } from './ScenarioCompare'
 import { formatNumber } from '@/shared/lib'
 import { Button, ChoiceGroup, RangeField } from '@/shared/ui'
 
@@ -68,6 +69,8 @@ export function SeaLevelPanel() {
           hint: t('sea.scenarioHint', { code: s.code, rise: s.rise2100 }),
         }))}
       />
+      {/* 네 시나리오의 2100년 결과를 나란히(접혀 있다가 펼침) */}
+      <ScenarioCompare />
 
       {/* 해수면 슬라이더. 값은 0.1m 단위로 반올림해 넘깁니다(슬라이더의 step과 맞춤) */}
       <RangeField
