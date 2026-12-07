@@ -1,13 +1,17 @@
+// 지구 아래의 위성·군사 요약 한 줄입니다(예: "위성 32기 · 전투기 편대 5개(20기) · 함대 2개(13척)").
+
 import { SATELLITES } from '../../model/military/satellites'
 import { useMilitary } from '../../model/military/store'
 import { FLEETS, FLIGHTS } from '../../model/military/units'
 import { useT } from '../i18n'
 
+// 군사 위성 수. 목록은 바뀌지 않으므로 모듈을 불러올 때 한 번만 셉니다
 const MILITARY_SATS = SATELLITES.filter((s) => s.use === 'military').length
 
-/** 지구에 보이는 위성·편대·함대 요약 */
+/** 지금 보이게 켠 종류만 세어 요약합니다 */
 export function MilitaryStatus() {
   const { t } = useT()
+  // 어떤 종류를 켰는지(체크 상자의 상태)
   const layers = useMilitary((s) => s.layers)
   const sats =
     (layers.militarySat ? MILITARY_SATS : 0) +

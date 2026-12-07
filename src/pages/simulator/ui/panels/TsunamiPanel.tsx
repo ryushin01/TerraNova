@@ -1,3 +1,5 @@
+// 쓰나미 패널입니다: 해구와 지진 규모를 골라 쓰나미를 일으키고, 도시별 도착 시간·파도 높이·결과를 표로 보여 줍니다.
+
 import { useState } from 'react'
 import { TRENCHES } from '../../model/site/data'
 import { EMPTY_TEXT, regionName, siteName, siteNote } from '../../model/text'
@@ -6,12 +8,14 @@ import { useT } from '../i18n'
 import { Button, RangeField, SelectField, StatusMessage } from '@/shared/ui'
 import { formatNumber } from '@/shared/lib'
 
+/** 결과별 글자색(큰 피해·작은 피해·막음) */
 const OUTCOME_STYLE = {
   hit: 'text-danger',
   minor: 'text-warn',
   blocked: 'text-accent',
 } as const
 
+/** 쓰나미 패널 */
 export function TsunamiPanel() {
   const { t, pick, locale } = useT()
   const selectedSiteId = useWorldSampled((s) => s.selectedSiteId)
@@ -23,13 +27,16 @@ export function TsunamiPanel() {
   const [magnitude, setMagnitude] = useState(9)
   const [result, setResult] = useState({ message: EMPTY_TEXT, ok: true })
 
+  // 지구에서 해구를 고르면 패널의 선택이 따라갑니다(상태에 복사하지 않고 그릴 때 계산)
   const current =
     TRENCHES.find((tr) => tr.id === selectedSiteId)?.id ?? trenchId
   const trench = TRENCHES.find((tr) => tr.id === current) ?? TRENCHES[0]
+  // 가장 최근 쓰나미(있으면 아래에 도달 표를 보여 줌). at(-1)은 배열의 마지막 항목
   const latest = tsunamis.at(-1)
 
   return (
     <div className="grid gap-5">
+      {/* 해구 선택 */}
       <SelectField
         label={t('tsunami.source')}
         value={trench.id}
@@ -47,6 +54,7 @@ export function TsunamiPanel() {
           m: trench.historicMagnitude,
         })}
       />
+      {/* 지진 규모 슬라이더 */}
       <RangeField
         label={t('tsunami.magnitude')}
         min={7.5}
@@ -57,6 +65,7 @@ export function TsunamiPanel() {
         valueText={t('common.magnitude', { m: magnitude.toFixed(1) })}
         description={t('tsunami.help')}
       />
+      {/* 쓰나미를 일으키는 버튼 */}
       <Button
         variant="danger"
         onClick={() => {
@@ -71,6 +80,7 @@ export function TsunamiPanel() {
         tone={result.ok ? 'info' : 'error'}
       />
       {latest ? (
+        // 도달 표. 자료가 행과 열로 이루어진 진짜 표라 table을 씁니다. caption(표의 제목)은 화면에는 숨기고 낭독기만 읽게 합니다
         <section aria-labelledby="tsunami-impacts" className="grid gap-2">
           <h3 id="tsunami-impacts" className="label-caps">
             {t('tsunami.latest')}

@@ -1,3 +1,6 @@
+// 고해상도 고도 패치 텍스처를 만드는 스크립트입니다(pnpm data:detail). 개발자가 자료를 갱신할 때만 돌리며, 결과물(webp)은 저장소에 커밋되어 있습니다.
+// 원본은 NOAA의 ETOPO1 전 지구 고도 자료(NetCDF 형식)이고, 정해진 범위를 잘라 한 픽셀에 고도 한 값을 담은 회색조 그림으로 저장합니다.
+
 import fs from 'node:fs'
 import { NetCDFReader } from 'netcdfjs'
 import { PNG } from 'pngjs'

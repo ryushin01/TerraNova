@@ -1,3 +1,5 @@
+// 3D 지구의 프레임 간격을 재서 기록하는 테스트입니다(성능의 추이를 보려는 것. 통과·실패보다 기록이 목적).
+
 import { appendFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 

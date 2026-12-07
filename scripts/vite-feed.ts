@@ -1,3 +1,7 @@
+// RSS 피드(feed.xml)를 빌드할 때 만들어 사이트에 넣는 Vite 플러그인입니다.
+// Vite 플러그인 = 빌드 과정의 정해진 시점(훅)에 끼어들어 파일을 더하거나 바꾸는 작은 프로그램.
+// 오늘의 지구 자료와 CHANGELOG에서 항목을 뽑아 피드를 만듭니다. 빌드 때 만들므로 방문자의 브라우저는 외부 요청을 하지 않습니다.
+
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'

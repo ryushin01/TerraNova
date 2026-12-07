@@ -1,3 +1,11 @@
+// 지구 본체입니다: 지표(지구 셰이더를 입힌 구), 구름(살짝 큰 구), 대기(더 큰 구의 안쪽 면) 세 겹의 구로 이루어집니다.
+//
+// 이 파일의 핵심 패턴(성능):
+// - 텍스처는 한 번 받아 GPU에 올리고, 매 프레임 바뀌는 것은 셰이더 입력값(uniform)뿐입니다.
+// - uniform은 React 상태가 아니라, useFrame 안에서 재질(material)의 uniforms 객체에 "직접" 씁니다. 다시 그리기(리렌더)가 일어나지 않습니다.
+// - 주의(겪었던 함정): React Three Fiber는 <shaderMaterial uniforms={…}>로 넘긴 객체를 재질 쪽으로 복사합니다.
+//   그래서 마운트한 뒤에 값을 바꾸려면 넘겼던 객체가 아니라 ref.current.uniforms에 써야 반영됩니다.
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import {
@@ -39,6 +47,7 @@ import {
   earthVertex,
 } from '../../lib/shaders'
 
+/** Planet이 받는 값 */
 interface PlanetProps {
   /** 매 프레임 호출해 셰이더 값을 받습니다 (리렌더 없이 갱신) */
   readFrame: (elapsedSeconds: number) => PlanetFrame
@@ -49,7 +58,7 @@ interface PlanetProps {
   onReady?: () => void
 }
 
-// 처음 불러올 때 한 번 정함 (도중에 바꾸면 텍스처를 다시 받아야 하므로)
+// 큰 텍스처와 작은 텍스처 가운데 무엇을 쓸지는 처음 불러올 때 한 번만 정합니다(도중에 바꾸면 텍스처를 다시 받아야 하므로)
 const TEXTURE_SET = prefersSmallTextures() ? TEXTURES_SMALL : TEXTURES
 const TEXTURE_URLS = [
   TEXTURE_SET.albedo,
@@ -58,7 +67,8 @@ const TEXTURE_URLS = [
   TEXTURE_SET.clouds,
 ]
 
-// 이미지 해석을 메인 스레드 밖(ImageBitmap)에서 처리해 첫 화면 멈춤을 줄입니다
+// 이미지 로더 설정. ImageBitmapLoader는 그림 파일의 해석(디코딩)을 메인 스레드 밖에서 해서, 큰 텍스처를 풀 때 화면이 멈추는 시간을 줄입니다.
+// flipY: 그림의 위아래를 뒤집어 받음(텍스처 좌표는 아래가 0). 뒤의 두 옵션은 "색을 건드리지 말고 값 그대로"(고도 자료는 색이 아니라 숫자이므로)
 const configureLoader = (loader: ImageBitmapLoader) => {
   loader.setOptions({
     imageOrientation: 'flipY',
@@ -67,7 +77,7 @@ const configureLoader = (loader: ImageBitmapLoader) => {
   })
 }
 
-/** 지구를 그리는 데 쓰는 사이트 안 파일 (텍스처·육지 고도 격자·고도 패치). 오프라인 캐시에 넣는 목록 */
+/** 지구를 그리는 데 쓰는 사이트 안의 파일 전부(텍스처, 육지 고도 격자, 고도 패치). 오프라인 캐시에 넣을 목록입니다 */
 export const PLANET_FILES: readonly string[] = [
   ...TEXTURE_URLS,
   TEXTURES.landGrid,
@@ -75,15 +85,18 @@ export const PLANET_FILES: readonly string[] = [
 ]
 
 /**
- * 지구 텍스처를 미리 받아 해석해 둠 (지구를 그릴 때 같은 결과를 씀).
- * 지구를 그리기 전에 떠나도 다시 올 때 오프라인에서 그릴 수 있게, 지구에 쓰는 파일을 오프라인 캐시에도 넣음
+ * 지구 텍스처를 미리 받아 해석해 둡니다. useLoader.preload로 받은 결과는 캐시에 남아, 지구를 그릴 때 같은 것을 다시 받지 않습니다.
+ * 지구를 그리기 전에 페이지를 떠나도 다음에 오프라인으로 그릴 수 있게, 같은 파일들을 서비스 워커 캐시에도 넣습니다
  */
 export function preloadPlanet() {
   useLoader.preload(ImageBitmapLoader, TEXTURE_URLS, configureLoader)
   void warmOfflineCache(PLANET_FILES)
 }
 
-/** 고도 패치 범위를 지구 텍스처 좌표(u: 경도, v: 위도)로 */
+/**
+ * 고도 패치가 덮는 범위를 지구 텍스처 좌표(0~1)로 바꿔 둡니다. u는 경도(−180도가 0), v는 위도(−90도가 0).
+ * Vector4에 (서, 남, 동, 북)을 담아 셰이더로 넘깁니다
+ */
 const DETAIL_RECTS = DETAIL_PATCHES.map(
   ({ bounds }) =>
     new Vector4(
@@ -94,29 +107,35 @@ const DETAIL_RECTS = DETAIL_PATCHES.map(
     ),
 )
 
-/** 지자기 북극 방향 (오로라 띠의 중심) */
+/** 지자기 북극의 방향(오로라 띠의 중심) */
 const MAG_POLE = new Vector3(...latLonToVector3(GEOMAGNETIC_POLE)).normalize()
 
-/** 셰이더 컴파일 완료를 기다리는 최대 시간 */
+/** 셰이더 컴파일 완료를 기다리는 최대 시간(ms) */
 export const COMPILE_TIMEOUT_MS = 4000
 
+/** 길이 n의 Vector4 배열 / 0 배열을 만드는 도우미(셰이더의 배열 uniform의 처음 값) */
 const vec4s = (n: number) => Array.from({ length: n }, () => new Vector4())
 const zeros = (n: number) => Array.from({ length: n }, () => 0)
 
+/** 지구 */
 export function Planet({
   readFrame,
   showClouds = true,
   onSurfaceClick,
   onReady,
 }: PlanetProps) {
+  // 텍스처 네 장을 받습니다. useLoader는 다 받을 때까지 이 컴포넌트를 "멈추고"(Suspense) 받으면 이어서 그립니다. 같은 주소는 캐시에서 꺼냅니다
   const bitmaps = useLoader(ImageBitmapLoader, TEXTURE_URLS, configureLoader)
+  // 받은 그림(ImageBitmap)을 three.js 텍스처로 만듭니다. bitmaps가 바뀔 때만 다시 만듭니다(useMemo)
   const [albedo, lights, elevation, clouds] = useMemo(
     () =>
       bitmaps.map((bitmap, i) => {
         const texture = new Texture(bitmap)
         texture.flipY = false
-        // 색 텍스처만 sRGB, 고도·구름 양은 값 그대로
+        // 색 공간: 지표 색과 도시 불빛(앞의 두 장)만 sRGB로 해석하고, 고도·구름 양은 숫자라 값 그대로 둡니다.
+        // 잘못 지정하면 고도 값이 휘어 침수 경계가 틀어집니다
         texture.colorSpace = i < 2 ? SRGBColorSpace : NoColorSpace
+        // 지표 색만 비등방성 필터링(비스듬히 볼 때의 흐림을 줄임)
         if (i === 0) texture.anisotropy = 8
         texture.needsUpdate = true
         return texture
@@ -124,8 +143,9 @@ export function Planet({
     [bitmaps],
   )
 
-  // 직접 만든 텍스처는 React Three Fiber가 해제하지 않으므로 지구가 사라질 때 GPU 메모리를 돌려줌
-  // (원본 이미지는 useLoader 캐시가 들고 있어 다시 그리면 그대로 다시 올림)
+  // 직접 만든 텍스처는 R3F가 알아서 치우지 않으므로, 지구가 사라질 때(또는 텍스처가 바뀔 때) GPU 메모리를 돌려줍니다.
+  // 원본 그림은 useLoader 캐시가 들고 있어, 다시 그리면 다시 받지 않고 그대로 올립니다.
+  // 이펙트가 "정리 함수만" 돌려주는 모양: () => () => { … }
   useEffect(
     () => () => {
       for (const texture of [albedo, lights, elevation, clouds])
@@ -134,16 +154,20 @@ export function Planet({
     [albedo, lights, elevation, clouds],
   )
 
+  // 세 재질과 태양 방향 그룹의 ref. useFrame에서 직접 고치려고 들고 있습니다
   const earthRef = useRef<ShaderMaterial>(null)
   const cloudRef = useRef<ShaderMaterial>(null)
   const atmoRef = useRef<ShaderMaterial>(null)
   const sunRef = useRef<Group>(null)
 
+  // 지구 셰이더의 입력값(uniform) 처음 값. { value: … } 모양은 three.js의 약속입니다.
+  // 텍스처가 바뀔 때만 새로 만듭니다. 매번 새 객체를 넘기면 R3F가 재질을 다시 설정합니다
   const earthUniforms = useMemo(
     () => ({
       uAlbedo: { value: albedo },
       uLights: { value: lights },
       uElevation: { value: elevation },
+      // 고도 패치마다 uDetail0, uDetail1 … 칸을 만들어 펼쳐 넣음(처음에는 비어 있음: null)
       ...Object.fromEntries(
         DETAIL_PATCHES.map((_, i) => [
           `uDetail${i}`,
@@ -177,6 +201,7 @@ export function Planet({
     [albedo, lights, elevation],
   )
 
+  // 구름 셰이더의 입력값
   const cloudUniforms = useMemo(
     () => ({
       uClouds: { value: clouds },
@@ -192,14 +217,16 @@ export function Planet({
     [clouds],
   )
 
+  // 대기 셰이더의 입력값
   const atmoUniforms = useMemo(
     () => ({ uSun: { value: new Vector3(1, 0, 0) } }),
     [],
   )
 
-  // 프레임마다 새로 만들지 않고 고쳐 씀
+  // 태양 방향 벡터. 프레임마다 새로 만들지 않고 하나를 고쳐 씁니다
   const sun = useMemo(() => new Vector3(), [])
 
+  // 매 프레임: 모델이 계산한 값(frame)을 세 재질의 uniform에 옮겨 씁니다. React 상태를 거치지 않으므로 다시 그리기가 없습니다
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()
     const frame = readFrame(t)
@@ -216,6 +243,8 @@ export function Planet({
       u.uSnowAlt.value = frame.snowAltitude
       u.uArid.value = frame.aridity
       u.uTime.value = t
+      // 배열 uniform은 길이가 고정이라, 재해 수가 한도보다 적으면 나머지 칸은 세기 0으로 채워 "없음"을 표시합니다.
+      // Vector4에는 (중심 x, y, z, 반지름)을 담습니다
       for (let i = 0; i < MAX_WAVES; i++) {
         const w = frame.waves.at(i)
         if (w) u.uWaves.value[i].set(...w.center, w.radius)
@@ -251,11 +280,13 @@ export function Planet({
         u.uStormInfo.value[i].set(s?.strength ?? 0, s?.hemisphere ?? 1)
       }
     }
+    // 대기 재질과 태양 방향 그룹도 갱신. 태양 그룹은 지구에서 10만큼 떨어진 곳에 둡니다(구조물을 비추는 조명의 위치)
     atmoRef.current?.uniforms.uSun.value.copy(sun)
     sunRef.current?.position.copy(sun).multiplyScalar(10)
   })
 
-  // 셰이더를 병렬로 미리 컴파일한 뒤 보여 줘 첫 화면에서 메인 스레드가 오래 멈추지 않게 함
+  // 셰이더 미리 컴파일. 셰이더는 처음 그릴 때 컴파일되는데, 지구 셰이더는 커서 그 순간 화면이 오래 멈춥니다.
+  // compileAsync로 미리(가능하면 병렬로) 컴파일하고, 끝난 뒤에야 지구를 보여 줍니다(visible)
   const rootRef = useRef<Group>(null)
   const [compiled, setCompiled] = useState(false)
   const gl = useThree((state) => state.gl)
@@ -267,7 +298,8 @@ export function Planet({
     if (!root) return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    // 드라이버에 따라 컴파일 완료 알림이 오지 않을 수 있어, 일정 시간이 지나면 그냥 보여 줌
+    // 드라이버에 따라 컴파일 완료 알림이 오지 않을 수 있습니다. 그래서 "컴파일 완료"와 "4초 타이머" 가운데 먼저 끝나는 쪽을 기다립니다(Promise.race).
+    // 컴파일이 실패해도(catch) 그냥 보여 줍니다
     const timeout = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, COMPILE_TIMEOUT_MS)
     })
@@ -282,23 +314,23 @@ export function Planet({
     }
   }, [gl, camera, scene])
 
+  // 컴파일이 끝나 지구가 보이게 되면 부모에게 알림
   useEffect(() => {
     if (compiled) onReady?.()
   }, [compiled, onReady])
 
-  // 고해상도 고도 패치(한반도 약 60KB·도쿄만 5KB·네덜란드 21KB)는 지구가 보인 뒤에 받아 첫 화면을 늦추지 않음.
-  // 받지 못한 곳은 전 세계 고도만으로 그림.
-  // React Three Fiber는 uniforms 항목을 재질 쪽 객체로 복사하므로, 나중에 바꿀 값은 재질의 uniforms에 씀
+  // 고해상도 고도 패치는 지구가 보인 "뒤에" 받습니다(첫 화면을 늦추지 않음). 받지 못한 곳은 전 세계 고도만으로 그립니다.
+  // 위에서 말한 함정 때문에, 받은 텍스처는 넘겼던 earthUniforms가 아니라 재질(material.uniforms)에 직접 넣습니다
   useEffect(() => {
     const material = earthRef.current
     if (!compiled || !material || typeof createImageBitmap === 'undefined')
       return
     let cancelled = false
-    // 패치 이미지는 useLoader 캐시가 아니라 여기서 직접 받으므로, 텍스처를 해제할 때 함께 닫음
+    // 패치 그림은 useLoader 캐시를 거치지 않고 여기서 직접 받으므로, 치울 때 텍스처와 그림을 함께 닫아야 합니다
     const loaded: Array<{ texture: Texture; bitmap: ImageBitmap }> = []
     const loader = new ImageBitmapLoader()
     configureLoader(loader)
-    // 패치를 다 받으면(못 받은 것 포함) 지구에 쓴 파일을 오프라인 캐시에 넣음
+    // 패치를 다 받으면(못 받은 것 포함) 지구에 쓴 파일들을 오프라인 캐시에 넣습니다
     let settled = 0
     const settle = () => {
       settled += 1
@@ -309,6 +341,7 @@ export function Planet({
       loader.load(
         patch.url,
         (bitmap) => {
+          // 받는 사이에 지구가 사라졌으면 받은 그림을 바로 닫음(메모리 누수 방지)
           if (cancelled) {
             bitmap.close()
             return
@@ -319,15 +352,18 @@ export function Planet({
           texture.needsUpdate = true
           loaded.push({ texture, bitmap })
           material.uniforms[`uDetail${i}`].value = texture
+          // 줄 앞의 세미콜론: 이 프로젝트는 세미콜론을 쓰지 않는데, 줄이 괄호로 시작하면 윗줄과 이어진 식으로 읽히므로 앞에 하나 붙입니다
           ;(material.uniforms.uDetailOn.value as number[])[i] = 1
-          // 그리기를 쉬는 중(frameloop="demand")에도 바로 보이게
+          // 지금은 그리기를 쉬는 중일 수 있으므로(필요할 때만 그리기) 다시 그리기를 요청해 패치가 바로 보이게 합니다
           invalidate()
           settle()
         },
+        // loader.load(주소, 성공 콜백, 진행 콜백, 실패 콜백). 실패해도 settle을 불러 수를 맞춥니다
         undefined,
         settle,
       )
     })
+    // 정리: 패치를 끄고, 받은 텍스처와 그림을 닫음
     return () => {
       cancelled = true
       DETAIL_PATCHES.forEach((_, i) => {
@@ -343,11 +379,13 @@ export function Planet({
 
   return (
     <group ref={rootRef} visible={compiled}>
-      {/* 태양 방향 (구조물 조명·우주 차양 위치 기준) */}
+      {/* 태양 방향을 나타내는 빈 그룹. 다른 층(구조물 조명, 우주 차양막의 위치)이 이름("sun-light")으로 찾아 씁니다 */}
       <group ref={sunRef} name="sun-light" />
       <SunLight anchor={sunRef} />
+      {/* 지표. 구(반지름 1, 가로 128·세로 64칸)에 지구 셰이더를 입힙니다 */}
       <mesh
         name="earth"
+        // 클릭한 지점을 부모에게 알림. event.delta는 누른 곳과 뗀 곳의 거리(픽셀): 4픽셀 넘게 움직였으면 클릭이 아니라 끌기(돌리기)로 봅니다
         onClick={(event: ThreeEvent<MouseEvent>) => {
           if (event.delta > 4) return
           const { x, y, z } = event.point
@@ -362,6 +400,10 @@ export function Planet({
           uniforms={earthUniforms}
         />
       </mesh>
+      {/*
+        구름: 지표보다 1.2% 큰 구. raycast를 꺼서 클릭이 구름을 지나 지표에 닿게 합니다.
+        depthWrite={false}: 반투명한 것은 깊이를 기록하지 않아야 뒤의 물체가 가려지지 않습니다
+      */}
       {showClouds ? (
         <mesh scale={1.012} raycast={() => null}>
           <sphereGeometry args={[1, 96, 48]} />
@@ -375,6 +417,7 @@ export function Planet({
           />
         </mesh>
       ) : null}
+      {/* 대기: 9% 큰 구의 "안쪽 면"만 그리고(BackSide) 빛을 더하는 방식(AdditiveBlending)으로 섞어 가장자리에 푸른 테두리를 만듭니다 */}
       <mesh scale={1.09} raycast={() => null}>
         <sphereGeometry args={[1, 64, 32]} />
         <shaderMaterial
@@ -392,7 +435,10 @@ export function Planet({
   )
 }
 
-/** 구조물(표준 재질)을 비추는 태양광. 태양 방향 그룹을 따라갑니다 */
+/**
+ * 구조물 모형(표준 재질)을 비추는 조명. 태양 방향 그룹을 매 프레임 따라갑니다.
+ * 지구는 셰이더가 직접 낮밤을 계산하지만, 구조물 모형은 three.js의 표준 재질이라 진짜 조명이 필요합니다
+ */
 function SunLight({ anchor }: { anchor: RefObject<Group | null> }) {
   const ref = useRef<DirectionalLight>(null)
   useFrame(() => {

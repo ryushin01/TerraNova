@@ -1,3 +1,5 @@
+// 고른 지점의 정보 카드입니다: 종류, 이름, 설명, 종류별 수치, 그곳에 지은 구조물.
+
 import { getSite } from '../../model/site/data'
 import { structureName } from '../../model/structure/catalog'
 import { nameList, regionName, siteName, siteNote } from '../../model/text'
@@ -8,7 +10,7 @@ import { useT } from '../i18n'
 import { decimalYearToDate } from '@/shared/lib'
 import { Button } from '@/shared/ui'
 
-/** 선택한 지점의 정보와 그곳에 지은 구조물 */
+/** 지점 정보 카드. 고른 지점이 없으면 아무것도 그리지 않습니다 */
 export function SiteInfoCard() {
   const { t, locale } = useT()
   const selectedSiteId = useWorldSampled((s) => s.selectedSiteId)
@@ -18,6 +20,7 @@ export function SiteInfoCard() {
   const droughts = useWorldSampled((s) => s.droughts)
   const select = useWorldSampled((s) => s.select)
 
+  // 고른 지점을 찾음. 없으면 여기서 끝(이 아래의 코드는 site가 있다고 믿고 쓸 수 있음)
   const site = selectedSiteId ? getSite(selectedSiteId) : undefined
   if (!site) return null
 
@@ -64,6 +67,7 @@ export function SiteInfoCard() {
       break
   }
   const note = siteNote(site, locale)
+  // 이 지점에 지은 구조물들
   const here = structures.filter((s) => s.siteId === site.id)
 
   return (

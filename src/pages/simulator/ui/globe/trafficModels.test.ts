@@ -1,3 +1,7 @@
+// trafficModels.ts의 테스트입니다. 검사하는 주제: 대형 항공기 모형.
+// 읽는 법: describe는 묶음, it은 검사 하나입니다. it의 제목이 곧 "지켜야 할 동작"을 적은 문장이라, 제목만 훑어도 이 코드가 무엇을 약속하는지 알 수 있습니다.
+// describe·it·expect·vi는 가져오지 않고 씁니다(vitest.config.ts의 globals: true).
+
 import type { BufferGeometry } from 'three'
 import { buildModel } from './trafficModels'
 import type { ModelKind } from './trafficModels'

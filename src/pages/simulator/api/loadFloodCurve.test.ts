@@ -1,3 +1,9 @@
+// loadFloodCurve.ts의 테스트입니다. 검사하는 주제: loadFloodCurve.
+// 읽는 법: describe는 묶음, it은 검사 하나입니다. it의 제목이 곧 "지켜야 할 동작"을 적은 문장이라, 제목만 훑어도 이 코드가 무엇을 약속하는지 알 수 있습니다.
+// describe·it·expect·vi는 가져오지 않고 씁니다(vitest.config.ts의 globals: true).
+// 전역 가짜(vi.stubGlobal): fetch·navigator 같은 브라우저 전역을 테스트용 가짜로 바꿉니다. 끝나면 vi.unstubAllGlobals로 되돌립니다.
+// 가짜 함수(vi.fn): 콜백 자리에 넣어 불린 횟수와 인자를 확인합니다.
+
 import { LAND_GRID_SIZE, TEXTURES } from '@/shared/config'
 import { loadFloodCurve } from './loadFloodCurve'
 

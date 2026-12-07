@@ -1,4 +1,7 @@
 //  @ts-check
+// ESLint 설정입니다(코드의 실수와 규칙 위반을 찾아 주는 도구).
+// 기본은 TanStack의 설정이고, React 훅 규칙(react-hooks)과 접근성 규칙(jsx-a11y)을 더했습니다.
+// 맨 위의 @ts-check는 이 자바스크립트 파일도 타입 검사를 받게 하는 표시입니다.
 import { tanstackConfig } from '@tanstack/eslint-config'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import reactHooks from 'eslint-plugin-react-hooks'

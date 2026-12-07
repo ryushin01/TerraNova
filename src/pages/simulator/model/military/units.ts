@@ -1,12 +1,12 @@
+// 전투기·함선의 종류와, 지구 위를 도는 훈련 편대·함대의 자료입니다.
+// 기종은 실루엣 계열(일반 유형)로만 나누고, 길이·속도는 공개된 대표값입니다.
+// 훈련 공역과 경로는 가상이며 실제 작전·배치와 관계없습니다.
+
 import type { LatLon } from '@/shared/lib'
 import type { Text } from '../text'
 import type { FleetFormation, FleetRole, FlightFormation } from './formation'
 
-/**
- * 전투기·함선 종류와 훈련 편대·함대. 기종은 실루엣 계열(일반 유형)로 나누고, 길이·속도는 공개된 대표값입니다.
- * 훈련 공역·경로는 가상이며 실제 작전·배치와 관계없습니다.
- */
-
+/** 항공기의 유형: 4세대 대형·경량 전투기, 4.5세대, 5세대(스텔스), 훈련기, 조기경보기, 공중급유기, 스텔스 폭격기, 헬기 */
 export type AircraftType =
   | 'gen4-heavy'
   | 'gen4-light'
@@ -18,6 +18,7 @@ export type AircraftType =
   | 'stealth-bomber'
   | 'helicopter'
 
+/** 항공기 유형의 명세 */
 export interface AircraftSpec {
   name: Text
   /** 같은 실루엣 계열의 실제 기종 */
@@ -27,6 +28,7 @@ export interface AircraftSpec {
   features: Text
 }
 
+/** 항공기 유형별 명세 표 */
 export const AIRCRAFT: Record<AircraftType, AircraftSpec> = {
   'gen4-heavy': {
     name: {
@@ -123,9 +125,11 @@ export const AIRCRAFT: Record<AircraftType, AircraftSpec> = {
   },
 }
 
+/** 함선의 유형: 항공모함, 전함, 순양함, 구축함, 호위함, 잠수함 */
 export type ShipClass =
   'carrier' | 'battleship' | 'cruiser' | 'destroyer' | 'frigate' | 'submarine'
 
+/** 함선 유형의 명세 */
 export interface ShipSpec {
   name: Text
   family: string
@@ -133,6 +137,7 @@ export interface ShipSpec {
   features: Text
 }
 
+/** 함선 유형별 명세 표 */
 export const SHIPS: Record<ShipClass, ShipSpec> = {
   carrier: {
     name: { ko: '항공모함', en: 'Aircraft carrier' },
@@ -190,7 +195,7 @@ export const SHIPS: Record<ShipClass, ShipSpec> = {
   },
 }
 
-/** 훈련 경로: 훈련 공역 가운데를 중심으로 한 경주로(직선 둘·반원 둘) */
+/** 훈련 경로: 훈련 공역의 가운데를 중심으로 한 경주로(직선 둘과 반원 둘) */
 export interface Racetrack {
   center: LatLon
   /** 직선 구간 방향 (도, 북쪽에서 시계 방향) */
@@ -201,7 +206,7 @@ export interface Racetrack {
   turnKm: number
 }
 
-/** 편대 공통 (상시 편대·훈련 장면 편대) */
+/** 편대의 공통 정보(상시 편대와 훈련 장면 편대가 함께 씀) */
 export interface FlightBase {
   id: string
   name: Text
@@ -214,16 +219,19 @@ export interface FlightBase {
   track: Racetrack
 }
 
+/** 상시 편대: 공통 정보에 "바꿔 가며 익히는 대형 목록"을 더한 것(extends로 물려받음) */
 export interface Flight extends FlightBase {
   /** 바꿔 가며 익히는 대형 */
   drill: FlightFormation[]
 }
 
+/** 함대의 배 한 척: 유형과 진형 안의 역할 */
 export interface FleetShip {
   ship: ShipClass
   role: FleetRole
 }
 
+/** 함대 */
 export interface Fleet {
   id: string
   name: Text
@@ -236,8 +244,10 @@ export interface Fleet {
   drill: FleetFormation[]
 }
 
+/** 같은 유형 네 대(4기 편대)를 만드는 줄임 함수 */
 const four = (type: AircraftType): AircraftType[] => [type, type, type, type]
 
+/** 상시 편대 목록 */
 export const FLIGHTS: Flight[] = [
   {
     id: 'flight-gen5',
@@ -325,6 +335,7 @@ export const FLIGHTS: Flight[] = [
   },
 ]
 
+/** 상시 함대 목록 */
 export const FLEETS: Fleet[] = [
   {
     id: 'fleet-csg',

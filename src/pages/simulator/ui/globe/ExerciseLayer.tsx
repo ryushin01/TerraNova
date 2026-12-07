@@ -1,3 +1,10 @@
+// 훈련 장면(대한민국 상공 편대 비행, 태평양 연합 훈련)을 지구 위에 그리는 층입니다.
+// 계산(대형, 재해 조건, 헬기 단계)은 model/military/exercise.ts가 하고, 이 파일은 그 결과를 인스턴스 메시의 행렬로 옮깁니다.
+// 운항·위성 층과 같은 재질·같은 방식이며, 더해진 것은 세 가지입니다.
+// - LOD: 카메라가 멀면 단순한 모형으로 바꿔 그립니다(가까이용·멀리용 메시 한 쌍).
+// - 연막: 곡예 비행 편대가 지나온 자리에 남는 선과 연기 점
+// - 함재 헬기: 갑판에서 떠 정찰하고 돌아옴(회전날개가 돎)
+
 import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import {
@@ -56,33 +63,35 @@ import {
   buildShip,
 } from './militaryModels'
 
-/** 카메라가 이보다 멀면(지구 반지름 1 기준) 단순 모형으로 그리고 연막을 줄임 */
+/** 카메라가 이보다 멀면(지구 반지름 1 기준) 단순 모형으로 그리고 연막을 줄입니다 */
 export const LOD_DISTANCE = 4.6
-/** 연막: 기체마다 지난 자리 점 수와 간격(화면 초) */
+/** 연막: 기체마다 지나온 자리의 점 수(넓은 화면·작은 화면)와 점 사이 간격(화면 초). 그 아래는 연막 색 */
 const SMOKE = { points: 14, compactPoints: 8, step: 0.45 }
 const SMOKE_COLOR: Vec3 = [0.95, 0.97, 1]
-/** 운항 조건을 다시 보는 간격 (ms) */
+/** 재해 조건을 다시 계산하는 간격(ms). 계산이 무거워 매 프레임 하지 않습니다 */
 const CHECK_MS = 250
-/** 비행 중단·재개 때 사라지고 나타나는 시간, 훈련 공역을 옮기는 시간 (실제 초) */
+/** 비행 중단·재개 때 사라지고 나타나는 시간(초)과, 훈련 공역을 옮기는 데 걸리는 시간(초) */
 const FADE_S = 1.5
 const SHIFT_S = 2
-/** 헬기: 비행 고도(갑판 위, 지구 반지름 1 기준), 크기, 회전날개 속도(라디안/화면 초) */
+/** 헬기: 비행 고도(갑판 위, 지구 반지름 1 기준), 날 때의 크기 배율, 회전날개가 도는 속도(라디안/화면 초) */
 const HELO_HEIGHT = 0.006
 const HELO_FLY_SCALE = 0.5
 const ROTOR_RATE = 18
 
-/** 카메라 거리 → 크기 배율 (운항·위성 모형과 같은 식) */
+/** 카메라 거리 → 크기 배율(운항·위성 모형과 같은 식) */
 const zoomScale = (distance: number) =>
   Math.min(1.6, Math.max(0.45, (distance - 1) / 2.7))
 
+/** 개체 하나의 자리: 가까이용·멀리용 인스턴스 메시와 그 안의 칸 번호 */
 interface Slot {
   near: InstancedMesh
   far: InstancedMesh | null
   index: number
 }
 
+/** 그리는 데 필요한 three.js 객체를 모두 만듭니다(작은 화면이면 수를 줄인 목록으로) */
 function createAssets(roster: Roster, compact: boolean) {
-  // 운항·위성 모형과 같은 설정이라 셰이더를 새로 컴파일하지 않음
+  // 운항·위성 모형과 같은 설정의 재질이라 셰이더를 새로 컴파일하지 않습니다
   const material = new MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.6,
@@ -149,7 +158,7 @@ function createAssets(roster: Roster, compact: boolean) {
     heloCount > 0 ? instanced(buildRotor(), heloCount, 'exercise-rotor') : null
   if (rotor) nearMeshes.push(rotor)
 
-  // 연막: 머리는 진하고 끝으로 갈수록 투명한 선(운항 꼬리와 같은 셰이더)과 연기 덩어리 점
+  // 연막: 머리는 진하고 끝으로 갈수록 투명한 선(운항 꼬리와 같은 셰이더)과, 연기 덩어리처럼 보이는 점
   const smokePoints = compact ? SMOKE.compactPoints : SMOKE.points
   const smokers = roster.flights
     .filter((r) => r.flight.smoke)
@@ -189,7 +198,7 @@ function createAssets(roster: Roster, compact: boolean) {
     new BufferAttribute(puffColors, 4).setUsage(DynamicDrawUsage),
   )
   puffGeometry.setDrawRange(0, 0)
-  // 밤 불빛 점과 같은 설정(크기만 다름)이라 셰이더를 새로 만들지 않음
+  // 연기 점은 밤 불빛 점과 같은 설정(크기만 다름)이라 셰이더를 새로 만들지 않습니다
   const puffMaterial = new PointsMaterial({
     size: 5,
     sizeAttenuation: false,
@@ -232,8 +241,10 @@ function createAssets(roster: Roster, compact: boolean) {
   }
 }
 
+/** [0, 0, 0] 벡터 하나를 만듭니다 */
 const vec = (): Vec3 => [0, 0, 0]
 
+// place가 쓰는 임시 행렬·벡터
 const matrix = new Matrix4()
 const spare = new Vector3()
 const xAxis = new Vector3()
@@ -241,7 +252,7 @@ const yAxis = new Vector3()
 const zAxis = new Vector3()
 const sized = new Vector3()
 
-/** 자세 → 행렬 (앞쪽 +Z, 위쪽 +Y). spin은 위쪽 축 둘레로 더 돌림(회전날개) */
+/** 자세 → 변환 행렬(앞쪽 +Z, 위쪽 +Y). spin을 주면 위쪽 축 둘레로 더 돌립니다(헬기의 회전날개) */
 function place(
   mesh: InstancedMesh,
   index: number,
@@ -268,11 +279,12 @@ function place(
   mesh.setMatrixAt(index, matrix)
 }
 
+/** 자세를 그 자리의 메시에 써 넣습니다. 멀리 보기(far)면 단순 모형 쪽에 쓰고 자세한 모형 쪽은 숨깁니다(반대도 마찬가지) */
 function placeSlot(slot: Slot, pose: Pose, size: number, far: boolean) {
   place(far && slot.far ? slot.far : slot.near, slot.index, pose, size)
 }
 
-/** 자세 전체를 같은 회전으로 옮김 (태풍 우회) */
+/** 자세 전체(위치·위쪽·진행 방향)를 같은 회전으로 옮깁니다(태풍을 피해 장면을 옮길 때) */
 function rotatePose(pose: Pose, shift: { axis: Vec3; angle: number }) {
   if (shift.angle === 0) return
   rotate(pose.position, shift)
@@ -280,11 +292,16 @@ function rotatePose(pose: Pose, shift: { axis: Vec3; angle: number }) {
   rotate(pose.forward, shift)
 }
 
+/** 훈련 장면의 원래 가운데(단위 벡터) */
 const BASE_CENTER: Record<ExerciseId, Vec3> = {
   korea: latLonToVector3(EXERCISES.korea.center),
   pacific: latLonToVector3(EXERCISES.pacific.center),
 }
 
+/**
+ * 프레임 사이에 이어 가는 상태: 지난 시각, 다음에 조건을 볼 시각, 지금 조건, 편대마다 보이는 정도, 헬기 상태, 장면의 지금 가운데.
+ * React 상태가 아니라 그냥 객체로 두고 매 프레임 직접 고칩니다
+ */
 interface LiveState {
   lastT: number
   checkAt: number
@@ -294,6 +311,7 @@ interface LiveState {
   center: Record<ExerciseId, Vec3>
 }
 
+/** 이어 가는 상태의 처음 값 */
 function createLive(roster: Roster): LiveState {
   return {
     lastT: militaryClock.t,
@@ -310,7 +328,7 @@ function createLive(roster: Roster): LiveState {
   }
 }
 
-/** 지금 훈련 조건 (운항과 같은 재해 구역, 시뮬레이션 시각의 낮밤) */
+/** 지금의 훈련 조건을 계산합니다(운항과 같은 재해 구역, 시뮬레이션 시각의 낮밤) */
 function currentConditions(nowMs: number) {
   const world = useWorld.getState()
   return exerciseConditions(
@@ -319,6 +337,7 @@ function currentConditions(nowMs: number) {
   )
 }
 
+// 벡터 도우미: 내적, 외적, 정규화
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const cross = (a: Vec3, b: Vec3, out: Vec3): Vec3 => {
   const x = a[1] * b[2] - a[2] * b[1]
@@ -337,11 +356,9 @@ function normalize(v: Vec3): Vec3 {
   return v
 }
 
-/**
- * 훈련 장면(대한민국 상공 편대 비행·태평양 연합 훈련). 계산은 model/military/exercise이고,
- * 종류마다 인스턴스 메시 하나(가까이용·멀리용 한 쌍)로 그립니다. 작은 화면은 기체 수와 연막을 줄입니다.
- */
+/** 훈련 장면 층. 종류마다 인스턴스 메시 한 쌍(가까이용·멀리용)으로 그리고, 작은 화면에서는 기체 수와 연막을 줄입니다 */
 export function ExerciseLayer({ reducedMotion }: { reducedMotion: boolean }) {
+  // 캔버스의 폭으로 작은 화면인지 판단(폭이 0이면 아직 크기를 모르는 것이라 넓은 화면으로 봄)
   const width = useThree((s) => s.size.width)
   const compact = width > 0 && width < EXERCISE_COMPACT_WIDTH
   const roster = exerciseRoster(compact)
@@ -350,6 +367,7 @@ export function ExerciseLayer({ reducedMotion }: { reducedMotion: boolean }) {
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => invalidate(), [invalidate])
 
+  // 이어 가는 상태와 계산용 임시 값들은 처음 한 번만 만듭니다
   const live = useMemo(() => createLive(roster), [roster])
   const scratch = useMemo(
     () => ({
@@ -366,12 +384,15 @@ export function ExerciseLayer({ reducedMotion }: { reducedMotion: boolean }) {
     [],
   )
 
+  // 매 프레임
   useFrame(({ camera }, delta) => {
     const state = live
     const t = militaryClock.t
+    // 지난 프레임 뒤 흐른 화면 시간. 시계는 위성·군사 층(MilitaryLayer)이 진행시키고 여기서는 읽기만 합니다
     const dt = Math.max(0, Math.min(0.2, t - state.lastT))
     state.lastT = t
     const nowMs = performance.now()
+    // 재해 조건은 0.25초마다만 다시 계산
     if (!state.conditions || nowMs >= state.checkAt) {
       state.conditions = currentConditions(nowMs)
       state.checkAt = nowMs + CHECK_MS
@@ -381,10 +402,12 @@ export function ExerciseLayer({ reducedMotion }: { reducedMotion: boolean }) {
     const distance = camera.position.length()
     const zoom = zoomScale(distance)
     const far = distance > LOD_DISTANCE
-    // 동작 줄이기면 사라지기·옮기기도 바로
+    // 동작 줄이기면 서서히 사라지거나 옮겨 가지 않고 바로 바뀝니다
     const fade = reducedMotion ? 1 : Math.min(1, delta / FADE_S)
     const ease = reducedMotion ? 1 : 1 - Math.exp(-delta / SHIFT_S)
 
+    // 장면의 가운데를 목표(태풍을 피한 자리 또는 원래 자리)로 조금씩 옮기고, "원래 자리 → 지금 자리"의 회전을 구해 둡니다.
+    // 이 회전을 장면의 모든 자세에 똑같이 적용하면 장면 전체가 통째로 옮겨집니다
     for (const id of EXERCISE_IDS) {
       const target = conditions[id].shift
         ? latLonToVector3(conditions[id].shift)
@@ -406,6 +429,7 @@ export function ExerciseLayer({ reducedMotion }: { reducedMotion: boolean }) {
     roster.flights.forEach((r, g) => {
       const { flight, group, aircraft } = r
       const on = exercises[flight.exercise] && layers.flights
+      // 날 수 없는 까닭이 있으면(화산재, 태양 폭풍, 밤, 태풍) 서서히 사라지고, 풀리면 서서히 나타납니다
       const hold = flightHold(flight, conditions[flight.exercise])
       const goal = on && !hold ? 1 : 0
       const v = state.visible[g]
@@ -421,7 +445,7 @@ export function ExerciseLayer({ reducedMotion }: { reducedMotion: boolean }) {
         placeSlot(assets.airSlots[a + k], poses[k], size, far)
       }
       if (flight.smoke && vis > 0) {
-        // 결정적인 움직임이라 지난 자리를 다시 계산해 연막을 그림
+        // 연막: 움직임이 "시각만으로 정해지는" 계산이라, 지나온 자리를 저장해 두지 않고 과거 시각으로 다시 계산해 그립니다
         for (let s = 0; s < smokeLength; s++) {
           groupPoses(group, t - s * SMOKE.step, history)
           for (let k = 0; k < n; k++) {
@@ -508,7 +532,7 @@ export function ExerciseLayer({ reducedMotion }: { reducedMotion: boolean }) {
         const up = carrier.up
         const forward = carrier.forward
         const right = cross(forward, up, scratch.right)
-        // 갑판 뒤쪽 헬기 자리 (모형 길이 1 기준 뒤로 0.28)
+        // 갑판 뒤쪽의 헬기 자리(모형 길이 1 기준으로 뒤로 0.28)
         const deck = scratch.deck
         for (let i = 0; i < 3; i++)
           deck[i] = up[i] - forward[i] * carrierSize * 0.28

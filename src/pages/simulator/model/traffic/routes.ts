@@ -1,17 +1,16 @@
+// 항공 노선과 바닷길의 자료입니다.
+// 실제 비행기·배의 실시간 위치(ADS-B·AIS)는 쓰지 않습니다. 실제 노선과 바닷길을 본뜬 가상의 운항입니다(외부 API를 부르지 않으려고).
+// 바닷길의 꼭짓점이 정말 바다 위인지는 침수 계산용 육지 격자로 테스트합니다(routes.test.ts).
+
 import type { LatLon } from '@/shared/lib'
 
-/**
- * 항공·선박 운항 데이터. 실시간 위치(ADS-B·AIS)는 쓰지 않고 실제 노선·바닷길을 본뜬 가상 운항입니다.
- * 바닷길 꼭짓점은 침수 계산용 육지 격자(512×256)로 바다 위인지 테스트합니다.
- */
-
-/** 기체: 보통 여객기, 초대형 여객기(A380급), 대형 화물기(747 화물기급), 초대형 수송기(An-225·An-124급) */
+/** 기체 종류: 보통 여객기, 초대형 여객기(2층 대형기급), 대형 화물기, 초대형 수송기 */
 export type Airframe = 'airliner' | 'superjumbo' | 'freighter' | 'heavylift'
 
-/** 화물만 싣는 기체 (요약에서 화물기로 셈) */
+/** 화물만 싣는 기체. 요약에서 "화물기"로 따로 셉니다 */
 export const CARGO_AIRFRAMES: readonly Airframe[] = ['freighter', 'heavylift']
 
-/** 항공 노선: 두 도시를 대권으로 잇고, planes대가 번갈아 반대쪽에서 출발 */
+/** 항공 노선: 두 도시를 대권으로 잇고, planes대의 비행기가 번갈아 반대쪽에서 출발합니다 */
 export interface FlightRoute {
   id: string
   from: string
@@ -21,12 +20,14 @@ export interface FlightRoute {
   aircraft?: Airframe
 }
 
+/** 노선의 기체 종류(적지 않았으면 보통 여객기) */
 export const airframeOf = (route: FlightRoute): Airframe =>
   route.aircraft ?? 'airliner'
 
+/** 배의 종류: 크루즈선, 컨테이너선, 항공모함 */
 export type ShipKind = 'cruise' | 'container' | 'carrier'
 
-/** 바닷길: 꼭짓점 사이를 대권으로 잇는 꺾은선. loop가 아니면 끝에서 돌아옴 */
+/** 바닷길: 꼭짓점 사이를 대권으로 잇는 꺾은선. 고리(loop)가 아니면 끝에서 되돌아옵니다 */
 export interface SeaLane {
   id: string
   kind: ShipKind
@@ -37,6 +38,7 @@ export interface SeaLane {
   ships: number
 }
 
+/** 항공 노선 목록. id는 공항 코드 두 개를 이은 이름입니다(icn-lax = 인천-로스앤젤레스) */
 export const FLIGHT_ROUTES: FlightRoute[] = [
   { id: 'icn-lax', from: 'seoul-incheon', to: 'los-angeles', planes: 2 },
   { id: 'icn-jfk', from: 'seoul-incheon', to: 'new-york', planes: 2 },
@@ -91,6 +93,7 @@ export const FLIGHT_ROUTES: FlightRoute[] = [
   },
 ]
 
+/** 바닷길 목록 */
 export const SEA_LANES: SeaLane[] = [
   {
     // 마이애미 → 플로리다 해협 → 유카탄 해협 → 코수멜 → 그랜드케이맨 → 자메이카
@@ -238,8 +241,8 @@ export const SEA_LANES: SeaLane[] = [
   },
 ]
 
-/** 항공모함마다 위를 도는 전투기 수 */
+/** 항공모함마다 그 위를 도는 전투기 수 */
 export const FIGHTERS_PER_CARRIER = 2
 
-/** 우주왕복선 발사장 (케네디 우주 센터) */
+/** 우주왕복선 발사장의 위치(미국 플로리다의 우주 센터) */
 export const LAUNCH_SITE: LatLon = { lat: 28.57, lon: -80.65 }

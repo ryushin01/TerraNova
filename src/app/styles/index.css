@@ -1,3 +1,8 @@
+/*
+ * 전역 스타일입니다. Tailwind CSS 4는 이 파일의 @theme에 적은 값(색, 글꼴, 모서리)으로 유틸리티 클래스를 만듭니다.
+ * 예: --color-accent를 정하면 text-accent, bg-accent, border-accent 같은 클래스를 쓸 수 있습니다.
+ * 디자인 토큰(색·글꼴 같은 디자인의 기본 값)을 한곳에 두는 자리이며, 자세한 설명은 docs/DESIGN_SYSTEM.md에 있습니다.
+ */
 @import 'tailwindcss';
 @import '@fontsource-variable/epilogue/wght.css';
 

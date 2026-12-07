@@ -1,3 +1,18 @@
+// 지구·구름·대기를 그리는 셰이더(GLSL)입니다.
+//
+// 셰이더란: GPU에서 도는 작은 프로그램. 두 종류가 짝을 이룹니다.
+// - 버텍스 셰이더: 도형의 꼭짓점마다 한 번 돌아 "화면의 어디에 찍힐지"를 정합니다.
+// - 프래그먼트 셰이더: 화면의 픽셀마다 한 번 돌아 "무슨 색일지"를 정합니다. 지구의 모든 표현(낮밤, 침수, 눈, 화산재 등)이 여기서 만들어집니다.
+// 값을 넘기는 통로:
+// - uniform: 자바스크립트가 프레임마다 넣어 주는 값(태양 방향 uSun, 해수면 uSeaLevel 등). 모든 픽셀이 같은 값을 봅니다.
+// - varying: 버텍스 셰이더가 계산해 프래그먼트 셰이더로 넘기는 값(픽셀마다 부드럽게 이어짐). 예: vUv(텍스처 좌표), vNormalW(표면의 바깥 방향)
+// - sampler2D: 텍스처(그림). texture2D(그림, 좌표)로 색을 읽습니다.
+//
+// 이 파일의 문자열은 그대로 GPU로 가는 프로그램입니다. 백틱 앞의 glsl 표시는 편집기가 문법 색을 입히게 하는 꼬리표일 뿐입니다.
+// ${MAX_WAVES}처럼 자바스크립트 값을 끼워 넣어, 배열 길이가 모델(model/planet.ts)과 반드시 같게 합니다.
+// 주의: 템플릿 문자열 "안"에 쓴 한글은 주석이라도 코드(문자열)의 일부라 번들에 실리고 화면 글꼴 수집에도 들어갑니다.
+// 그래서 긴 설명은 문자열 밖의 자바스크립트 주석에 씁니다.
+
 import {
   MAX_ASHES,
   MAX_DROUGHTS,
@@ -7,20 +22,21 @@ import {
 } from '../model/planet'
 import { DETAIL_PATCHES } from '@/shared/config'
 
-/**
- * 고해상도 고도 패치마다 샘플러 하나 (GLSL ES 3.0은 샘플러 배열을 반복문 변수로 고를 수 없음).
- * 셰이더의 withDetail은 패치 밖 픽셀이면 텍스처를 읽지 않고 돌아가고, 분기 안에서도 밉맵을 맞게
- * 고르도록 미분(dFdx·dFdy)을 분기 밖에서 구해 textureGrad로 읽음.
- * 템플릿 문자열 안의 한글은 화면 글꼴(pnpm fonts)에 들어가므로 셰이더 설명은 여기(JS 주석)에 씀
- */
+// 고해상도 고도 패치마다 텍스처 입력(샘플러)을 하나씩 선언하는 GLSL 줄을 만들어 냅니다(uDetail0, uDetail1, …).
+// 배열 하나로 선언하지 않는 까닭: GLSL ES 3.0은 샘플러 배열을 반복문 변수로 고를 수 없습니다. 그래서 패치 수만큼 줄을 찍어 냅니다
 const detailSamplers = DETAIL_PATCHES.map(
   (_, i) => `uniform sampler2D uDetail${i};`,
 ).join('\n')
+// 패치마다 withDetail을 한 번씩 부르는 GLSL 줄을 만들어 냅니다.
+// withDetail은 패치 밖 픽셀이면 텍스처를 읽지 않고 바로 돌아갑니다(대부분의 픽셀은 어느 패치에도 없으므로 비용이 거의 없음).
+// 분기 안에서 텍스처를 읽으면 GPU가 "얼마나 축소된 그림을 쓸지"(밉맵)를 잘못 고를 수 있어,
+// 필요한 변화율(dFdx·dFdy)을 분기 밖에서 미리 구해 textureGrad로 읽습니다
 const applyDetails = DETAIL_PATCHES.map(
   (_, i) =>
     `  hLow = withDetail(hLow, uDetail${i}, uDetailRect[${i}], uDetailOn[${i}], uvDx, uvDy);`,
 ).join('\n')
 
+/** 지구의 버텍스 셰이더: 꼭짓점마다 텍스처 좌표, 구 위의 방향, 바깥 방향(법선), 카메라를 보는 방향을 계산해 넘기고 화면 위치를 정합니다 */
 export const earthVertex = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vPos;
@@ -37,6 +53,15 @@ void main() {
 }
 `
 
+/**
+ * 지구의 프래그먼트 셰이더: 픽셀 하나의 색을 정합니다. 대략 이 순서로 겹쳐 그립니다.
+ * 1) 지표 색(낮의 지구 사진)에서 시작 → 건조화·가뭄으로 초록을 누렇게
+ * 2) 눈(계절 적설선과 고도), 해수면 상승으로 잠긴 땅(고도 텍스처와 고해상도 패치로 판정), 해빙
+ * 3) 화산재 구름, 산불(탄 자리·불씨·연기)
+ * 4) 빛: 태양 방향으로 낮과 밤을 나누고, 경계의 붉은 빛, 밤의 도시 불빛(잠긴 곳과 화산재 아래는 꺼짐)
+ * 5) 태양 폭풍 오로라(지자기 극을 둘러싼 띠, 밤에만), 쓰나미 파면, 대기 가장자리의 푸른 빛
+ * 경계를 자연스럽게 하려고 곳곳에 노이즈(무작위 무늬)를 섞습니다
+ */
 export const earthFragment = /* glsl */ `
 #define MAX_WAVES ${MAX_WAVES}
 #define MAX_ASHES ${MAX_ASHES}
@@ -251,6 +276,10 @@ ${applyDetails}
 }
 `
 
+/**
+ * 구름의 프래그먼트 셰이더: 구름 텍스처를 흐르게 하고(uOffset), 구름 양(uCover)에 따라 짙기를 바꾸고,
+ * 열대 저기압 자리에는 소용돌이 구름을 그립니다(북반구와 남반구는 도는 방향이 반대)
+ */
 export const cloudFragment = /* glsl */ `
 #define MAX_STORMS ${MAX_STORMS}
 
@@ -304,6 +333,7 @@ void main() {
 }
 `
 
+/** 대기의 버텍스 셰이더: 지구보다 살짝 큰 구에 쓰며, 법선과 카메라 방향만 넘깁니다 */
 export const atmosphereVertex = /* glsl */ `
 varying vec3 vNormalW;
 varying vec3 vViewDir;
@@ -315,6 +345,7 @@ void main() {
 }
 `
 
+/** 대기의 프래그먼트 셰이더: 가장자리로 갈수록(표면이 카메라를 비스듬히 볼수록) 밝아지는 푸른 테두리를 그립니다. 낮 쪽이 더 밝습니다 */
 export const atmosphereFragment = /* glsl */ `
 uniform vec3 uSun;
 varying vec3 vNormalW;

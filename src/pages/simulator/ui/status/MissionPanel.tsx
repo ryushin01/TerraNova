@@ -1,3 +1,5 @@
+// 미션 영역입니다: 진행 중인 미션의 목표·진행률·예정된 재해를 보여 주거나, 시작할 수 있는 미션 목록을 보여 줍니다.
+
 import { useShallow } from 'zustand/react/shallow'
 import { MISSIONS, MISSION_BY_ID } from '../../model/world/missions'
 import type { Mission } from '../../model/world/missions'
@@ -8,14 +10,18 @@ import { Button } from '@/shared/ui'
 import { useT } from '../i18n'
 import { cn, decimalYearToDate, formatBillions } from '@/shared/lib'
 
+/** 진행 중인(또는 끝난) 미션의 상태 카드 */
 function ActiveMission({ mission }: { mission: Mission }) {
   const { t, pick, locale } = useT()
   const status = useWorldSampled((s) => s.mission?.status ?? 'active')
+  // 이미 일어난 예정 재해의 id. `?? []`가 매번 새 배열을 만들 수 있어 useShallow로 감쌉니다(안 그러면 그릴 때마다 "바뀜"으로 보여 무한히 다시 그림)
   const firedIds = useWorldSampled(useShallow((s) => s.mission?.firedIds ?? []))
   const year = useWorldSampled((s) => s.year)
+  // 목표 대비 지금 상태의 글. 선택자 안에서 계산해 글자(문자열)만 구독하므로, 글이 바뀔 때만 다시 그립니다
   const detail = useWorldSampled((s) => mission.evaluate(s).detail[locale])
   const quitMission = useWorldSampled((s) => s.quitMission)
   const startYear = useWorldSampled((s) => s.history[0]?.year ?? s.year)
+  // 진행률(0~1): 시작한 해부터 끝나는 해까지 가운데 지금 어디인지
   const progress = Math.min(
     1,
     Math.max(0, (year - startYear) / (mission.endYear - startYear)),
@@ -86,11 +92,12 @@ function ActiveMission({ mission }: { mission: Mission }) {
   )
 }
 
-/** 목표가 있는 미션 */
+/** 미션 영역 */
 export function MissionPanel() {
   const { t, pick } = useT()
   const missionId = useWorldSampled((s) => s.mission?.id ?? null)
   const startMission = useWorldSampled((s) => s.startMission)
+  // 진행 중인 미션의 정의(없으면 undefined → 미션 목록을 보여 줌)
   const mission = missionId ? MISSION_BY_ID[missionId] : undefined
 
   return (
