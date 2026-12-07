@@ -9,7 +9,7 @@ import {
   dateToDecimalYear,
   decimalYearToDate,
   northernSeason,
-  seasonLabel,
+  seasonKey,
   subsolarPoint,
 } from './astro'
 
@@ -41,7 +41,7 @@ describe('astro', () => {
     const jan = dateToDecimalYear(new Date(Date.UTC(2026, 0, 15)))
     expect(northernSeason(july)).toBeGreaterThan(0.8)
     expect(northernSeason(jan)).toBeLessThan(-0.8)
-    expect(seasonLabel(july)).toBe('여름')
-    expect(seasonLabel(jan)).toBe('겨울')
+    expect(seasonKey(july)).toBe('summer')
+    expect(seasonKey(jan)).toBe('winter')
   })
 })

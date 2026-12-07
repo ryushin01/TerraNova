@@ -20,6 +20,7 @@ import fontverter from 'fontverter'
 import { Blob, Face } from 'harfbuzzjs'
 import subsetFont from 'subset-font'
 import ts from 'typescript'
+import { stripGlslComments } from './vite-glsl.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (file) => readFile(path.join(ROOT, file), 'utf8')
@@ -86,7 +87,25 @@ async function screenText() {
           false,
           kind,
         )
+        // 셰이더(/* glsl */ 템플릿) 안의 // 주석은 화면에 나오지 않고 빌드가 지우므로(vite-glsl.ts) 빼고 셈.
+        // ${...} 안의 자바스크립트는 GLSL이 아니므로 평소대로 셈
+        const isGlsl = (node) =>
+          text
+            .slice(node.getFullStart(), node.getStart(source))
+            .includes('glsl')
         const visit = (node) => {
+          if (ts.isNoSubstitutionTemplateLiteral(node) && isGlsl(node)) {
+            parts.push(stripGlslComments(node.text))
+            return
+          }
+          if (ts.isTemplateExpression(node) && isGlsl(node)) {
+            parts.push(stripGlslComments(node.head.text))
+            for (const span of node.templateSpans) {
+              visit(span.expression)
+              parts.push(stripGlslComments(span.literal.text))
+            }
+            return
+          }
           if (
             ts.isStringLiteralLike(node) ||
             ts.isTemplateHead(node) ||

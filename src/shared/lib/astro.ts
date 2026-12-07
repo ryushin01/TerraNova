@@ -72,12 +72,3 @@ export function seasonKey(year: number): SeasonKey {
   if (month >= 8 && month <= 10) return 'autumn'
   return 'winter'
 }
-
-/** 계절의 한국어 이름 */
-export function seasonLabel(year: number): string {
-  const month = decimalYearToDate(year).getUTCMonth()
-  if (month >= 2 && month <= 4) return '봄'
-  if (month >= 5 && month <= 7) return '여름'
-  if (month >= 8 && month <= 10) return '가을'
-  return '겨울'
-}

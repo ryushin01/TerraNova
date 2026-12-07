@@ -3,6 +3,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { feedPlugin } from './scripts/vite-feed.ts'
+import { glslMinify } from './scripts/vite-glsl.ts'
 import { serviceWorkerVersion } from './scripts/vite-sw-version.ts'
 
 // GitHub Pages처럼 하위 경로에 올릴 때 BASE_PATH=/TerraNova/ 로 빌드
@@ -32,6 +33,8 @@ export default defineConfig({
       },
     }),
     viteReact(),
+    // 셰이더 문자열(/* glsl */ 템플릿) 안의 설명 주석과 들여쓰기를 지워 3D 묶음을 줄임 (GLSL의 뜻은 그대로)
+    glslMinify(),
     // 오늘의 지구 자료와 변경 기록으로 RSS 피드(feed.xml)를 만들어 사이트에 넣음 (외부 요청 없음)
     feedPlugin(),
     // 배포마다 바뀐 코드·텍스처의 옛 캐시를 지우도록 서비스 워커 캐시 이름에 버전을 넣음

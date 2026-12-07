@@ -154,6 +154,7 @@ export const MESSAGES = {
   'finder.none': ['선택 안 함', 'None'],
   // 탭
   'tabs.label': ['지구 관리 항목', 'Earth control sections'],
+  'tabs.loading': ['불러오는 중…', 'Loading…'],
   'tabs.sea': ['해수면', 'Sea'],
   'tabs.volcano': ['화산', 'Volcano'],
   'tabs.tsunami': ['쓰나미', 'Tsunami'],
