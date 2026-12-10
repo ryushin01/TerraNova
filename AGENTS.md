@@ -63,7 +63,7 @@ pnpm dev   # http://localhost:3000
 - Prettier(`prettier.config.js`): 세미콜론 없음, 작은따옴표, 끝 쉼표 `all`. Markdown도 검사 대상입니다(표 정렬 포함).
 - 화면 문구는 `pages/simulator/ui/messages.ts`에 `[한국어, 영어]` 쌍으로 적고 `useT()`로 씁니다. 사건 기록은 `{ ko, en }`을 함께 만듭니다(`model/text.ts`의 `compose`).
 - 화면 글자를 바꾸면 `pnpm fonts`를 다시 돌립니다(빠지면 `fonts.test.ts` 실패).
-- 주석(1.9.1): 파일 머리에 역할을, 줄마다 "왜"를 신입도 읽을 수 있게 한국어로 적습니다(테스트·스토리는 머리말). 코드를 고치면 주석도 함께 고칩니다. Tailwind 4는 주석·문서의 글자도 클래스 이름으로 읽으므로 주석에 쓰지 않는 클래스 이름을 적지 않고, 메서드 체이닝 줄 사이에는 주석을 넣지 않습니다(Prettier가 코드를 바꿈).
+- 주석(1.9.1): 파일 머리에 역할을, 의미 있는 줄에 "왜"를 신입도 읽을 수 있게 한국어로 적습니다(뻔한 줄 생략, 테스트·스토리·데이터·생성 파일은 머리말만). 기존 주석은 그대로 둡니다(2026-12-08 기준). 코드를 고치면 주석도 함께 고칩니다. Tailwind 4는 주석·문서의 글자도 클래스 이름으로 읽으므로 주석에 쓰지 않는 클래스 이름을 적지 않고, 메서드 체이닝 줄 사이에는 주석을 넣지 않습니다(Prettier가 코드를 바꿈).
 - 접근성(WCAG 2.2·KWCAG 2.2, 기본은 공통 규칙): 3D 지구도 키보드(화살표·`+`/`-`)와 같은 기능의 버튼·"지점으로 이동" 목록으로 쓸 수 있게, 결과·사건 알림은 `role="status"`(3초 안의 사건은 한 번에 묶어 읽음), 탭은 APG 패턴, 슬라이더는 `aria-valuetext`, 상태는 색과 글자를 함께, 동작 줄이기면 자동 회전 끔.
 - 접근성 자동 검사는 axe(Storybook 스토리 테스트·Playwright E2E)와 Lighthouse 접근성 점수입니다. ESLint는 `@tanstack/eslint-config` + React Hooks 규칙 + `eslint-plugin-jsx-a11y` recommended이며, 스크롤 영역(`region`·`group`·`ol`)의 `tabIndex={0}`는 규칙 옵션으로 허용합니다. 지구본 조작 영역의 키 입력은 JSX `onKeyDown` 대신 DOM 이벤트로 받습니다(`GlobeViewport`). CSS는 Stylelint(`.stylelintrc.json`, `stylelint-config-standard`, Tailwind at-rule 허용).
 
