@@ -197,8 +197,13 @@ export function Planet({
       uDroughtAmount: { value: zeros(MAX_DROUGHTS) },
       uAurora: { value: new Vector2(0, 90) },
       uMagPole: { value: MAG_POLE },
+      // 구름 그림자는 구름 층과 같은 텍스처·흐름·양을 써야 모양이 맞음. 켜고 끄기(uCloudShadow)는 useFrame이 매 프레임 넣음
+      uClouds: { value: clouds },
+      uCloudOffset: { value: 0 },
+      uCloudCover: { value: 0.55 },
+      uCloudShadow: { value: 1 },
     }),
-    [albedo, lights, elevation],
+    [albedo, lights, elevation, clouds],
   )
 
   // 구름 셰이더의 입력값
@@ -266,6 +271,10 @@ export function Planet({
         u.uDroughtAmount.value[i] = d?.amount ?? 0
       }
       u.uAurora.value.set(frame.aurora.strength, frame.aurora.lat)
+      u.uCloudOffset.value = frame.cloudOffset
+      u.uCloudCover.value = frame.cloudCover
+      // 구름을 끄면 그림자도 없앰(보이지 않는 구름의 그림자가 남지 않게)
+      u.uCloudShadow.value = showClouds ? 1 : 0
     }
     const cloud = cloudRef.current
     if (cloud) {
@@ -382,7 +391,7 @@ export function Planet({
       {/* 태양 방향을 나타내는 빈 그룹. 다른 층(구조물 조명, 우주 차양막의 위치)이 이름("sun-light")으로 찾아 씁니다 */}
       <group ref={sunRef} name="sun-light" />
       <SunLight anchor={sunRef} />
-      {/* 지표. 구(반지름 1, 가로 128·세로 64칸)에 지구 셰이더를 입힙니다 */}
+      {/* 지표. 구(반지름 1, 가로 128·세로 64칸)에 지구 셰이더를 입힙니다. 256×128로 늘려 봤으나 소프트웨어 WebGL에서 프레임이 눈에 띄게 줄어 그대로 둠 */}
       <mesh
         name="earth"
         // 클릭한 지점을 부모에게 알림. event.delta는 누른 곳과 뗀 곳의 거리(픽셀): 4픽셀 넘게 움직였으면 클릭이 아니라 끌기(돌리기)로 봅니다
