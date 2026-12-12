@@ -151,17 +151,17 @@ float fbm(vec2 p) {
   return noise(p) * 0.55 + noise(p * 2.3) * 0.3 + noise(p * 5.1) * 0.15;
 }
 
-// 고도 텍스처의 이웃 값으로 경사를 구해 표면 방향을 기울임. 멀리서 보면 이웃 간격을 화면 픽셀 크기로 넓혀 밉맵과 맞춤
-vec3 reliefNormal(vec3 n, float lat, vec2 uvDx, vec2 uvDy) {
-  vec2 texel = 1.0 / vec2(textureSize(uElevation, 0));
-  vec2 stepUv = clamp((abs(uvDx) + abs(uvDy)) * 0.5, texel, texel * 8.0);
-  float hE = fullHeight(texture2D(uElevation, vUv + vec2(stepUv.x, 0.0)).g);
-  float hW = fullHeight(texture2D(uElevation, vUv - vec2(stepUv.x, 0.0)).g);
-  float hN = fullHeight(texture2D(uElevation, vUv + vec2(0.0, stepUv.y)).g);
-  float hS = fullHeight(texture2D(uElevation, vUv - vec2(0.0, stepUv.y)).g);
-  float dE = 6.2832 * max(cos(radians(lat)), 0.05) * stepUv.x * 6371000.0;
-  float dN = 3.1416 * stepUv.y * 6371000.0;
-  vec2 slope = clamp(vec2((hE - hW) / (2.0 * dE), (hN - hS) / (2.0 * dN)) * RELIEF, -1.5, 1.5);
+// 고도의 화면 미분(dh: 오른쪽·위쪽 픽셀로 갈 때 고도 변화)을 텍스처 좌표 기준 경사로 풀어 표면 방향을 기울임.
+// 텍스처를 더 읽지 않고, 멀리서 보면 밉맵으로 고른 고도의 미분이라 확대에 저절로 맞음.
+// 화면 미분은 분기 안에서 정의되지 않으므로 dh와 uvDx·uvDy는 분기 밖에서 구해 넘김
+vec3 reliefNormal(vec3 n, vec2 dh, float lat, vec2 uvDx, vec2 uvDy) {
+  float det = uvDx.x * uvDy.y - uvDx.y * uvDy.x;
+  // 경도 이음매(u가 1에서 0으로 넘어가는 한 줄)와 거의 옆에서 보는 곳은 풀 수 없으므로 평평하게
+  if (abs(uvDx.x) > 0.5 || abs(uvDy.x) > 0.5 || abs(det) < 1e-14) return n;
+  vec2 hUv = vec2(uvDy.y * dh.x - uvDx.y * dh.y, uvDx.x * dh.y - uvDy.x * dh.x) / det;
+  float dE = 6.2832 * max(cos(radians(lat)), 0.05) * 6371000.0;
+  float dN = 3.1416 * 6371000.0;
+  vec2 slope = clamp(vec2(hUv.x / dE, hUv.y / dN) * RELIEF, -1.5, 1.5);
   return normalize(n - slope.x * normalize(vEastW) - slope.y * normalize(vNorthW));
 }
 
@@ -272,8 +272,13 @@ ${applyDetails}
   float ndl = dot(nrm, uSun);
   float day = smoothstep(-0.1, 0.2, ndl);
   // 낮밤 경계는 공 모양(nrm)으로 정하고, 밝기만 지형으로 기울인 방향(잠긴 땅은 평평한 물)으로 계산
-  vec3 nSurf = normalize(mix(nrm, reliefNormal(nrm, lat, uvDx, uvDy), land * (1.0 - flooded)));
-  float diffuse = max(dot(nSurf, uSun), 0.0) * smoothstep(-0.08, 0.02, ndl);
+  // 지형 음영은 햇빛이 닿는 마른 육지에서만 계산(바다·밤 쪽은 텍스처를 더 읽지 않음)
+  float diffuse = max(ndl, 0.0);
+  vec2 dh = vec2(dFdx(h), dFdy(h));
+  if (land * (1.0 - flooded) > 0.5 && ndl > -0.08) {
+    vec3 nSurf = reliefNormal(nrm, dh, lat, uvDx, uvDy);
+    diffuse = max(dot(nSurf, uSun), 0.0) * smoothstep(-0.08, 0.02, ndl);
+  }
   // 구름 그림자: 이 지점에서 태양 쪽으로 구름 높이만큼 비켜 간 자리의 구름을 읽음
   float shade = 1.0;
   if (uCloudShadow > 0.0 && ndl > -0.1) {

@@ -391,7 +391,7 @@ export function Planet({
       {/* 태양 방향을 나타내는 빈 그룹. 다른 층(구조물 조명, 우주 차양막의 위치)이 이름("sun-light")으로 찾아 씁니다 */}
       <group ref={sunRef} name="sun-light" />
       <SunLight anchor={sunRef} />
-      {/* 지표. 구(반지름 1, 가로 256·세로 128칸)에 지구 셰이더를 입힙니다. 가까이 당겨도 가장자리가 각지지 않게 촘촘히(꼭짓점 계산은 가벼움) */}
+      {/* 지표. 구(반지름 1, 가로 128·세로 64칸)에 지구 셰이더를 입힙니다. 256×128로 늘려 봤으나 소프트웨어 WebGL에서 프레임이 눈에 띄게 줄어 그대로 둠 */}
       <mesh
         name="earth"
         // 클릭한 지점을 부모에게 알림. event.delta는 누른 곳과 뗀 곳의 거리(픽셀): 4픽셀 넘게 움직였으면 클릭이 아니라 끌기(돌리기)로 봅니다
@@ -401,7 +401,7 @@ export function Planet({
           onSurfaceClick?.([x, y, z])
         }}
       >
-        <sphereGeometry args={[1, 256, 128]} />
+        <sphereGeometry args={[1, 128, 64]} />
         <shaderMaterial
           ref={earthRef}
           vertexShader={earthVertex}
@@ -415,7 +415,7 @@ export function Planet({
       */}
       {showClouds ? (
         <mesh scale={1.012} raycast={() => null}>
-          <sphereGeometry args={[1, 128, 64]} />
+          <sphereGeometry args={[1, 96, 48]} />
           <shaderMaterial
             ref={cloudRef}
             vertexShader={earthVertex}
