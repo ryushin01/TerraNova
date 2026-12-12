@@ -21,7 +21,7 @@
 ## 되돌리기
 
 1. `gh run list --workflow pages.yml`로 직전 정상 배포를 찾습니다.
-2. 문제 커밋을 `git revert`한 PR을 만들어 병합하면 main 푸시로 다시 배포됩니다. 이미 병합된 정상 상태로 되돌릴 때는 Actions에서 **Run workflow**로 `main`을 다시 배포합니다([배포](deployment.md#직접-실행)).
+2. 문제 커밋을 `git revert`한 PR을 만들어 병합하면 main 푸시로 다시 배포됩니다. 이미 병합된 정상 상태로 되돌릴 때는 Actions에서 **Run workflow**로 `main`을 다시 배포합니다([배포](DEPLOYMENT.md#직접-실행)).
 3. 배포 뒤 사이트와 Storybook 주소가 200인지 확인합니다.
 
 ## 자주 생기는 문제
@@ -33,7 +33,7 @@
 
 ### 배포 직후 열어 둔 화면이 멈춤
 
-- 사라진 코드 조각(`vite:preloadError`)을 받지 못하면 화면이 한 번 새로고침합니다(1분 안에 다시 실패하면 반복하지 않음). 서비스 워커는 새 버전이 켜질 때 옛 캐시를 지웁니다([개발 가이드](development.md#설치캐시)).
+- 사라진 코드 조각(`vite:preloadError`)을 받지 못하면 화면이 한 번 새로고침합니다(1분 안에 다시 실패하면 반복하지 않음). 서비스 워커는 새 버전이 켜질 때 옛 캐시를 지웁니다([개발 가이드](DEVELOPMENT.md#설치캐시)).
 
 ### 배포가 "산출물을 찾지 못함"으로 실패
 
@@ -42,15 +42,15 @@
 
 ### 하위 경로에서 파일이 404
 
-- 빌드에 `BASE_PATH=/TerraNova/`가 빠졌는지 확인합니다. 워크플로는 저장소 이름에서 계산합니다. `public`의 파일은 `import.meta.env.BASE_URL`을 앞에 붙여 부릅니다([배포](deployment.md#하위-경로)).
+- 빌드에 `BASE_PATH=/TerraNova/`가 빠졌는지 확인합니다. 워크플로는 저장소 이름에서 계산합니다. `public`의 파일은 `import.meta.env.BASE_URL`을 앞에 붙여 부릅니다([배포](DEPLOYMENT.md#하위-경로)).
 
 ### 시각 회귀 테스트가 CI에서만 실패
 
-- 기준 이미지는 Linux CI 결과물만 씁니다. 화면을 의도해서 바꿨다면 CI 실패 리포트의 `*-actual.png`를 같은 이름으로 커밋합니다([개발 가이드](development.md#시각-회귀프레임-기록)).
+- 기준 이미지는 Linux CI 결과물만 씁니다. 화면을 의도해서 바꿨다면 CI 실패 리포트의 `*-actual.png`를 같은 이름으로 커밋합니다([개발 가이드](DEVELOPMENT.md#시각-회귀프레임-기록)).
 
 ### 첫 화면에서 슬라이더·버튼이 늦게 반응하거나 E2E가 첫 입력을 놓침
 
-- 처음 보이는 화면을 `<Activity>`나 `<ViewTransition>`으로 감쌌는지 확인합니다. `<Activity>` 안쪽은 따로 늦게 하이드레이션되고, 서버 HTML에 든 `<ViewTransition>`은 첫 방문에 전환을 돌려 입력을 막습니다. 처음 보이는 탭은 감싸지 않고(`Tabs`), 화면 전환은 `PageTransition`만 씁니다([개발 가이드](development.md#가려진-탭과-화면-전환)).
+- 처음 보이는 화면을 `<Activity>`나 `<ViewTransition>`으로 감쌌는지 확인합니다. `<Activity>` 안쪽은 따로 늦게 하이드레이션되고, 서버 HTML에 든 `<ViewTransition>`은 첫 방문에 전환을 돌려 입력을 막습니다. 처음 보이는 탭은 감싸지 않고(`Tabs`), 화면 전환은 `PageTransition`만 씁니다([개발 가이드](DEVELOPMENT.md#가려진-탭과-화면-전환)).
 
 ## 사후 분석
 

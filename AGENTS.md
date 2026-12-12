@@ -18,7 +18,7 @@ AI 코딩 에이전트(Codex, Claude Code 등)가 이 저장소에서 일할 때
 - 공용 훅은 `shared/lib/hooks.ts`(`useMediaQuery`·`usePrefersReducedMotion`·`useDocumentTitle`·`useInterval`·`useHydrated`·하이드레이션 전 입력을 살리는 `useEarlyInput`) 한 파일에(Steiger의 `shared/lib` 파일 수 한도 15), 한가할 때 실행은 `runWhenIdleAfterLoad`(`idle.ts`)를 씁니다.
 - 고도 패치는 지구 셰이더 텍스처 16개 한도를 넘으면 안 됩니다(`detailPatches.test.ts`).
 - 위성·군사: 계산은 `model/military/`(실제 단위 km·초·m/s), 보이게 키운 배율은 `motion.ts`의 `DISPLAY` 한 곳에만 둡니다(화면의 "표시 배율"과 같은 값). 훈련 장면(`exercise.ts`·`ExerciseLayer.tsx`)도 같은 배율·재질을 쓰고, 재해 규칙은 운항의 `trafficConditions`를 그대로 씁니다. 모형은 코드로 만든 저폴리만(상표·도장·로고 없음). 3D 모형은 운항 모형과 같은 재질을 써서 셰이더를 새로 컴파일하지 않고, 지구가 보인 뒤(`onReady`)에 올립니다. 군사 위성은 일반 유형 이름만 쓰고 위치는 설명용입니다.
-- 자세한 내용: `docs/development.md`(구조, 모델, 셰이더, 캐시, 언어, 글꼴, 테스트, 접근성), `docs/deployment.md`, `docs/data-sources.md`, `docs/performance.md`, `docs/ARCHITECTURE.md`, `docs/sequence-diagrams.md`, `docs/DESIGN_SYSTEM.md`, `docs/RUNBOOK.md`, `docs/adr/`, `SECURITY.md`, `ROADMAP.md`.
+- 자세한 내용: `docs/DEVELOPMENT.md`(구조, 모델, 셰이더, 캐시, 언어, 글꼴, 테스트, 접근성), `docs/DEPLOYMENT.md`, `docs/data-sources.md`, `docs/performance.md`, `docs/ARCHITECTURE.md`, `docs/sequence-diagrams.md`, `docs/DESIGN_SYSTEM.md`, `docs/RUNBOOK.md`, `docs/adr/`, `SECURITY.md`, `ROADMAP.md`.
 
 ## 3. 설치·개발 명령
 
