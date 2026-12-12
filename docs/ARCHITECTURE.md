@@ -23,7 +23,7 @@
 - 위성·군사 계산은 `model/military/`(실제 단위 km·초·m/s), 보이게 키운 배율은 `motion.ts`의 `DISPLAY` 한 곳에만 둡니다.
 - 고도 패치는 지구 셰이더 텍스처 16개 한도를 넘지 않습니다(`detailPatches.test.ts`).
 
-자세한 모델·셰이더·성능 규칙은 [개발 가이드](development.md), [성능](performance.md), 자료 출처는 [데이터 출처](data-sources.md)에 있습니다.
+자세한 모델·셰이더·성능 규칙은 [개발 가이드](DEVELOPMENT.md), [성능](performance.md), 자료 출처는 [데이터 출처](data-sources.md)에 있습니다.
 
 ## 데이터 흐름
 
@@ -35,7 +35,7 @@
 
 ## 배포 구조
 
-GitHub Pages(`pages.yml`)에 main 푸시마다, 그리고 매일 한국 시각 오전 6시에 배포합니다. 자세히는 [배포](deployment.md).
+GitHub Pages(`pages.yml`)에 main 푸시마다, 그리고 매일 한국 시각 오전 6시에 배포합니다. 자세히는 [배포](DEPLOYMENT.md).
 
 ## 결정 기록
 

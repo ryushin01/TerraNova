@@ -41,4 +41,4 @@ EnduroSat 스타일(검은 우주 배경, 하늘색 포인트, 대문자 라벨,
 | `MessageScreen`  | 404·오류 안내 틀                                                                         |
 | `PageTransition` | 화면 이동 때 겹쳐 바뀌는 전환(React `<ViewTransition>`)                                  |
 
-접근성 기준은 [개발 가이드](development.md#접근성)에 있습니다.
+접근성 기준은 [개발 가이드](DEVELOPMENT.md#접근성)에 있습니다.
