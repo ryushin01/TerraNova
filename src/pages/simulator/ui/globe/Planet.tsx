@@ -31,6 +31,7 @@ import {
   prefersSmallTextures,
 } from '@/shared/config'
 import {
+  isAvailableOffline,
   latLonToVector3,
   runWhenIdleAfterLoad,
   warmOfflineCache,
@@ -411,23 +412,28 @@ export function Planet({
     configureLoader(loader)
     // 지구가 보인 직후에는 정지 이미지를 걷어 내고 첫 프레임을 그리느라 바쁘므로, 2초 뒤 한가할 때 받음
     // (곧바로 받으면 4K를 GPU에 올리는 일이 첫 표시와 겹쳐 3D가 보이기까지 약 0.5초 늦어졌음)
+    const load = () =>
+      loader.load(ALBEDO_LARGE, (bitmap) => {
+        if (cancelled) {
+          bitmap.close()
+          return
+        }
+        const texture = new Texture(bitmap)
+        texture.flipY = false
+        texture.colorSpace = SRGBColorSpace
+        texture.anisotropy = 8
+        texture.needsUpdate = true
+        large = { texture, bitmap }
+        material.uniforms.uAlbedo.value = texture
+        invalidate()
+        // 다음에 오프라인으로 열어도 4K로 보이게 캐시에 넣음(이 기기가 실제로 쓴 것만)
+        void warmOfflineCache([ALBEDO_LARGE])
+      })
+    // 오프라인이고 캐시에 없으면 받지 않고 2K로 둠(실패한 요청을 남기지 않게)
     const cancelIdle = runWhenIdleAfterLoad(
       () =>
-        loader.load(ALBEDO_LARGE, (bitmap) => {
-          if (cancelled) {
-            bitmap.close()
-            return
-          }
-          const texture = new Texture(bitmap)
-          texture.flipY = false
-          texture.colorSpace = SRGBColorSpace
-          texture.anisotropy = 8
-          texture.needsUpdate = true
-          large = { texture, bitmap }
-          material.uniforms.uAlbedo.value = texture
-          invalidate()
-          // 다음에 오프라인으로 열어도 4K로 보이게 캐시에 넣음(이 기기가 실제로 쓴 것만)
-          void warmOfflineCache([ALBEDO_LARGE])
+        void isAvailableOffline(ALBEDO_LARGE).then((ok) => {
+          if (ok && !cancelled) load()
         }),
       { delayMs: 2000, timeoutMs: 5000 },
     )

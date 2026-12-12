@@ -98,11 +98,13 @@ test.describe('시각 회귀 · 화면', () => {
       name: '일본 해구 지진 일으키기',
     })
     // 쓰나미 패널은 따로 받는 코드(lazy)이고, React는 "불러오는 중" 안내 직후 받은 패널을 타이머로 잠깐 늦춰 보여 줌.
-    // 시계를 멈춰 두었으므로 조금씩(0.1초) 흘려 그 타이머를 풀어 줌(3D가 저절로 뜨는 5초에는 닿지 않음)
-    await expect(async () => {
+    // 시계를 멈춰 두었으므로 조금씩(0.1초) 흘려 그 타이머를 풀어 줌. 흘린 시간이 3D가 저절로 뜨는 5초에 닿지 않게
+    // 모두 합쳐 3초까지만 흘리고, 패널 코드를 받는 동안은 실제 시간으로 기다림(전에는 횟수 제한이 없어 5초를 넘기면 캔버스가 생겼음)
+    for (let step = 0; step < 30 && !(await trigger.isVisible()); step++) {
       await page.clock.runFor(100)
-      await expect(trigger).toBeVisible({ timeout: 500 })
-    }).toPass({ timeout: 15_000 })
+      await page.waitForTimeout(300)
+    }
+    await expect(trigger).toBeVisible()
     await trigger.click()
     await expect(page.getByRole('table')).toContainText('센다이')
     await posterDecoded(page)

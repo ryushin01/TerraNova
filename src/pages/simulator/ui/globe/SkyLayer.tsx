@@ -18,7 +18,12 @@ import {
 } from 'three'
 import type { Group, Mesh, ShaderMaterial, Sprite } from 'three'
 import { SKY_FILES } from '@/shared/config'
-import { latLonToVector3, subsolarPoint, warmOfflineCache } from '@/shared/lib'
+import {
+  isAvailableOffline,
+  latLonToVector3,
+  subsolarPoint,
+  warmOfflineCache,
+} from '@/shared/lib'
 import { loadStars } from '../../api/loadStars'
 import { buildSky, sunYearOf } from '../../model/frame'
 import {
@@ -133,7 +138,12 @@ export function SkyLayer({ onStarsReady }: SkyLayerProps) {
   // 별 자료 받기. 받지 못하면(오프라인 첫 방문 등) 별 없이 은하수·태양·달만 그림
   useEffect(() => {
     const controller = new AbortController()
-    loadStars(controller.signal)
+    // 오프라인이고 캐시에 없으면 요청하지 않음(실패한 요청을 남기지 않게). 그때는 임시 별 배경이 그대로 남음
+    isAvailableOffline(SKY_FILES.stars)
+      .then((ok) => {
+        if (!ok) throw new Error('오프라인')
+        return loadStars(controller.signal)
+      })
       .then((field) => {
         setStars(field)
         void warmOfflineCache([SKY_FILES.stars])
@@ -149,18 +159,23 @@ export function SkyLayer({ onStarsReady }: SkyLayerProps) {
     let loaded: { texture: Texture; bitmap: ImageBitmap } | null = null
     const loader = new ImageBitmapLoader()
     loader.setOptions({ imageOrientation: 'flipY' })
-    loader.load(SKY_FILES.moon, (bitmap) => {
-      if (cancelled) {
-        bitmap.close()
-        return
-      }
-      const texture = new Texture(bitmap)
-      texture.flipY = false
-      texture.colorSpace = SRGBColorSpace
-      texture.needsUpdate = true
-      loaded = { texture, bitmap }
-      setMoonMap(texture)
-      void warmOfflineCache([SKY_FILES.moon])
+    const load = () =>
+      loader.load(SKY_FILES.moon, (bitmap) => {
+        if (cancelled) {
+          bitmap.close()
+          return
+        }
+        const texture = new Texture(bitmap)
+        texture.flipY = false
+        texture.colorSpace = SRGBColorSpace
+        texture.needsUpdate = true
+        loaded = { texture, bitmap }
+        setMoonMap(texture)
+        void warmOfflineCache([SKY_FILES.moon])
+      })
+    // 오프라인이고 캐시에 없으면 달 없이 그림
+    void isAvailableOffline(SKY_FILES.moon).then((ok) => {
+      if (ok && !cancelled) load()
     })
     return () => {
       cancelled = true
@@ -247,9 +262,9 @@ export function SkyLayer({ onStarsReady }: SkyLayerProps) {
 
   return (
     <>
-      <group ref={skyRef}>
+      <group ref={skyRef} name="sky">
         {/* 은하수: 안쪽 면만 그리는 큰 구에 하늘 그림을 빛으로 더함 */}
-        <mesh scale={MILKY_WAY_RADIUS} raycast={() => null}>
+        <mesh scale={MILKY_WAY_RADIUS}>
           <sphereGeometry args={[1, 48, 24]} />
           <meshBasicMaterial
             map={milkyWay}
@@ -262,7 +277,7 @@ export function SkyLayer({ onStarsReady }: SkyLayerProps) {
           />
         </mesh>
         {starAttributes ? (
-          <points raycast={() => null}>
+          <points name="stars">
             <bufferGeometry>
               <bufferAttribute
                 attach="attributes-position"
@@ -293,7 +308,7 @@ export function SkyLayer({ onStarsReady }: SkyLayerProps) {
         ) : null}
       </group>
       {/* 태양 빛무리: 지구 뒤로 가면 깊이 검사로 저절로 가려짐 */}
-      <sprite ref={sunRef} scale={16} raycast={() => null}>
+      <sprite ref={sunRef} name="sun-glow" scale={16}>
         <spriteMaterial
           map={sunGlow}
           blending={AdditiveBlending}
@@ -303,7 +318,7 @@ export function SkyLayer({ onStarsReady }: SkyLayerProps) {
         />
       </sprite>
       {moonMap ? (
-        <mesh ref={moonRef} scale={MOON_RADIUS} raycast={() => null}>
+        <mesh ref={moonRef} scale={MOON_RADIUS}>
           <sphereGeometry args={[1, 48, 24]} />
           <shaderMaterial
             ref={moonMaterialRef}

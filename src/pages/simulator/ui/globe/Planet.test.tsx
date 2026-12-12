@@ -15,12 +15,11 @@ import ReactThreeTestRenderer, {
   waitFor,
 } from '@react-three/test-renderer'
 import { useLayoutEffect } from 'react'
-import { ImageBitmapLoader } from 'three'
-import type { Mesh, ShaderMaterial, Texture } from 'three'
+import { ImageBitmapLoader, Mesh, ShaderMaterial, Texture } from 'three'
 import type { PlanetFrame } from '../../model/planet'
 import { useThree } from '@react-three/fiber'
 import type * as Fiber from '@react-three/fiber'
-import { DETAIL_PATCHES, TEXTURES } from '@/shared/config'
+import { ALBEDO_LARGE, DETAIL_PATCHES, TEXTURES } from '@/shared/config'
 import { warmOfflineCache } from '@/shared/lib'
 import type * as SharedLib from '@/shared/lib'
 import { COMPILE_TIMEOUT_MS, Planet, preloadPlanet } from './Planet'
@@ -30,6 +29,11 @@ const preload = vi.hoisted(() => vi.fn())
 vi.mock('@/shared/lib', async (importOriginal) => ({
   ...(await importOriginal<typeof SharedLib>()),
   warmOfflineCache: vi.fn(),
+  // 한가할 때 실행(4K 지표 받기)은 기다리지 않고 바로 실행
+  runWhenIdleAfterLoad: (run: () => void) => {
+    run()
+    return () => undefined
+  },
 }))
 
 // 텍스처는 내려받지 않고 가짜 이미지로 대신함
@@ -67,6 +71,13 @@ function CompileResult({ result }: { result: Promise<unknown> }) {
   const gl = useThree((state) => state.gl)
   if (!vi.isMockFunction(gl.compileAsync))
     vi.spyOn(gl, 'compileAsync').mockReturnValue(result as never)
+  return null
+}
+
+/** GPU가 4K 텍스처를 받을 수 있다고 정함(테스트 렌더러에는 실제 GPU가 없음) */
+function LargeTextureGpu() {
+  const gl = useThree((state) => state.gl)
+  gl.capabilities.maxTextureSize = 8192
   return null
 }
 
@@ -298,5 +309,51 @@ describe('Planet', () => {
     })
     expect(onSurfaceClick).toHaveBeenCalledWith([0, 1, 0])
     await renderer.unmount()
+  })
+
+  it('넓은 화면이면 지구가 보인 뒤 4K 지표로 바꿔 끼우고, 사라지면 2K로 되돌린다', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn())
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('min-width: 1280px'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+      }),
+    )
+    const bitmap = { width: 4, height: 2, close: vi.fn() }
+    let deliver: (() => void) | undefined
+    vi.spyOn(ImageBitmapLoader.prototype, 'load').mockImplementation(
+      (url, onLoad) => {
+        if (url === ALBEDO_LARGE) deliver = () => onLoad?.(bitmap)
+      },
+    )
+    const renderer = await ReactThreeTestRenderer.create(
+      <>
+        <LargeTextureGpu />
+        <CompileResult result={Promise.resolve()} />
+        <Planet readFrame={() => frame()} />
+      </>,
+    )
+    await waitFor(() => expect(deliver).toBeDefined())
+    const earth: unknown = renderer.scene.findAll(
+      (node) => node.instance.name === 'earth',
+    )[0].instance
+    if (!(earth instanceof Mesh) || !(earth.material instanceof ShaderMaterial))
+      throw new Error('지구 재질이 없습니다')
+    const material = earth.material
+    const small: unknown = material.uniforms.uAlbedo.value
+    await act(async () => deliver?.())
+    const large: unknown = material.uniforms.uAlbedo.value
+    if (!(large instanceof Texture)) throw new Error('4K 텍스처가 없습니다')
+    expect(large.image).toBe(bitmap)
+    expect(warmOfflineCache).toHaveBeenCalledWith([ALBEDO_LARGE])
+    const dispose = vi.spyOn(large, 'dispose')
+    await renderer.unmount()
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(bitmap.close).toHaveBeenCalledOnce()
+    expect(material.uniforms.uAlbedo.value).toBe(small)
+    vi.unstubAllGlobals()
   })
 })

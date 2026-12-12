@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { warmOfflineCache } from './offline'
+import { isAvailableOffline, warmOfflineCache } from './offline'
 
 /** navigator.serviceWorker 대역 (controllerchange를 직접 보낼 수 있게) */
 function stubServiceWorker(controller: object | null) {
@@ -71,5 +71,27 @@ describe('warmOfflineCache', () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 404 }))
     await expect(warmOfflineCache(['/a', '/b'])).resolves.toBeUndefined()
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('isAvailableOffline', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('온라인이면 캐시를 보지 않고 받을 수 있다고 본다', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    expect(await isAvailableOffline('/textures/moon-512.webp')).toBe(true)
+  })
+
+  it('오프라인이면 서비스 워커 캐시에 있을 때만 받는다', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const match = vi.fn((url: string) =>
+      Promise.resolve(url.includes('moon') ? new Response('') : undefined),
+    )
+    vi.stubGlobal('caches', { match })
+    expect(await isAvailableOffline('/textures/moon-512.webp')).toBe(true)
+    expect(await isAvailableOffline('/textures/stars-bsc5.bin')).toBe(false)
   })
 })

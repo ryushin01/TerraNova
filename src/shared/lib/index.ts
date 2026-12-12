@@ -6,7 +6,7 @@ export * from './format'
 export * from './astro'
 export { cn } from './cn'
 export { readMigrated } from './storage'
-export { warmOfflineCache } from './offline'
+export { isAvailableOffline, warmOfflineCache } from './offline'
 export type { StoredValue } from './storage'
 export {
   EARLY_INPUT_SCRIPT,
