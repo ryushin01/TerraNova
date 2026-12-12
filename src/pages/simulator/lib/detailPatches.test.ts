@@ -85,7 +85,8 @@ describe('고해상도 고도 패치', () => {
 
   it('지구 셰이더의 텍스처는 WebGL2가 보장하는 16개를 넘지 않는다', () => {
     const samplers = earthFragment.match(/uniform sampler2D /g) ?? []
-    expect(samplers.length).toBe(3 + DETAIL_PATCHES.length)
+    // 지표·도시 불빛·고도·구름(그림자) 4장 + 고도 패치
+    expect(samplers.length).toBe(4 + DETAIL_PATCHES.length)
     expect(samplers.length).toBeLessThanOrEqual(16)
   })
 })

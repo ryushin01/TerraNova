@@ -36,18 +36,36 @@ const applyDetails = DETAIL_PATCHES.map(
     `  hLow = withDetail(hLow, uDetail${i}, uDetailRect[${i}], uDetailOn[${i}], uvDx, uvDy);`,
 ).join('\n')
 
+// 구름 텍스처에서 구름 짙기(0~1)를 읽는 GLSL 함수입니다. 구름 셰이더와 지구 셰이더(구름 그림자)가 같은 식을 써야
+// 그림자가 구름 모양과 정확히 맞으므로 한 곳에 두고 두 셰이더에 끼워 넣습니다
+const cloudAlpha = /* glsl */ `
+float cloudAlpha(sampler2D tex, vec2 uv, float offset, float cover) {
+  float c = texture2D(tex, vec2(uv.x + offset, uv.y)).a;
+  float c2 = texture2D(tex, vec2(uv.x - offset * 0.6 + 0.37, uv.y)).a;
+  float base = max(c, c2 * 0.55);
+  float lo = 0.55 - cover * 0.7;
+  return smoothstep(lo, lo + 0.6, base) * 0.92;
+}
+`
+
 /** 지구의 버텍스 셰이더: 꼭짓점마다 텍스처 좌표, 구 위의 방향, 바깥 방향(법선), 카메라를 보는 방향을 계산해 넘기고 화면 위치를 정합니다 */
 export const earthVertex = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vPos;
 varying vec3 vNormalW;
 varying vec3 vViewDir;
+varying vec3 vEastW;
+varying vec3 vNorthW;
 
 void main() {
   vUv = uv;
   vPos = normalize(position);
   vec4 world = modelMatrix * vec4(position, 1.0);
   vNormalW = normalize(mat3(modelMatrix) * normal);
+  // 텍스처 u(경도)가 커지는 동쪽과 v(위도)가 커지는 북쪽. 극에서 0이 되지 않게 아주 작은 값을 더함
+  vec3 east = normalize(vec3(vPos.z + 1e-5, 0.0, -vPos.x));
+  vEastW = normalize(mat3(modelMatrix) * east);
+  vNorthW = normalize(mat3(modelMatrix) * cross(vPos, east));
   vViewDir = normalize(cameraPosition - world.xyz);
   gl_Position = projectionMatrix * viewMatrix * world;
 }
@@ -58,8 +76,9 @@ void main() {
  * 1) 지표 색(낮의 지구 사진)에서 시작 → 건조화·가뭄으로 초록을 누렇게
  * 2) 눈(계절 적설선과 고도), 해수면 상승으로 잠긴 땅(고도 텍스처와 고해상도 패치로 판정), 해빙
  * 3) 화산재 구름, 산불(탄 자리·불씨·연기)
- * 4) 빛: 태양 방향으로 낮과 밤을 나누고, 경계의 붉은 빛, 밤의 도시 불빛(잠긴 곳과 화산재 아래는 꺼짐)
- * 5) 태양 폭풍 오로라(지자기 극을 둘러싼 띠, 밤에만), 쓰나미 파면, 대기 가장자리의 푸른 빛
+ * 4) 빛: 태양 방향으로 낮과 밤을 나누고, 고도의 경사로 산맥에 음영(지형 음영), 구름 그림자, 바다의 햇빛 반사,
+ *    경계의 붉은 빛, 밤의 도시 불빛(잠긴 곳과 화산재 아래는 꺼짐)
+ * 5) 태양 폭풍 오로라(지자기 극을 둘러싼 띠, 밤에만), 쓰나미 파면, 대기 가장자리(낮은 푸르고 해 질 녘은 주황)
  * 경계를 자연스럽게 하려고 곳곳에 노이즈(무작위 무늬)를 섞습니다
  */
 export const earthFragment = /* glsl */ `
@@ -95,12 +114,22 @@ uniform float uDroughtAmount[MAX_DROUGHTS];
 // 태양 폭풍 오로라 (x: 밝기, y: 띠가 내려오는 지자기 위도°) · 지자기 북극 방향
 uniform vec2 uAurora;
 uniform vec3 uMagPole;
+// 구름 그림자 (uCloudShadow: 구름을 켰으면 1)
+uniform sampler2D uClouds;
+uniform float uCloudOffset;
+uniform float uCloudCover;
+uniform float uCloudShadow;
 
 varying vec2 vUv;
 varying vec3 vPos;
 varying vec3 vNormalW;
 varying vec3 vViewDir;
+varying vec3 vEastW;
+varying vec3 vNorthW;
 
+// 지형 음영의 과장 배율 (실제 경사는 지구 크기에서 너무 완만해 보이지 않음)
+#define RELIEF 5.0
+${cloudAlpha}
 float fullHeight(float g) {
   g *= 255.0;
   if (g >= 128.0) { float t = (g - 128.0) / 127.0; return t * t * 8800.0; }
@@ -120,6 +149,20 @@ float noise(vec2 p) {
 
 float fbm(vec2 p) {
   return noise(p) * 0.55 + noise(p * 2.3) * 0.3 + noise(p * 5.1) * 0.15;
+}
+
+// 고도 텍스처의 이웃 값으로 경사를 구해 표면 방향을 기울임. 멀리서 보면 이웃 간격을 화면 픽셀 크기로 넓혀 밉맵과 맞춤
+vec3 reliefNormal(vec3 n, float lat, vec2 uvDx, vec2 uvDy) {
+  vec2 texel = 1.0 / vec2(textureSize(uElevation, 0));
+  vec2 stepUv = clamp((abs(uvDx) + abs(uvDy)) * 0.5, texel, texel * 8.0);
+  float hE = fullHeight(texture2D(uElevation, vUv + vec2(stepUv.x, 0.0)).g);
+  float hW = fullHeight(texture2D(uElevation, vUv - vec2(stepUv.x, 0.0)).g);
+  float hN = fullHeight(texture2D(uElevation, vUv + vec2(0.0, stepUv.y)).g);
+  float hS = fullHeight(texture2D(uElevation, vUv - vec2(0.0, stepUv.y)).g);
+  float dE = 6.2832 * max(cos(radians(lat)), 0.05) * stepUv.x * 6371000.0;
+  float dN = 3.1416 * stepUv.y * 6371000.0;
+  vec2 slope = clamp(vec2((hE - hW) / (2.0 * dE), (hN - hS) / (2.0 * dN)) * RELIEF, -1.5, 1.5);
+  return normalize(n - slope.x * normalize(vEastW) - slope.y * normalize(vNorthW));
 }
 
 // 패치 안이면 10배 촘촘한 고도로 침수를 판정 (가장자리는 바깥 고도와 부드럽게 섞음)
@@ -146,6 +189,14 @@ ${applyDetails}
   float lat = degrees(asin(clamp(vPos.y, -1.0, 1.0)));
   vec3 albedo = texture2D(uAlbedo, vUv).rgb;
   vec3 color = albedo;
+
+  // 바다 깊이: 얕은 대륙붕은 밝은 청록, 깊은 바다는 더 짙게 (지표 사진에 이미 흰 해빙은 건드리지 않음)
+  float ocean = 1.0 - land;
+  float depthM = max(-h, 0.0);
+  float bright = smoothstep(0.35, 0.6, dot(albedo, vec3(0.333)));
+  float shelf = ocean * (1.0 - bright) * (1.0 - smoothstep(20.0, 1500.0, depthM));
+  color = mix(color, vec3(0.06, 0.24, 0.32), shelf * 0.22);
+  color *= 1.0 - ocean * (1.0 - bright) * smoothstep(2500.0, 6000.0, depthM) * 0.2;
 
   // 건조화: 기온이 오르면 중위도·저위도 초록 지대가 누렇게
   float green = clamp((albedo.g - max(albedo.r, albedo.b)) * 6.0, 0.0, 1.0);
@@ -220,11 +271,27 @@ ${applyDetails}
   vec3 nrm = normalize(vNormalW);
   float ndl = dot(nrm, uSun);
   float day = smoothstep(-0.1, 0.2, ndl);
-  vec3 lit = color * (0.035 + 1.1 * max(ndl, 0.0));
+  // 낮밤 경계는 공 모양(nrm)으로 정하고, 밝기만 지형으로 기울인 방향(잠긴 땅은 평평한 물)으로 계산
+  vec3 nSurf = normalize(mix(nrm, reliefNormal(nrm, lat, uvDx, uvDy), land * (1.0 - flooded)));
+  float diffuse = max(dot(nSurf, uSun), 0.0) * smoothstep(-0.08, 0.02, ndl);
+  // 구름 그림자: 이 지점에서 태양 쪽으로 구름 높이만큼 비켜 간 자리의 구름을 읽음
+  float shade = 1.0;
+  if (uCloudShadow > 0.0 && ndl > -0.1) {
+    vec2 sunT = vec2(dot(uSun, normalize(vEastW)), dot(uSun, normalize(vNorthW)));
+    vec2 shift = sunT * 0.012 / max(ndl, 0.25);
+    vec2 uvS = vUv + vec2(shift.x / (6.2832 * max(cos(radians(lat)), 0.1)), shift.y / 3.1416);
+    shade = 1.0 - cloudAlpha(uClouds, uvS, uCloudOffset, uCloudCover) * 0.45;
+  }
+  vec3 lit = color * (0.035 + 1.1 * diffuse * shade);
   vec3 halfV = normalize(uSun + vViewDir);
-  lit += vec3(1.0, 0.94, 0.82) * pow(max(dot(nrm, halfV), 0.0), 900.0) * water * 0.5 * step(0.0, ndl);
-  // 낮·밤 경계의 붉은 빛
-  lit += vec3(0.9, 0.35, 0.1) * (1.0 - abs(ndl * 6.0)) * step(abs(ndl), 0.16) * 0.06;
+  // 물의 햇빛 반사: 날카로운 반짝임과 넓게 번진 반사. 비스듬히 볼수록(프레넬) 강해지고 하늘빛이 비침
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(nrm, vViewDir), 0.0), 5.0);
+  float nh = max(dot(nrm, halfV), 0.0);
+  float glint = pow(nh, 900.0) * 0.5 + pow(nh, 220.0) * 0.03;
+  lit += vec3(1.0, 0.94, 0.82) * glint * (1.0 + fres * 2.0) * shade * water * step(0.0, ndl);
+  lit += vec3(0.25, 0.45, 0.75) * fres * water * day * 0.3;
+  // 낮·밤 경계의 노을빛: 경계 바로 안쪽의 가는 선으로(넓으면 흐린 갈색 띠로 보임)
+  lit += vec3(1.0, 0.42, 0.12) * exp(-pow((ndl - 0.03) / 0.07, 2.0)) * 0.035;
 
   // 밤의 도시 불빛 (잠긴 곳과 화산재 아래는 꺼짐)
   vec3 lights = texture2D(uLights, vUv).rgb * (1.0 - flooded) * (1.0 - ashCover * 0.85);
@@ -266,9 +333,14 @@ ${applyDetails}
     lit += vec3(0.35, 0.85, 1.0) * (ring + trail + ripple) * uWaveStrength[i] * (0.06 + 0.94 * water);
   }
 
-  // 대기 가장자리
+  // 대기 가장자리: 낮은 푸르고 해 질 녘은 주황. 낮 쪽 가장자리에는 옅은 대기 안개를 덮음
   float rim = pow(1.0 - max(dot(nrm, vViewDir), 0.0), 3.0);
-  lit += vec3(0.3, 0.6, 1.0) * rim * 0.45 * (0.15 + day);
+  // 주황은 낮밤 경계가 가장자리에 걸린 곳만: 태양이 카메라 쪽(또는 반대쪽)이면 가장자리 전체가 경계라 빼 줌
+  float side = 1.0 - abs(dot(vViewDir, uSun));
+  vec3 sky = mix(vec3(0.3, 0.6, 1.0), vec3(1.0, 0.45, 0.15), (1.0 - smoothstep(-0.05, 0.3, ndl)) * side);
+  float dayLit = smoothstep(-0.2, 0.25, ndl);
+  lit = mix(lit, sky * 0.55, rim * 0.18 * dayLit);
+  lit += sky * rim * 0.4 * (0.12 + dayLit);
 
   gl_FragColor = vec4(lit, 1.0);
   #include <tonemapping_fragment>
@@ -295,14 +367,10 @@ varying vec2 vUv;
 varying vec3 vPos;
 varying vec3 vNormalW;
 varying vec3 vViewDir;
-
+${cloudAlpha}
 void main() {
   // 구름 텍스처는 알파 채널에 구름 양이 들어 있음
-  float c = texture2D(uClouds, vec2(vUv.x + uOffset, vUv.y)).a;
-  float c2 = texture2D(uClouds, vec2(vUv.x - uOffset * 0.6 + 0.37, vUv.y)).a;
-  float base = max(c, c2 * 0.55);
-  float lo = 0.55 - uCover * 0.7;
-  float a = smoothstep(lo, lo + 0.6, base) * 0.92;
+  float a = cloudAlpha(uClouds, vUv, uOffset, uCover);
 
   // 열대 저기압 나선
   for (int i = 0; i < MAX_STORMS; i++) {
@@ -326,9 +394,11 @@ void main() {
 
   vec3 nrm = normalize(vNormalW);
   float ndl = dot(nrm, uSun);
-  float light = 0.04 + max(ndl, 0.0);
+  // 짙은 구름은 아랫면이 그늘져 조금 어둡게, 낮밤 경계의 구름은 노을빛
+  float light = (0.04 + max(ndl, 0.0)) * mix(1.0, 0.8, smoothstep(0.55, 0.92, a));
   float day = smoothstep(-0.15, 0.2, ndl);
-  gl_FragColor = vec4(vec3(light), a * (0.12 + 0.88 * day));
+  vec3 tint = mix(vec3(1.0), vec3(1.0, 0.62, 0.4), exp(-pow(ndl / 0.15, 2.0)) * 0.6);
+  gl_FragColor = vec4(light * tint, a * (0.12 + 0.88 * day));
   #include <colorspace_fragment>
 }
 `
@@ -353,8 +423,13 @@ varying vec3 vViewDir;
 void main() {
   float facing = dot(normalize(vNormalW), normalize(vViewDir));
   float glow = pow(clamp(1.0 + facing * 1.25, 0.0, 1.0), 3.0);
-  float day = smoothstep(-0.35, 0.4, dot(normalize(vNormalW), uSun));
+  float ndl = dot(normalize(vNormalW), uSun);
+  float day = smoothstep(-0.35, 0.4, ndl);
   vec3 color = mix(vec3(0.1, 0.25, 0.6), vec3(0.35, 0.7, 1.0), day);
-  gl_FragColor = vec4(color, glow * (0.12 + 0.88 * day) * 0.9);
+  // 해 질 녘 띠는 주황, 태양이 지구 뒤에 있을 때 가장자리가 밝게 빛남(빛이 대기를 지나 앞으로 흩어짐)
+  float sunset = exp(-pow(ndl / 0.22, 2.0)) * (1.0 - abs(dot(normalize(vViewDir), uSun)));
+  color = mix(color, vec3(1.0, 0.5, 0.2), sunset * 0.45);
+  float forward = pow(max(dot(-normalize(vViewDir), uSun), 0.0), 6.0);
+  gl_FragColor = vec4(color, glow * (0.12 + 0.88 * day + sunset * 0.35 + forward * 0.6) * 0.9);
 }
 `

@@ -70,6 +70,13 @@ export const Night: Story = {
   },
 }
 
+/** 해 질 녘: 낮밤 경계가 동아시아를 지나 산맥의 음영(지형 음영)과 구름 그림자, 경계의 노을빛이 잘 보임 */
+export const Dusk: Story = {
+  args: {
+    readFrame: () => frame({ sun: latLonToVector3({ lat: 10, lon: 62 }) }),
+  },
+}
+
 /** 해수면 +25 m, 더워진 기후 (해빙·눈 줄고 땅이 마름), 구름 끔 */
 export const Flooded: Story = {
   args: {
