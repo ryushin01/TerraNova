@@ -32,7 +32,7 @@ pnpm dev   # http://localhost:3000
 ```
 
 - 환경 변수(이름만): `BASE_PATH`(하위 경로 빌드, 예: `/TerraNova/`), `BASE_URL`(`pnpm screenshots` 대상).
-- 자료·도구 명령: `pnpm fonts`(화면 글자를 바꾼 뒤 한글 글꼴 다시 만들기, 원본을 바꾸면 `--all`), `pnpm poster`(지구본 정지 이미지, Storybook을 띄운 뒤), `pnpm screenshots`(README 화면), `pnpm data:elevation`, `pnpm data:detail`.
+- 자료·도구 명령: `pnpm fonts`(화면 글자를 바꾼 뒤 한글 글꼴 다시 만들기, 원본을 바꾸면 `--all`), `pnpm poster`(지구본 정지 이미지, Storybook을 띄운 뒤), `pnpm screenshots`(README 화면), `pnpm data:elevation`, `pnpm data:detail`, `pnpm data:stars`(밤하늘 별), `pnpm data:albedo`(넓은 화면용 4K 지표, 사용법은 스크립트 머리말).
 
 ## 4. 검사·테스트 명령
 

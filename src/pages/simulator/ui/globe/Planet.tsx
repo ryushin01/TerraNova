@@ -23,12 +23,18 @@ import type { DirectionalLight, Group, ShaderMaterial } from 'three'
 import type { RefObject } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import {
+  ALBEDO_LARGE,
   DETAIL_PATCHES,
   TEXTURES,
   TEXTURES_SMALL,
+  prefersLargeTextures,
   prefersSmallTextures,
 } from '@/shared/config'
-import { latLonToVector3, warmOfflineCache } from '@/shared/lib'
+import {
+  latLonToVector3,
+  runWhenIdleAfterLoad,
+  warmOfflineCache,
+} from '@/shared/lib'
 import type { Vec3 } from '@/shared/lib'
 import {
   MAX_ASHES,
@@ -385,6 +391,56 @@ export function Planet({
       }
     }
   }, [compiled, invalidate])
+
+  // 넓은 화면이면 지구가 보인 뒤 4K 지표를 받아 바꿔 끼웁니다(첫 화면은 2K로 빨리). 색감은 2K와 같고 결만 선명해집니다.
+  // 고도 패치와 같은 함정 때문에 재질(material.uniforms)에 직접 넣고, 사라질 때는 2K로 되돌린 뒤 메모리를 돌려줍니다
+  useEffect(() => {
+    const material = earthRef.current
+    if (
+      !compiled ||
+      !material ||
+      TEXTURE_SET === TEXTURES_SMALL ||
+      !prefersLargeTextures() ||
+      typeof createImageBitmap === 'undefined' ||
+      gl.capabilities.maxTextureSize < 4096
+    )
+      return
+    let cancelled = false
+    let large: { texture: Texture; bitmap: ImageBitmap } | null = null
+    const loader = new ImageBitmapLoader()
+    configureLoader(loader)
+    // 지구가 보인 직후에는 정지 이미지를 걷어 내고 첫 프레임을 그리느라 바쁘므로, 2초 뒤 한가할 때 받음
+    // (곧바로 받으면 4K를 GPU에 올리는 일이 첫 표시와 겹쳐 3D가 보이기까지 약 0.5초 늦어졌음)
+    const cancelIdle = runWhenIdleAfterLoad(
+      () =>
+        loader.load(ALBEDO_LARGE, (bitmap) => {
+          if (cancelled) {
+            bitmap.close()
+            return
+          }
+          const texture = new Texture(bitmap)
+          texture.flipY = false
+          texture.colorSpace = SRGBColorSpace
+          texture.anisotropy = 8
+          texture.needsUpdate = true
+          large = { texture, bitmap }
+          material.uniforms.uAlbedo.value = texture
+          invalidate()
+          // 다음에 오프라인으로 열어도 4K로 보이게 캐시에 넣음(이 기기가 실제로 쓴 것만)
+          void warmOfflineCache([ALBEDO_LARGE])
+        }),
+      { delayMs: 2000, timeoutMs: 5000 },
+    )
+    return () => {
+      cancelled = true
+      cancelIdle()
+      material.uniforms.uAlbedo.value = albedo
+      if (large) {
+        large.texture.dispose()
+        large.bitmap.close()
+      }
+    }
+  }, [compiled, gl, invalidate, albedo])
 
   return (
     <group ref={rootRef} visible={compiled}>

@@ -171,17 +171,60 @@ export const TEXTURES_SMALL = {
   elevation: `${BASE}textures/earth-elevation-1024.webp`,
 } as const
 
+/**
+ * 큰 화면용 4K 지표 색. 지금 2K 사진의 색에 4K 사진의 고운 결만 더한 것(scripts/build-albedo-4k.mjs)이라 색감은 2K와 같습니다.
+ * 지구가 보인 뒤에 받아 바꿔 끼우므로 첫 화면을 늦추지 않고, 받지 못하면 2K로 남습니다
+ */
+export const ALBEDO_LARGE = `${BASE}textures/earth-albedo-4096.webp`
+
+/**
+ * 하늘 자료. 지구가 보인 뒤 따로 받으므로 첫 화면을 늦추지 않습니다.
+ * stars: 6.5등급까지의 실제 별 8,404개(예일 밝은 별 목록, 별 하나 6바이트, scripts/build-stars.mjs)
+ * moon: 달 표면(512×256)
+ */
+export const SKY_FILES = {
+  stars: `${BASE}textures/stars-bsc5.bin`,
+  moon: `${BASE}textures/moon-512.webp`,
+} as const
+
+/** 기기 메모리(GB). 크롬 계열에만 있고 나머지 브라우저는 undefined */
+function deviceMemory(): number | undefined {
+  // deviceMemory는 표준 Navigator 타입에 없어, in으로 있는지 확인해 좁힌 뒤 숫자인지 봅니다(as 단언 없이)
+  if (!('deviceMemory' in navigator)) return undefined
+  return typeof navigator.deviceMemory === 'number'
+    ? navigator.deviceMemory
+    : undefined
+}
+
 /** 작은 텍스처를 쓸지 정합니다: 화면이 좁거나(767px 이하) 기기 메모리가 2GB 이하일 때. */
 export function prefersSmallTextures(): boolean {
   // 사전 렌더링(서버)에는 window가 없으므로 먼저 확인합니다. typeof는 선언되지 않은 이름에도 오류 없이 쓸 수 있습니다
   if (typeof window === 'undefined') return false
-  // deviceMemory는 일부 브라우저(크롬 계열)에만 있어 표준 Navigator 타입에 없습니다.
-  // 그래서 "Navigator이면서 deviceMemory가 있을 수도 있는 객체"로 타입을 넓혀 읽습니다
-  const memory = (navigator as Navigator & { deviceMemory?: number })
-    .deviceMemory
+  const memory = deviceMemory()
   return (
     window.matchMedia('(max-width: 767px)').matches ||
     (memory !== undefined && memory <= 2)
+  )
+}
+
+/**
+ * 4K 지표를 받을지 정합니다: 넓은 화면(1280px 이상)이고, 메모리가 4GB 이상(모르는 브라우저는 허용)이며, 데이터 절약을 켜지 않았을 때.
+ * 4K는 GPU 메모리를 약 43MB(밉맵 포함) 쓰고 436KB를 더 받으므로 모바일·저사양에는 주지 않습니다
+ */
+export function prefersLargeTextures(): boolean {
+  if (typeof window === 'undefined') return false
+  const memory = deviceMemory()
+  // connection.saveData도 표준 타입에 없어 같은 방식으로 좁혀 읽음
+  const connection = 'connection' in navigator ? navigator.connection : null
+  const saveData =
+    typeof connection === 'object' &&
+    connection !== null &&
+    'saveData' in connection &&
+    connection.saveData === true
+  return (
+    window.matchMedia('(min-width: 1280px)').matches &&
+    (memory === undefined || memory >= 4) &&
+    !saveData
   )
 }
 

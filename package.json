@@ -1,6 +1,6 @@
 {
   "name": "terranova",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.16.1",
@@ -32,6 +32,8 @@
     "screenshots": "node scripts/screenshots.mjs",
     "data:elevation": "node scripts/build-elevation.mjs",
     "data:detail": "node scripts/build-detail-patch.mjs",
+    "data:stars": "node scripts/build-stars.mjs",
+    "data:albedo": "node scripts/build-albedo-4k.mjs",
     "poster": "node scripts/capture-globe-poster.mjs",
     "fonts": "node scripts/build-fonts.mjs",
     "prepare": "husky || true"

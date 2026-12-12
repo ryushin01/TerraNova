@@ -301,6 +301,9 @@ ${applyDetails}
   // 밤의 도시 불빛 (잠긴 곳과 화산재 아래는 꺼짐)
   vec3 lights = texture2D(uLights, vUv).rgb * (1.0 - flooded) * (1.0 - ashCover * 0.85);
   lit += lights * vec3(1.0, 0.72, 0.4) * (1.0 - day) * 1.3;
+  // 불빛 번짐: 흐린 밉맵 단계(bias 3)를 한 번 더 읽어 큰 도시 둘레에 은은한 빛무리(후처리 없이 흉내)
+  vec3 glow = texture2D(uLights, vUv, 3.0).rgb * (1.0 - flooded) * (1.0 - ashCover * 0.85);
+  lit += glow * vec3(1.0, 0.62, 0.3) * (1.0 - day) * 0.9;
 
   // 산불 불빛 (낮에도 약하게, 밤에는 강하게)
   lit += vec3(1.0, 0.36, 0.06) * fireGlow * (0.9 + 1.6 * (1.0 - day));
