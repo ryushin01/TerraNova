@@ -6,7 +6,7 @@
 // toBeCloseTo: 소수 계산은 오차가 있어(0.1 + 0.2 ≠ 0.3) 정확히 같은지가 아니라 "충분히 가까운지"를 봅니다.
 
 import { useWorld } from './world/store'
-import { buildFrame } from './frame'
+import { buildFrame, buildSky } from './frame'
 
 describe('buildFrame', () => {
   beforeEach(() => useWorld.getState().reset())
@@ -50,5 +50,19 @@ describe('buildFrame', () => {
     expect(at(10_000)).toEqual({ strength: 1, lat: 22 })
     expect(at(40_000).strength).toBeCloseTo(0.5)
     expect(at(60_000).strength).toBe(0)
+  })
+})
+
+describe('buildSky', () => {
+  beforeEach(() => useWorld.getState().reset())
+
+  it('달 방향은 단위 벡터이고, 빠른 속도에서는 태양처럼 고정한 시각을 써 하늘이 돌지 않는다', () => {
+    const world = useWorld.getState()
+    world.setSpeed('decade')
+    const a = buildSky(useWorld.getState())
+    expect(Math.hypot(...a.moon)).toBeCloseTo(1)
+    // 같은 날짜 안에서 시각만 바뀌어도(고정 시각을 쓰므로) 하늘 회전각은 그대로
+    useWorld.setState({ year: useWorld.getState().year + 0.1 / 365 })
+    expect(buildSky(useWorld.getState()).angle).toBeCloseTo(a.angle, 0)
   })
 })

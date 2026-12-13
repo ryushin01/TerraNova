@@ -8,10 +8,32 @@ import { describe, expect, it } from 'vitest'
 import {
   dateToDecimalYear,
   decimalYearToDate,
+  equatorialToLatLon,
+  moonEquatorial,
   northernSeason,
   seasonKey,
+  siderealAngle,
   subsolarPoint,
 } from './astro'
+import { latLonToVector3 } from './geo'
+import type { LatLon } from './geo'
+
+/** 두 방향 사이의 각(도) */
+function separation(a: LatLon, b: LatLon) {
+  const [ax, ay, az] = latLonToVector3(a)
+  const [bx, by, bz] = latLonToVector3(b)
+  return (Math.acos(Math.min(1, ax * bx + ay * by + az * bz)) * 180) / Math.PI
+}
+
+/** 그 시각 달이 지구 고정 좌표에서 있는 방향과 태양 직하점 */
+function moonAndSun(date: Date) {
+  const year = dateToDecimalYear(date)
+  const { ra, dec } = moonEquatorial(year)
+  return {
+    moon: equatorialToLatLon(ra, dec, siderealAngle(year)),
+    sun: subsolarPoint(year),
+  }
+}
 
 describe('astro', () => {
   it('소수 연도와 날짜를 서로 바꾼다', () => {
@@ -43,5 +65,25 @@ describe('astro', () => {
     expect(northernSeason(jan)).toBeLessThan(-0.8)
     expect(seasonKey(july)).toBe('summer')
     expect(seasonKey(jan)).toBe('winter')
+  })
+
+  it('하늘 회전각은 J2000의 그리니치 항성시(280.46도)와 몇 도 안으로 맞는다', () => {
+    const angle = siderealAngle(
+      dateToDecimalYear(new Date(Date.UTC(2000, 0, 1, 12))),
+    )
+    expect(Math.abs(((angle - 280.46 + 540) % 360) - 180)).toBeLessThan(3)
+  })
+
+  it('적경이 하늘 회전각과 같은 천체는 경도 0도 위에 있다', () => {
+    expect(equatorialToLatLon(100, 20, 100)).toEqual({ lat: 20, lon: 0 })
+    expect(equatorialToLatLon(10, -5, 100).lon).toBeCloseTo(-90)
+  })
+
+  it('달은 개기일식 때 태양과 겹치고 보름달 때 반대편에 있다', () => {
+    // 2024-04-08 18:18 UTC 북미 개기일식, 2024-04-23 23:49 UTC 보름
+    const eclipse = moonAndSun(new Date(Date.UTC(2024, 3, 8, 18, 18)))
+    expect(separation(eclipse.moon, eclipse.sun)).toBeLessThan(3)
+    const full = moonAndSun(new Date(Date.UTC(2024, 3, 23, 23, 49)))
+    expect(separation(full.moon, full.sun)).toBeGreaterThan(174)
   })
 })

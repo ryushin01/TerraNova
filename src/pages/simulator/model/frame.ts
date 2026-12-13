@@ -11,10 +11,14 @@ import { getSite } from './site/data'
 import { SOLAR_SPEC, regionOf, wildfireRadiusKm } from './world/hazards'
 import {
   DAYS_PER_YEAR,
+  equatorialToLatLon,
   kmToRadians,
   latLonToVector3,
+  moonEquatorial,
+  siderealAngle,
   subsolarPoint,
 } from '@/shared/lib'
+import type { Vec3 } from '@/shared/lib'
 
 /** 쓰나미가 화면에서 퍼지는 속도: 화면의 1초가 실제 1시간 */
 const TSUNAMI_HOURS_PER_SECOND = 1
@@ -26,6 +30,28 @@ const TSUNAMI_HOURS_PER_SECOND = 1
 export interface FrameClock {
   cloudOffset: number
   lastTime: number
+}
+
+/**
+ * 태양 위치를 정할 시각(소수 연도). 하루보다 빠른 속도에서는 고정해 둔 시각(heldHour)을 써서 낮·밤이 깜빡이지 않게 합니다.
+ * 하늘(별·달)도 같은 시각을 써야 별 사이의 태양과 지구의 낮밤이 맞습니다
+ */
+export function sunYearOf(
+  state: Pick<WorldState, 'speed' | 'year' | 'heldHour'>,
+): number {
+  return isHourFrozen(state.speed)
+    ? withUtcHour(state.year, state.heldHour)
+    : state.year
+}
+
+/** 하늘 층이 매 프레임 쓰는 값: 별자리가 지구에 대해 돈 각(도)과 지구 고정 좌표에서 달의 방향 */
+export function buildSky(
+  state: Pick<WorldState, 'speed' | 'year' | 'heldHour'>,
+): { angle: number; moon: Vec3 } {
+  const year = sunYearOf(state)
+  const angle = siderealAngle(year)
+  const { ra, dec } = moonEquatorial(year)
+  return { angle, moon: latLonToVector3(equatorialToLatLon(ra, dec, angle)) }
 }
 
 /**
@@ -49,10 +75,7 @@ export function buildFrame(
       dt * 0.0025 * Math.min(Math.max(daysPerSecond, 0.15), 40)
   }
 
-  // 태양 위치를 정할 시각. 하루보다 빠른 속도에서는 고정해 둔 시각(heldHour)을 써서 낮·밤이 깜빡이지 않게 합니다
-  const sunYear = isHourFrozen(state.speed)
-    ? withUtcHour(state.year, state.heldHour)
-    : state.year
+  const sunYear = sunYearOf(state)
   const climate = climateVisuals(state)
 
   // 쓰나미 파면: 시작한 뒤 흐른 시간만큼 퍼진 고리

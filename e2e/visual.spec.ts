@@ -22,6 +22,10 @@ test.skip(
 // 같은 환경에서는 결과가 같으므로 재시도하지 않음 (재시도가 처음 쓴 기준 이미지와 비교해 통과하지 않게)
 test.describe.configure({ retries: 0 })
 
+// 서비스 워커는 막음: 설치하며 3D 묶음을 미리 캐시해 두었다가 돌려주면 page.route가 그 요청을 가로채지 못해,
+// 아래 openStill이 3D 묶음을 붙잡아 두어도 캔버스가 끼어듦(CI에서 쓰나미 화면이 그랬음). 화면 비교에는 필요 없음
+test.use({ serviceWorkers: 'block' })
+
 const NOW = new Date('2026-11-20T03:00:00Z')
 
 const VIEWPORTS = {
@@ -31,6 +35,9 @@ const VIEWPORTS = {
 
 /** 시계를 고정·정지하고 페이지를 연 뒤 글꼴과 정지 이미지를 기다림 */
 async function openStill(page: Page, path: string) {
+  // 탭·버튼을 누르는 것도 3D를 깨우는 입력이라, 그대로 두면 3D 묶음을 받는 빠르기에 따라 크기가 정해지기 전의 캔버스(300×150)가
+  // 화면 구석에 잡혀 결과가 흔들림. 3D 묶음 요청은 응답하지 않고 붙잡아 두어(끊으면 오류 화면이 뜸) 정지 화면만 찍음(서비스 워커를 막아야 걸림)
+  await page.route(/\/assets\/GlobeCanvas-[^/]+\.js$/, () => undefined)
   await page.clock.install({ time: NOW })
   await page.clock.pauseAt(NOW.getTime() + 1000)
   await page.goto(path)
@@ -98,11 +105,13 @@ test.describe('시각 회귀 · 화면', () => {
       name: '일본 해구 지진 일으키기',
     })
     // 쓰나미 패널은 따로 받는 코드(lazy)이고, React는 "불러오는 중" 안내 직후 받은 패널을 타이머로 잠깐 늦춰 보여 줌.
-    // 시계를 멈춰 두었으므로 조금씩(0.1초) 흘려 그 타이머를 풀어 줌(3D가 저절로 뜨는 5초에는 닿지 않음)
-    await expect(async () => {
+    // 시계를 멈춰 두었으므로 조금씩(0.1초) 흘려 그 타이머를 풀어 줌. 모두 합쳐 3초까지만 흘리고,
+    // 패널 코드를 받는 동안은 실제 시간으로 기다림
+    for (let step = 0; step < 30 && !(await trigger.isVisible()); step++) {
       await page.clock.runFor(100)
-      await expect(trigger).toBeVisible({ timeout: 500 })
-    }).toPass({ timeout: 15_000 })
+      await page.waitForTimeout(300)
+    }
+    await expect(trigger).toBeVisible()
     await trigger.click()
     await expect(page.getByRole('table')).toContainText('센다이')
     await posterDecoded(page)

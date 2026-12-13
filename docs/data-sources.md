@@ -1,14 +1,24 @@
 # 데이터 출처
 
-| 파일 (`public/textures/`)                                                                                                     | 출처                                                                                                                                                    | 사용 허락                                                              |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `earth-albedo.webp`, `earth-lights.webp`, `earth-clouds.webp`, 작은 화면용 `earth-albedo-1024.webp`, `earth-lights-1024.webp` | [three.js 예제 텍스처](https://github.com/mrdoob/three.js/tree/r160/examples/textures/planets) (r160)                                                   | MIT (three.js 저장소)                                                  |
-| `earth-elevation.webp`, 작은 화면용 `earth-elevation-1024.webp`, `land-elevation-512x256.u8`                                  | NOAA NGDC ETOPO1 얼음 표면판. [NOAA CoastWatch ERDDAP `etopo180`](https://coastwatch.pfeg.noaa.gov/erddap/griddap/etopo180.html)에서 1/6° 간격으로 받음 | 자유롭게 쓰고 다시 배포할 수 있음. 법적 용도가 아니며 정확성 보증 없음 |
-| `*-elevation.webp` 고도 패치 11개                                                                                             | 같은 ETOPO1에서 저지대 열한 곳만 원래 해상도인 1분(약 1.8km) 간격으로 받음([고해상도 고도 패치](#고해상도-고도-패치))                                   | 위와 같음                                                              |
+| 파일 (`public/textures/`)                                                                                                     | 출처                                                                                                                                                                                                             | 사용 허락                                                              |
+| ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `earth-albedo.webp`, `earth-lights.webp`, `earth-clouds.webp`, 작은 화면용 `earth-albedo-1024.webp`, `earth-lights-1024.webp` | [three.js 예제 텍스처](https://github.com/mrdoob/three.js/tree/r160/examples/textures/planets) (r160)                                                                                                            | MIT (three.js 저장소)                                                  |
+| `earth-elevation.webp`, 작은 화면용 `earth-elevation-1024.webp`, `land-elevation-512x256.u8`                                  | NOAA NGDC ETOPO1 얼음 표면판. [NOAA CoastWatch ERDDAP `etopo180`](https://coastwatch.pfeg.noaa.gov/erddap/griddap/etopo180.html)에서 1/6° 간격으로 받음                                                          | 자유롭게 쓰고 다시 배포할 수 있음. 법적 용도가 아니며 정확성 보증 없음 |
+| `*-elevation.webp` 고도 패치 11개                                                                                             | 같은 ETOPO1에서 저지대 열한 곳만 원래 해상도인 1분(약 1.8km) 간격으로 받음([고해상도 고도 패치](#고해상도-고도-패치))                                                                                            | 위와 같음                                                              |
+| `earth-albedo-4096.webp` (넓은 화면용 4K 지표)                                                                                | 색은 위 `earth-albedo.webp`(2K)를 키운 것, 고운 결(밝기 고주파)만 [three.js `earth_day_4096.jpg`](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets)에서 합침(`scripts/build-albedo-4k.mjs`) | MIT (three.js 저장소)                                                  |
+| `earth-clouds.webp`(2K), `earth-clouds-4096.webp`(넓은 화면용)                                                                | [three.js `earth_bump_roughness_clouds_4096.jpg`](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets)의 B 채널(구름)을 예전 구름과 같은 밝기 분포로 맞춰 회색으로(`scripts/build-clouds.mjs`) | MIT (three.js 저장소)                                                  |
+| `moon-512.webp`                                                                                                               | [three.js `moon_1024.jpg`](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets)를 512×256으로 줄임                                                                                             | MIT (three.js 저장소)                                                  |
+| `stars-bsc5.bin` (실제 별 8,404개)                                                                                            | 예일 밝은 별 목록 5판(Yale Bright Star Catalog, BSC5). [하버드-스미스소니언 천체물리 센터 배포본 `ybsc5`](http://tdc-www.harvard.edu/catalogs/bsc5.html)에서 6.5등급까지(`scripts/build-stars.mjs`)              | 천문 자료 목록으로 저작권 표시 없이 공개 배포됨. 아래 문헌을 밝힘      |
 
 ETOPO1을 쓸 때 NOAA가 밝히도록 한 문헌입니다.
 
 > Amante, C. and B. W. Eakins, ETOPO1 1 Arc-Minute Global Relief Model: Procedures, Data Sources and Analysis. NOAA Technical Memorandum NESDIS NGDC-24, 19 pp, March 2009.
+
+별 자료의 문헌입니다.
+
+> Hoffleit, D. and W. H. Warren Jr., The Bright Star Catalogue, 5th Revised Ed. (Preliminary Version), Yale University Observatory, 1991.
+
+은하수는 자료가 아니라 은하 좌표(은하 북극 적경 192.86°·적위 27.13°, 은하 중심 적경 266.4°·적위 −28.94°)와 노이즈로 직접 그린 그림입니다(`model/sky.ts`의 `buildMilkyWay`). 달의 위치는 장 메이우스 「천문 계산」(Astronomical Algorithms) 47장의 주된 항만 쓴 근사(오차 1도 안팎)이고, 달의 거리는 화면에서 보이게 실제의 약 1/4(지구 반지름의 16배)로 줄였습니다(크기는 실제 비율).
 
 색·불빛·구름 텍스처는 원본(JPG·PNG)을 WebP(손실)로 바꿨습니다. 도시 고도·인구(국내 도시 포함), 화산·해구·단층 기록, 해협·빙하·산불·가뭄 지역 정보는 널리 알려진 대략값을 직접 정리한 것입니다.
 

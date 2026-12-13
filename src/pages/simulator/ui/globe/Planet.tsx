@@ -23,12 +23,20 @@ import type { DirectionalLight, Group, ShaderMaterial } from 'three'
 import type { RefObject } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import {
+  ALBEDO_LARGE,
+  CLOUDS_LARGE,
   DETAIL_PATCHES,
   TEXTURES,
   TEXTURES_SMALL,
+  prefersLargeTextures,
   prefersSmallTextures,
 } from '@/shared/config'
-import { latLonToVector3, warmOfflineCache } from '@/shared/lib'
+import {
+  isAvailableOffline,
+  latLonToVector3,
+  runWhenIdleAfterLoad,
+  warmOfflineCache,
+} from '@/shared/lib'
 import type { Vec3 } from '@/shared/lib'
 import {
   MAX_ASHES,
@@ -109,6 +117,21 @@ const DETAIL_RECTS = DETAIL_PATCHES.map(
 
 /** 지자기 북극의 방향(오로라 띠의 중심) */
 const MAG_POLE = new Vector3(...latLonToVector3(GEOMAGNETIC_POLE)).normalize()
+
+/**
+ * GPU 없이 CPU로 그리는 소프트웨어 렌더러인지(SwiftShader·llvmpipe 등). 이런 곳에서 4K 두 장을 올리면
+ * 밉맵을 만드느라 몇 초씩 멈추므로 4K를 받지 않습니다. 렌더러 이름을 알 수 없으면 실제 GPU로 봅니다
+ */
+function isSoftwareRenderer(
+  context: WebGLRenderingContext | WebGL2RenderingContext,
+) {
+  // 크롬은 RENDERER로 "WebKit WebGL"만 알려 주므로, 실제 이름은 디버그 확장으로 읽음(없으면 RENDERER)
+  const debug = context.getExtension('WEBGL_debug_renderer_info')
+  const name: unknown = context.getParameter(
+    debug ? debug.UNMASKED_RENDERER_WEBGL : context.RENDERER,
+  )
+  return typeof name === 'string' && /swiftshader|llvmpipe|software/i.test(name)
+}
 
 /** 셰이더 컴파일 완료를 기다리는 최대 시간(ms) */
 export const COMPILE_TIMEOUT_MS = 4000
@@ -385,6 +408,84 @@ export function Planet({
       }
     }
   }, [compiled, invalidate])
+
+  // 넓은 화면이면 지구가 보인 뒤 4K 지표·구름을 받아 바꿔 끼웁니다(첫 화면은 2K로 빨리). 색감·구름 무늬는 2K와 같고 결만 선명해집니다.
+  // 고도 패치와 같은 함정 때문에 재질(material.uniforms)에 직접 넣고, 사라질 때는 2K로 되돌린 뒤 메모리를 돌려줍니다
+  useEffect(() => {
+    const material = earthRef.current
+    if (
+      !compiled ||
+      !material ||
+      TEXTURE_SET === TEXTURES_SMALL ||
+      !prefersLargeTextures() ||
+      typeof createImageBitmap === 'undefined' ||
+      gl.capabilities.maxTextureSize < 4096 ||
+      isSoftwareRenderer(gl.getContext())
+    )
+      return
+    // 바꿔 끼울 것: 지표는 sRGB 색, 구름은 숫자(구름 양)라 값 그대로. 구름은 구름 층과 지구의 구름 그림자 둘 다에 넣음
+    const swaps = [
+      {
+        url: ALBEDO_LARGE,
+        srgb: true,
+        apply: (texture: Texture) => {
+          material.uniforms.uAlbedo.value = texture
+        },
+      },
+      {
+        url: CLOUDS_LARGE,
+        srgb: false,
+        apply: (texture: Texture) => {
+          material.uniforms.uClouds.value = texture
+          const cloud = cloudRef.current
+          if (cloud) cloud.uniforms.uClouds.value = texture
+        },
+      },
+    ]
+    let cancelled = false
+    const loaded: Array<{ texture: Texture; bitmap: ImageBitmap }> = []
+    const loader = new ImageBitmapLoader()
+    configureLoader(loader)
+    const load = (swap: (typeof swaps)[number]) =>
+      loader.load(swap.url, (bitmap) => {
+        if (cancelled) {
+          bitmap.close()
+          return
+        }
+        const texture = new Texture(bitmap)
+        texture.flipY = false
+        texture.colorSpace = swap.srgb ? SRGBColorSpace : NoColorSpace
+        texture.anisotropy = 8
+        texture.needsUpdate = true
+        loaded.push({ texture, bitmap })
+        swap.apply(texture)
+        invalidate()
+        // 다음에 오프라인으로 열어도 4K로 보이게 캐시에 넣음(이 기기가 실제로 쓴 것만)
+        void warmOfflineCache([swap.url])
+      })
+    // 지구가 보인 직후에는 정지 이미지를 걷어 내고 첫 프레임을 그리느라 바쁘므로, 2초 뒤 한가할 때 받음
+    // (곧바로 받으면 4K를 GPU에 올리는 일이 첫 표시와 겹쳐 3D가 보이기까지 약 0.5초 늦어졌음).
+    // 오프라인이고 캐시에 없으면 받지 않고 2K로 둠(실패한 요청을 남기지 않게)
+    const cancelIdle = runWhenIdleAfterLoad(
+      () => {
+        for (const swap of swaps)
+          void isAvailableOffline(swap.url).then((ok) => {
+            if (ok && !cancelled) load(swap)
+          })
+      },
+      { delayMs: 2000, timeoutMs: 5000 },
+    )
+    return () => {
+      cancelled = true
+      cancelIdle()
+      material.uniforms.uAlbedo.value = albedo
+      material.uniforms.uClouds.value = clouds
+      for (const { texture, bitmap } of loaded) {
+        texture.dispose()
+        bitmap.close()
+      }
+    }
+  }, [compiled, gl, invalidate, albedo, clouds])
 
   return (
     <group ref={rootRef} visible={compiled}>

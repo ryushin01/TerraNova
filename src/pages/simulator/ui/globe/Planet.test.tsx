@@ -15,12 +15,16 @@ import ReactThreeTestRenderer, {
   waitFor,
 } from '@react-three/test-renderer'
 import { useLayoutEffect } from 'react'
-import { ImageBitmapLoader } from 'three'
-import type { Mesh, ShaderMaterial, Texture } from 'three'
+import { ImageBitmapLoader, Mesh, ShaderMaterial, Texture } from 'three'
 import type { PlanetFrame } from '../../model/planet'
 import { useThree } from '@react-three/fiber'
 import type * as Fiber from '@react-three/fiber'
-import { DETAIL_PATCHES, TEXTURES } from '@/shared/config'
+import {
+  ALBEDO_LARGE,
+  CLOUDS_LARGE,
+  DETAIL_PATCHES,
+  TEXTURES,
+} from '@/shared/config'
 import { warmOfflineCache } from '@/shared/lib'
 import type * as SharedLib from '@/shared/lib'
 import { COMPILE_TIMEOUT_MS, Planet, preloadPlanet } from './Planet'
@@ -30,6 +34,11 @@ const preload = vi.hoisted(() => vi.fn())
 vi.mock('@/shared/lib', async (importOriginal) => ({
   ...(await importOriginal<typeof SharedLib>()),
   warmOfflineCache: vi.fn(),
+  // 한가할 때 실행(4K 지표 받기)은 기다리지 않고 바로 실행
+  runWhenIdleAfterLoad: (run: () => void) => {
+    run()
+    return () => undefined
+  },
 }))
 
 // 텍스처는 내려받지 않고 가짜 이미지로 대신함
@@ -67,6 +76,26 @@ function CompileResult({ result }: { result: Promise<unknown> }) {
   const gl = useThree((state) => state.gl)
   if (!vi.isMockFunction(gl.compileAsync))
     vi.spyOn(gl, 'compileAsync').mockReturnValue(result as never)
+  return null
+}
+
+/** GPU가 4K 텍스처를 받을 수 있다고 정함(테스트 렌더러에는 실제 GPU가 없음) */
+function LargeTextureGpu() {
+  const gl = useThree((state) => state.gl)
+  gl.capabilities.maxTextureSize = 8192
+  return null
+}
+
+/** 렌더러 이름을 소프트웨어 렌더러(SwiftShader)로 정함 */
+function SoftwareGpu() {
+  const gl = useThree((state) => state.gl)
+  const context = gl.getContext()
+  // 실제 이름(디버그 확장의 UNMASKED_RENDERER_WEBGL = 0x9246)이든 RENDERER든 SwiftShader로 답함
+  vi.spyOn(context, 'getParameter').mockImplementation((name: number) =>
+    name === 0x9246 || name === context.RENDERER
+      ? 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)'
+      : null,
+  )
   return null
 }
 
@@ -298,5 +327,113 @@ describe('Planet', () => {
     })
     expect(onSurfaceClick).toHaveBeenCalledWith([0, 1, 0])
     await renderer.unmount()
+  })
+
+  it('넓은 화면이면 지구가 보인 뒤 4K 지표·구름으로 바꿔 끼우고, 사라지면 2K로 되돌린다', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn())
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('min-width: 1280px'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+      }),
+    )
+    const albedoBitmap = { width: 4, height: 2, close: vi.fn() }
+    const cloudBitmap = { width: 4, height: 2, close: vi.fn() }
+    const deliveries = new Map<string, () => void>()
+    vi.spyOn(ImageBitmapLoader.prototype, 'load').mockImplementation(
+      (url, onLoad) => {
+        if (url === ALBEDO_LARGE)
+          deliveries.set(url, () => onLoad?.(albedoBitmap))
+        if (url === CLOUDS_LARGE)
+          deliveries.set(url, () => onLoad?.(cloudBitmap))
+      },
+    )
+    const renderer = await ReactThreeTestRenderer.create(
+      <>
+        <LargeTextureGpu />
+        <CompileResult result={Promise.resolve()} />
+        <Planet readFrame={() => frame()} />
+      </>,
+    )
+    await waitFor(() => expect(deliveries.size).toBe(2))
+    const materialOf = (scale: number) => {
+      const mesh: unknown = renderer.scene.findAll(
+        (node) =>
+          node.instance instanceof Mesh && node.instance.scale.x === scale,
+      )[0].instance
+      if (!(mesh instanceof Mesh) || !(mesh.material instanceof ShaderMaterial))
+        throw new Error('재질이 없습니다')
+      return mesh.material
+    }
+    // 지표(반지름 1)와 구름(1.012)
+    const earth = materialOf(1)
+    const cloudLayer = materialOf(1.012)
+    const small = {
+      albedo: earth.uniforms.uAlbedo.value,
+      clouds: earth.uniforms.uClouds.value,
+    }
+    await act(async () => {
+      for (const deliver of deliveries.values()) deliver()
+    })
+    const largeAlbedo: unknown = earth.uniforms.uAlbedo.value
+    const largeClouds: unknown = earth.uniforms.uClouds.value
+    if (!(largeAlbedo instanceof Texture) || !(largeClouds instanceof Texture))
+      throw new Error('4K 텍스처가 없습니다')
+    expect(largeAlbedo.image).toBe(albedoBitmap)
+    // 구름은 구름 층과 지구의 구름 그림자 둘 다 같은 4K
+    expect(largeClouds.image).toBe(cloudBitmap)
+    expect(cloudLayer.uniforms.uClouds.value).toBe(largeClouds)
+    expect(warmOfflineCache).toHaveBeenCalledWith([ALBEDO_LARGE])
+    expect(warmOfflineCache).toHaveBeenCalledWith([CLOUDS_LARGE])
+    const disposes = [largeAlbedo, largeClouds].map((t) =>
+      vi.spyOn(t, 'dispose'),
+    )
+    await renderer.unmount()
+    for (const dispose of disposes) expect(dispose).toHaveBeenCalledOnce()
+    expect(albedoBitmap.close).toHaveBeenCalledOnce()
+    expect(cloudBitmap.close).toHaveBeenCalledOnce()
+    expect(earth.uniforms.uAlbedo.value).toBe(small.albedo)
+    expect(earth.uniforms.uClouds.value).toBe(small.clouds)
+    vi.unstubAllGlobals()
+  })
+
+  it('GPU 없는 소프트웨어 렌더러에서는 넓은 화면이어도 4K를 받지 않는다', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn())
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('min-width: 1280px'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+      }),
+    )
+    const load = vi
+      .spyOn(ImageBitmapLoader.prototype, 'load')
+      .mockImplementation(() => undefined)
+    const renderer = await ReactThreeTestRenderer.create(
+      <>
+        <LargeTextureGpu />
+        <SoftwareGpu />
+        <CompileResult result={Promise.resolve()} />
+        <Planet readFrame={() => frame()} />
+      </>,
+    )
+    // 고도 패치는 받으므로, 그 요청이 다 나간 뒤에도 4K 요청은 없어야 함
+    await waitFor(() =>
+      expect(load).toHaveBeenCalledTimes(DETAIL_PATCHES.length),
+    )
+    // 4K는 한가할 때·오프라인 확인(Promise) 뒤에 나가므로, 대기 중인 작업을 비운 뒤 확인
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    const urls = load.mock.calls.map((call) => call[0])
+    expect(urls).not.toContain(ALBEDO_LARGE)
+    expect(urls).not.toContain(CLOUDS_LARGE)
+    await renderer.unmount()
+    vi.unstubAllGlobals()
   })
 })

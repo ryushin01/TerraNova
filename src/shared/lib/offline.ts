@@ -50,3 +50,14 @@ export async function warmOfflineCache(
     ),
   )
 }
+
+/**
+ * 없어도 되는 자료(4K 지표·별·달)를 지금 받을 수 있는지. 온라인이면 늘 true, 오프라인이면 서비스 워커 캐시에 있을 때만 true.
+ * 오프라인에서 캐시에 없는 것을 요청하면 실패한 요청만 남으므로, 그럴 때는 아예 요청하지 않으려는 것입니다
+ */
+export async function isAvailableOffline(url: string): Promise<boolean> {
+  if (typeof navigator === 'undefined' || navigator.onLine) return true
+  if (typeof caches === 'undefined') return false
+  // caches.match는 모든 캐시에서 같은 주소의 응답을 찾음(상대 주소는 페이지 기준으로 풀림)
+  return (await caches.match(url)) !== undefined
+}

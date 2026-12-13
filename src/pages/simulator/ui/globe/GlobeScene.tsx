@@ -6,7 +6,7 @@
 // 성능 원칙: 매 프레임 바뀌는 값은 React 상태로 두지 않습니다. useFrame 안에서 useWorld.getState()로 직접 읽고 three.js 객체를 직접 고칩니다.
 // React 상태로 두면 초당 60번 컴포넌트를 다시 그려야 하기 때문입니다.
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Stars } from '@react-three/drei'
 import { Vector3 } from 'three'
@@ -40,6 +40,11 @@ import type { FrameClock } from '../../model/frame'
 import { MAX_DISTANCE, MIN_DISTANCE, orbitPosition } from '../../model/camera'
 import type { CameraApi } from '../../model/camera'
 import { nextFrameDelay, renderMode, transientUntil } from '../../model/render'
+
+// 밤하늘(실제 별·은하수·태양 빛무리·달)은 따로 받는 코드 조각. 3D 묶음 예산에 넣지 않고 지구가 보인 뒤에 받습니다
+const SkyLayer = lazy(() =>
+  import('./SkyLayer').then((module) => ({ default: module.SkyLayer })),
+)
 
 // 계산용 임시 벡터. 프레임마다 new Vector3()을 하면 쓰레기 수집(GC) 때문에 화면이 끊길 수 있어 모듈에 두 개를 두고 다시 씁니다
 const scratchDir = new Vector3()
@@ -107,6 +112,9 @@ export function GlobeScene({
     setPlanetReady(true)
     onReady?.()
   }, [onReady])
+  // 실제 별을 다 받아 그리면 임시 별 배경(무작위 점)을 끔. 그 전에는 하늘이 비지 않게 임시 별을 보여 줌
+  const [starsReady, setStarsReady] = useState(false)
+  const handleStarsReady = useCallback(() => setStarsReady(true), [])
   const militaryFocus = useMilitary((s) => s.focusTick)
   // 패널과 같은 "솎아 낸 상태"에서 필요한 값만 고릅니다. 고른 지점, 구조물, 가동 중인 구조물 id, 지점별 표식 색
   const selectedSiteId = useWorldSampled((s) => s.selectedSiteId)
@@ -282,8 +290,8 @@ export function GlobeScene({
     <>
       {/* 배경색(검정). attach="background"는 장면의 배경 속성에 붙인다는 뜻입니다 */}
       <color attach="background" args={['#000000']} />
-      {/* 별 배경. 정지 이미지를 찍을 때는 끕니다 */}
-      {showStars ? (
+      {/* 임시 별 배경. 실제 별이 뜨면 끄고, 정지 이미지를 찍을 때는 하늘을 통째로 끕니다 */}
+      {showStars && !starsReady ? (
         <Stars
           radius={60}
           depth={40}
@@ -293,6 +301,11 @@ export function GlobeScene({
           fade
           speed={reducedMotion ? 0 : 0.4}
         />
+      ) : null}
+      {showStars && planetReady ? (
+        <Suspense fallback={null}>
+          <SkyLayer onStarsReady={handleStarsReady} />
+        </Suspense>
       ) : null}
       {/* 지구와 분출 기둥. 텍스처를 받는 동안은 아무것도 그리지 않습니다(Suspense의 fallback이 null) */}
       <Suspense fallback={null}>
