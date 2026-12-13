@@ -125,7 +125,11 @@ const MAG_POLE = new Vector3(...latLonToVector3(GEOMAGNETIC_POLE)).normalize()
 function isSoftwareRenderer(
   context: WebGLRenderingContext | WebGL2RenderingContext,
 ) {
-  const name: unknown = context.getParameter(context.RENDERER)
+  // 크롬은 RENDERER로 "WebKit WebGL"만 알려 주므로, 실제 이름은 디버그 확장으로 읽음(없으면 RENDERER)
+  const debug = context.getExtension('WEBGL_debug_renderer_info')
+  const name: unknown = context.getParameter(
+    debug ? debug.UNMASKED_RENDERER_WEBGL : context.RENDERER,
+  )
   return typeof name === 'string' && /swiftshader|llvmpipe|software/i.test(name)
 }
 

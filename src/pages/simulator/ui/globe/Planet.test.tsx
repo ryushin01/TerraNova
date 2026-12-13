@@ -90,8 +90,11 @@ function LargeTextureGpu() {
 function SoftwareGpu() {
   const gl = useThree((state) => state.gl)
   const context = gl.getContext()
+  // 실제 이름(디버그 확장의 UNMASKED_RENDERER_WEBGL = 0x9246)이든 RENDERER든 SwiftShader로 답함
   vi.spyOn(context, 'getParameter').mockImplementation((name: number) =>
-    name === context.RENDERER ? 'Google SwiftShader' : null,
+    name === 0x9246 || name === context.RENDERER
+      ? 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)'
+      : null,
   )
   return null
 }
