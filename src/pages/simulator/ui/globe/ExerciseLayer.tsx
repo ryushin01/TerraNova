@@ -62,6 +62,7 @@ import {
   buildRotor,
   buildShip,
 } from './militaryModels'
+import { swapCustomModels } from './customModels'
 
 /** 카메라가 이보다 멀면(지구 반지름 1 기준) 단순 모형으로 그리고 연막을 줄입니다 */
 export const LOD_DISTANCE = 4.6
@@ -128,6 +129,8 @@ function createAssets(roster: Roster, compact: boolean) {
         near: instanced(near(k), n, `exercise-${prefix}-${k}`),
         far: far ? instanced(far(k), n, `exercise-${prefix}-far-${k}`) : null,
       }
+      // 가까이용 모형만 models/ 폴더의 glTF로 바꿔 끼웁니다(멀리용은 정점이 적은 단순 모형 그대로)
+      pair.near.userData.modelKey = k
       nearMeshes.push(pair.near)
       if (pair.far) farMeshes.push(pair.far)
       byKind.set(k, pair)
@@ -364,6 +367,8 @@ export function ExerciseLayer({ reducedMotion }: { reducedMotion: boolean }) {
   const roster = exerciseRoster(compact)
   const assets = useMemo(() => createAssets(roster, compact), [roster, compact])
   useEffect(() => () => assets.dispose(), [assets])
+  // models/ 폴더의 glTF로 가까이용 모형을 바꿔 끼웁니다(없거나 망가지면 코드 모형 그대로)
+  useEffect(() => swapCustomModels(assets.meshes), [assets])
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => invalidate(), [invalidate])
 

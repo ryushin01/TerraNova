@@ -718,19 +718,29 @@ test.describe('없는 주소와 배포 파일', () => {
       .toBe(true)
     await page.mouse.move(200, 200)
     await expect(page.locator(POSTER)).toHaveCount(0, { timeout: 30_000 })
-    // 지구가 보인 뒤 쓴 텍스처·고도 패치까지 서비스 워커 캐시에 들어갈 때까지
+    // 지구가 보인 뒤 쓴 텍스처·고도 패치까지 서비스 워커 캐시에 들어갈 때까지.
+    // 밤하늘 자료(별·달)는 지구 텍스처보다 늦게 받기도 해서 수만 세지 않고 이름으로도 기다립니다(미리 받는 파일이 늘면 순서가 바뀜)
+    const cached = () =>
+      page.evaluate(async () => {
+        const names = await caches.keys()
+        const name = names.find((n) => n.startsWith('terranova-textures-'))
+        if (!name) return []
+        return (await (await caches.open(name)).keys()).map((r) => r.url)
+      })
+    await expect
+      .poll(async () => (await cached()).length, { timeout: 30_000 })
+      .toBeGreaterThanOrEqual(16)
     await expect
       .poll(
-        () =>
-          page.evaluate(async () => {
-            const names = await caches.keys()
-            const name = names.find((n) => n.startsWith('terranova-textures-'))
-            if (!name) return 0
-            return (await (await caches.open(name)).keys()).length
-          }),
+        async () => {
+          const urls = await cached()
+          return ['stars-bsc5.bin', 'moon-512.webp'].filter(
+            (file) => !urls.some((url) => url.endsWith(`/textures/${file}`)),
+          )
+        },
         { timeout: 30_000 },
       )
-      .toBeGreaterThanOrEqual(16)
+      .toEqual([])
 
     await context.setOffline(true)
     const failed: string[] = []

@@ -46,6 +46,7 @@ import type { Pose, Traffic as TrafficState } from '../../model/traffic/motion'
 import { airframeOf } from '../../model/traffic/routes'
 import type { Airframe, ShipKind } from '../../model/traffic/routes'
 import { useWorld } from '../../model/world/store'
+import { swapCustomModels } from './customModels'
 import { buildFlame, buildModel } from './trafficModels'
 import type { ModelKind } from './trafficModels'
 
@@ -306,6 +307,8 @@ function createAssets(traffic: TrafficState) {
   for (const kind of INSTANCED) {
     const mesh = new InstancedMesh(buildModel(kind), material, counts[kind])
     mesh.name = kind
+    // models/ 폴더에 같은 이름의 glTF가 있으면 이 종류의 도형을 바꿔 끼웁니다(customModels.ts)
+    mesh.userData.modelKey = kind
     mesh.frustumCulled = false
     mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, hidden)
@@ -333,7 +336,9 @@ function createAssets(traffic: TrafficState) {
     depthWrite: false,
   })
   const stack = single('shuttle-stack', buildModel('stack'))
+  stack.userData.modelKey = 'stack'
   const orbiter = single('shuttle-orbiter', buildModel('orbiter'))
+  orbiter.userData.modelKey = 'orbiter'
   const flame = single('shuttle-flame', buildFlame(), flameMaterial)
 
   // 하늘의 꼬리는 구름 "뒤에"(renderOrder 2), 배의 물결은 구름 "앞에"(−1) 그려서 구름이 물결을 덮게 합니다
@@ -420,6 +425,16 @@ export function Traffic({ reducedMotion }: TrafficProps) {
   const traffic = useMemo(() => createTraffic(), [])
   const assets = useMemo(() => createAssets(traffic), [traffic])
   useEffect(() => () => assets.dispose(), [assets])
+  // models/ 폴더의 glTF로 모형을 바꿔 끼웁니다(없거나 망가지면 코드 모형 그대로). 층이 사라지면 취소
+  useEffect(
+    () =>
+      swapCustomModels([
+        ...Object.values(assets.meshes),
+        assets.stack,
+        assets.orbiter,
+      ]),
+    [assets],
+  )
   // 계산용 임시 자세와 꼬리 점 배열
   const scratch = useMemo(
     () => ({
