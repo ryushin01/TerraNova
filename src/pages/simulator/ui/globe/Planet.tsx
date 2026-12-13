@@ -118,6 +118,17 @@ const DETAIL_RECTS = DETAIL_PATCHES.map(
 /** 지자기 북극의 방향(오로라 띠의 중심) */
 const MAG_POLE = new Vector3(...latLonToVector3(GEOMAGNETIC_POLE)).normalize()
 
+/**
+ * GPU 없이 CPU로 그리는 소프트웨어 렌더러인지(SwiftShader·llvmpipe 등). 이런 곳에서 4K 두 장을 올리면
+ * 밉맵을 만드느라 몇 초씩 멈추므로 4K를 받지 않습니다. 렌더러 이름을 알 수 없으면 실제 GPU로 봅니다
+ */
+function isSoftwareRenderer(
+  context: WebGLRenderingContext | WebGL2RenderingContext,
+) {
+  const name: unknown = context.getParameter(context.RENDERER)
+  return typeof name === 'string' && /swiftshader|llvmpipe|software/i.test(name)
+}
+
 /** 셰이더 컴파일 완료를 기다리는 최대 시간(ms) */
 export const COMPILE_TIMEOUT_MS = 4000
 
@@ -404,7 +415,8 @@ export function Planet({
       TEXTURE_SET === TEXTURES_SMALL ||
       !prefersLargeTextures() ||
       typeof createImageBitmap === 'undefined' ||
-      gl.capabilities.maxTextureSize < 4096
+      gl.capabilities.maxTextureSize < 4096 ||
+      isSoftwareRenderer(gl.getContext())
     )
       return
     // 바꿔 끼울 것: 지표는 sRGB 색, 구름은 숫자(구름 양)라 값 그대로. 구름은 구름 층과 지구의 구름 그림자 둘 다에 넣음

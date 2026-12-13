@@ -86,6 +86,16 @@ function LargeTextureGpu() {
   return null
 }
 
+/** 렌더러 이름을 소프트웨어 렌더러(SwiftShader)로 정함 */
+function SoftwareGpu() {
+  const gl = useThree((state) => state.gl)
+  const context = gl.getContext()
+  vi.spyOn(context, 'getParameter').mockImplementation((name: number) =>
+    name === context.RENDERER ? 'Google SwiftShader' : null,
+  )
+  return null
+}
+
 /** 다음 프레임 요청(invalidate)을 기록하는 대역으로 바꿈 */
 function InvalidateSpy({ spy }: { spy: () => void }) {
   const set = useThree((state) => state.set)
@@ -384,6 +394,43 @@ describe('Planet', () => {
     expect(cloudBitmap.close).toHaveBeenCalledOnce()
     expect(earth.uniforms.uAlbedo.value).toBe(small.albedo)
     expect(earth.uniforms.uClouds.value).toBe(small.clouds)
+    vi.unstubAllGlobals()
+  })
+
+  it('GPU 없는 소프트웨어 렌더러에서는 넓은 화면이어도 4K를 받지 않는다', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn())
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('min-width: 1280px'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+      }),
+    )
+    const load = vi
+      .spyOn(ImageBitmapLoader.prototype, 'load')
+      .mockImplementation(() => undefined)
+    const renderer = await ReactThreeTestRenderer.create(
+      <>
+        <LargeTextureGpu />
+        <SoftwareGpu />
+        <CompileResult result={Promise.resolve()} />
+        <Planet readFrame={() => frame()} />
+      </>,
+    )
+    // 고도 패치는 받으므로, 그 요청이 다 나간 뒤에도 4K 요청은 없어야 함
+    await waitFor(() =>
+      expect(load).toHaveBeenCalledTimes(DETAIL_PATCHES.length),
+    )
+    // 4K는 한가할 때·오프라인 확인(Promise) 뒤에 나가므로, 대기 중인 작업을 비운 뒤 확인
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    const urls = load.mock.calls.map((call) => call[0])
+    expect(urls).not.toContain(ALBEDO_LARGE)
+    expect(urls).not.toContain(CLOUDS_LARGE)
+    await renderer.unmount()
     vi.unstubAllGlobals()
   })
 })
