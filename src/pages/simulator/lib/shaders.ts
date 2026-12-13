@@ -37,11 +37,12 @@ const applyDetails = DETAIL_PATCHES.map(
 ).join('\n')
 
 // 구름 텍스처에서 구름 짙기(0~1)를 읽는 GLSL 함수입니다. 구름 셰이더와 지구 셰이더(구름 그림자)가 같은 식을 써야
-// 그림자가 구름 모양과 정확히 맞으므로 한 곳에 두고 두 셰이더에 끼워 넣습니다
+// 그림자가 구름 모양과 정확히 맞으므로 한 곳에 두고 두 셰이더에 끼워 넣습니다.
+// 구름 양은 회색 R 채널에 있습니다(1.13.0부터, 손실 압축이 잘 되게 알파 대신. scripts/build-clouds.mjs)
 const cloudAlpha = /* glsl */ `
 float cloudAlpha(sampler2D tex, vec2 uv, float offset, float cover) {
-  float c = texture2D(tex, vec2(uv.x + offset, uv.y)).a;
-  float c2 = texture2D(tex, vec2(uv.x - offset * 0.6 + 0.37, uv.y)).a;
+  float c = texture2D(tex, vec2(uv.x + offset, uv.y)).r;
+  float c2 = texture2D(tex, vec2(uv.x - offset * 0.6 + 0.37, uv.y)).r;
   float base = max(c, c2 * 0.55);
   float lo = 0.55 - cover * 0.7;
   return smoothstep(lo, lo + 0.6, base) * 0.92;
@@ -377,7 +378,6 @@ varying vec3 vNormalW;
 varying vec3 vViewDir;
 ${cloudAlpha}
 void main() {
-  // 구름 텍스처는 알파 채널에 구름 양이 들어 있음
   float a = cloudAlpha(uClouds, vUv, uOffset, uCover);
 
   // 열대 저기압 나선

@@ -19,7 +19,12 @@ import { ImageBitmapLoader, Mesh, ShaderMaterial, Texture } from 'three'
 import type { PlanetFrame } from '../../model/planet'
 import { useThree } from '@react-three/fiber'
 import type * as Fiber from '@react-three/fiber'
-import { ALBEDO_LARGE, DETAIL_PATCHES, TEXTURES } from '@/shared/config'
+import {
+  ALBEDO_LARGE,
+  CLOUDS_LARGE,
+  DETAIL_PATCHES,
+  TEXTURES,
+} from '@/shared/config'
 import { warmOfflineCache } from '@/shared/lib'
 import type * as SharedLib from '@/shared/lib'
 import { COMPILE_TIMEOUT_MS, Planet, preloadPlanet } from './Planet'
@@ -311,7 +316,7 @@ describe('Planet', () => {
     await renderer.unmount()
   })
 
-  it('넓은 화면이면 지구가 보인 뒤 4K 지표로 바꿔 끼우고, 사라지면 2K로 되돌린다', async () => {
+  it('넓은 화면이면 지구가 보인 뒤 4K 지표·구름으로 바꿔 끼우고, 사라지면 2K로 되돌린다', async () => {
     vi.stubGlobal('createImageBitmap', vi.fn())
     vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
       Object.assign(new EventTarget(), {
@@ -322,11 +327,15 @@ describe('Planet', () => {
         removeListener: () => {},
       }),
     )
-    const bitmap = { width: 4, height: 2, close: vi.fn() }
-    let deliver: (() => void) | undefined
+    const albedoBitmap = { width: 4, height: 2, close: vi.fn() }
+    const cloudBitmap = { width: 4, height: 2, close: vi.fn() }
+    const deliveries = new Map<string, () => void>()
     vi.spyOn(ImageBitmapLoader.prototype, 'load').mockImplementation(
       (url, onLoad) => {
-        if (url === ALBEDO_LARGE) deliver = () => onLoad?.(bitmap)
+        if (url === ALBEDO_LARGE)
+          deliveries.set(url, () => onLoad?.(albedoBitmap))
+        if (url === CLOUDS_LARGE)
+          deliveries.set(url, () => onLoad?.(cloudBitmap))
       },
     )
     const renderer = await ReactThreeTestRenderer.create(
@@ -336,24 +345,45 @@ describe('Planet', () => {
         <Planet readFrame={() => frame()} />
       </>,
     )
-    await waitFor(() => expect(deliver).toBeDefined())
-    const earth: unknown = renderer.scene.findAll(
-      (node) => node.instance.name === 'earth',
-    )[0].instance
-    if (!(earth instanceof Mesh) || !(earth.material instanceof ShaderMaterial))
-      throw new Error('지구 재질이 없습니다')
-    const material = earth.material
-    const small: unknown = material.uniforms.uAlbedo.value
-    await act(async () => deliver?.())
-    const large: unknown = material.uniforms.uAlbedo.value
-    if (!(large instanceof Texture)) throw new Error('4K 텍스처가 없습니다')
-    expect(large.image).toBe(bitmap)
+    await waitFor(() => expect(deliveries.size).toBe(2))
+    const materialOf = (scale: number) => {
+      const mesh: unknown = renderer.scene.findAll(
+        (node) =>
+          node.instance instanceof Mesh && node.instance.scale.x === scale,
+      )[0].instance
+      if (!(mesh instanceof Mesh) || !(mesh.material instanceof ShaderMaterial))
+        throw new Error('재질이 없습니다')
+      return mesh.material
+    }
+    // 지표(반지름 1)와 구름(1.012)
+    const earth = materialOf(1)
+    const cloudLayer = materialOf(1.012)
+    const small = {
+      albedo: earth.uniforms.uAlbedo.value,
+      clouds: earth.uniforms.uClouds.value,
+    }
+    await act(async () => {
+      for (const deliver of deliveries.values()) deliver()
+    })
+    const largeAlbedo: unknown = earth.uniforms.uAlbedo.value
+    const largeClouds: unknown = earth.uniforms.uClouds.value
+    if (!(largeAlbedo instanceof Texture) || !(largeClouds instanceof Texture))
+      throw new Error('4K 텍스처가 없습니다')
+    expect(largeAlbedo.image).toBe(albedoBitmap)
+    // 구름은 구름 층과 지구의 구름 그림자 둘 다 같은 4K
+    expect(largeClouds.image).toBe(cloudBitmap)
+    expect(cloudLayer.uniforms.uClouds.value).toBe(largeClouds)
     expect(warmOfflineCache).toHaveBeenCalledWith([ALBEDO_LARGE])
-    const dispose = vi.spyOn(large, 'dispose')
+    expect(warmOfflineCache).toHaveBeenCalledWith([CLOUDS_LARGE])
+    const disposes = [largeAlbedo, largeClouds].map((t) =>
+      vi.spyOn(t, 'dispose'),
+    )
     await renderer.unmount()
-    expect(dispose).toHaveBeenCalledOnce()
-    expect(bitmap.close).toHaveBeenCalledOnce()
-    expect(material.uniforms.uAlbedo.value).toBe(small)
+    for (const dispose of disposes) expect(dispose).toHaveBeenCalledOnce()
+    expect(albedoBitmap.close).toHaveBeenCalledOnce()
+    expect(cloudBitmap.close).toHaveBeenCalledOnce()
+    expect(earth.uniforms.uAlbedo.value).toBe(small.albedo)
+    expect(earth.uniforms.uClouds.value).toBe(small.clouds)
     vi.unstubAllGlobals()
   })
 })

@@ -177,6 +177,9 @@ export const TEXTURES_SMALL = {
  */
 export const ALBEDO_LARGE = `${BASE}textures/earth-albedo-4096.webp`
 
+/** 큰 화면용 4K 구름(회색 R 채널, scripts/build-clouds.mjs). 4K 지표와 함께 받아 구름 층과 구름 그림자를 바꿔 끼웁니다 */
+export const CLOUDS_LARGE = `${BASE}textures/earth-clouds-4096.webp`
+
 /**
  * 하늘 자료. 지구가 보인 뒤 따로 받으므로 첫 화면을 늦추지 않습니다.
  * stars: 6.5등급까지의 실제 별 8,404개(예일 밝은 별 목록, 별 하나 6바이트, scripts/build-stars.mjs)

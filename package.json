@@ -34,6 +34,7 @@
     "data:detail": "node scripts/build-detail-patch.mjs",
     "data:stars": "node scripts/build-stars.mjs",
     "data:albedo": "node scripts/build-albedo-4k.mjs",
+    "data:clouds": "node scripts/build-clouds.mjs",
     "poster": "node scripts/capture-globe-poster.mjs",
     "fonts": "node scripts/build-fonts.mjs",
     "prepare": "husky || true"

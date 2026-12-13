@@ -31,6 +31,9 @@ const VIEWPORTS = {
 
 /** 시계를 고정·정지하고 페이지를 연 뒤 글꼴과 정지 이미지를 기다림 */
 async function openStill(page: Page, path: string) {
+  // 탭·버튼을 누르는 것도 3D를 깨우는 입력이라, 그대로 두면 3D 묶음을 받는 빠르기에 따라 크기가 정해지기 전의 캔버스(300×150)가
+  // 화면 구석에 잡혀 결과가 흔들림. 3D 묶음 요청은 응답하지 않고 붙잡아 두어(끊으면 오류 화면이 뜸) 정지 화면만 찍음
+  await page.route(/\/assets\/GlobeCanvas-[^/]+\.js$/, () => undefined)
   await page.clock.install({ time: NOW })
   await page.clock.pauseAt(NOW.getTime() + 1000)
   await page.goto(path)
@@ -98,8 +101,8 @@ test.describe('시각 회귀 · 화면', () => {
       name: '일본 해구 지진 일으키기',
     })
     // 쓰나미 패널은 따로 받는 코드(lazy)이고, React는 "불러오는 중" 안내 직후 받은 패널을 타이머로 잠깐 늦춰 보여 줌.
-    // 시계를 멈춰 두었으므로 조금씩(0.1초) 흘려 그 타이머를 풀어 줌. 흘린 시간이 3D가 저절로 뜨는 5초에 닿지 않게
-    // 모두 합쳐 3초까지만 흘리고, 패널 코드를 받는 동안은 실제 시간으로 기다림(전에는 횟수 제한이 없어 5초를 넘기면 캔버스가 생겼음)
+    // 시계를 멈춰 두었으므로 조금씩(0.1초) 흘려 그 타이머를 풀어 줌. 모두 합쳐 3초까지만 흘리고,
+    // 패널 코드를 받는 동안은 실제 시간으로 기다림
     for (let step = 0; step < 30 && !(await trigger.isVisible()); step++) {
       await page.clock.runFor(100)
       await page.waitForTimeout(300)
