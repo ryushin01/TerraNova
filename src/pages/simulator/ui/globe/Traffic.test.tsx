@@ -50,6 +50,17 @@ describe('Traffic', () => {
     await renderer.unmount()
   })
 
+  it('모형마다 models/ 폴더의 파일 이름이 될 종류 이름을 달아 둔다(glTF 바꿔 끼우기)', async () => {
+    const renderer = await render()
+    for (const mesh of instanced(renderer))
+      expect(mesh.userData.modelKey).toBe(mesh.name)
+    const names = renderer.scene
+      .findAll((node) => typeof node.instance.userData.modelKey === 'string')
+      .map((node) => String(node.instance.userData.modelKey))
+    expect(names).toEqual(expect.arrayContaining(['stack', 'orbiter']))
+    await renderer.unmount()
+  })
+
   it('프레임이 지나면 여객기와 배가 움직인다', async () => {
     const renderer = await render()
     await renderer.advanceFrames(1, 0.1)

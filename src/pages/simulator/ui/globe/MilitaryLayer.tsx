@@ -39,6 +39,7 @@ import { AIRCRAFT, FLEETS, FLIGHTS, SHIPS } from '../../model/military/units'
 import type { AircraftType, ShipClass } from '../../model/military/units'
 import { newPose } from '../../model/traffic/motion'
 import type { Pose } from '../../model/traffic/motion'
+import { swapCustomModels } from './customModels'
 import { buildAircraft, buildSatellite, buildShip } from './militaryModels'
 
 /** 위성 모형의 길이(지구 반지름 1 기준). 실제 크기와 상관없이 보이도록 크게 잡았습니다 */
@@ -87,6 +88,8 @@ function createAssets() {
     for (const [k, n] of counts) {
       const mesh = new InstancedMesh(build(k), material, n)
       mesh.name = `${prefix}-${k}`
+      // models/ 폴더에 종류 이름(예: gen5.glb)의 glTF가 있으면 도형을 바꿔 끼웁니다(customModels.ts)
+      mesh.userData.modelKey = k
       mesh.frustumCulled = false
       mesh.instanceMatrix.setUsage(DynamicDrawUsage)
       for (let i = 0; i < n; i++) mesh.setMatrixAt(i, hidden)
@@ -183,6 +186,8 @@ function place(slot: Slot, pose: Pose, size: number) {
 export function MilitaryLayer({ reducedMotion }: { reducedMotion: boolean }) {
   const assets = useMemo(() => createAssets(), [])
   useEffect(() => () => assets.dispose(), [assets])
+  // models/ 폴더의 glTF로 모형을 바꿔 끼웁니다(없거나 망가지면 코드 모형 그대로)
+  useEffect(() => swapCustomModels(assets.meshes), [assets])
   // 올라오자마자 한 번 그리기를 요청합니다. 첫 그리기에서 버퍼를 GPU에 올리는 일을 미리 해 두어, 사용자의 조작과 겹치지 않게 합니다
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => invalidate(), [invalidate])
