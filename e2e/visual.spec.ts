@@ -22,6 +22,10 @@ test.skip(
 // 같은 환경에서는 결과가 같으므로 재시도하지 않음 (재시도가 처음 쓴 기준 이미지와 비교해 통과하지 않게)
 test.describe.configure({ retries: 0 })
 
+// 서비스 워커는 막음: 설치하며 3D 묶음을 미리 캐시해 두었다가 돌려주면 page.route가 그 요청을 가로채지 못해,
+// 아래 openStill이 3D 묶음을 붙잡아 두어도 캔버스가 끼어듦(CI에서 쓰나미 화면이 그랬음). 화면 비교에는 필요 없음
+test.use({ serviceWorkers: 'block' })
+
 const NOW = new Date('2026-11-20T03:00:00Z')
 
 const VIEWPORTS = {
@@ -32,7 +36,7 @@ const VIEWPORTS = {
 /** 시계를 고정·정지하고 페이지를 연 뒤 글꼴과 정지 이미지를 기다림 */
 async function openStill(page: Page, path: string) {
   // 탭·버튼을 누르는 것도 3D를 깨우는 입력이라, 그대로 두면 3D 묶음을 받는 빠르기에 따라 크기가 정해지기 전의 캔버스(300×150)가
-  // 화면 구석에 잡혀 결과가 흔들림. 3D 묶음 요청은 응답하지 않고 붙잡아 두어(끊으면 오류 화면이 뜸) 정지 화면만 찍음
+  // 화면 구석에 잡혀 결과가 흔들림. 3D 묶음 요청은 응답하지 않고 붙잡아 두어(끊으면 오류 화면이 뜸) 정지 화면만 찍음(서비스 워커를 막아야 걸림)
   await page.route(/\/assets\/GlobeCanvas-[^/]+\.js$/, () => undefined)
   await page.clock.install({ time: NOW })
   await page.clock.pauseAt(NOW.getTime() + 1000)
