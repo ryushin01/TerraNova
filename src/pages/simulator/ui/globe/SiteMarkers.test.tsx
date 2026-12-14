@@ -11,7 +11,8 @@ import ReactThreeTestRenderer from '@react-three/test-renderer'
 import { useLayoutEffect } from 'react'
 import type { ReactElement } from 'react'
 import { useThree } from '@react-three/fiber'
-import type { Mesh, MeshBasicMaterial } from 'three'
+import { Color, Matrix4, Quaternion, Vector3 } from 'three'
+import type { InstancedMesh } from 'three'
 import { useLocale } from '@/shared/i18n'
 import { getSite } from '../../model/site/data'
 import type { Site } from '../../model/site/types'
@@ -24,7 +25,8 @@ vi.mock('@react-three/drei', () => ({
   ),
 }))
 
-const sites = ['tokyo', 'baekdu', 'japan-trench'].map(
+// 도시 둘(같은 묶음의 첫째·둘째), 화산 하나, 해구 하나
+const sites = ['tokyo', 'baekdu', 'japan-trench', 'seoul'].map(
   (id) => getSite(id) as Site,
 )
 
@@ -55,16 +57,36 @@ async function setup(
       />
     </>,
   )
-  const markers = () => renderer.scene.findAll((node) => node.type === 'Mesh')
+  // 종류별로 묶어 그리는 인스턴스 메시들
+  const meshes = () =>
+    renderer.scene.findAll(
+      (node) => 'isInstancedMesh' in node.instance && node.type === 'Mesh',
+    )
+  // 지점 하나의 표식: 어느 묶음의 몇 번째인지와 그 자리·크기·색
+  const marker = (id: string) => {
+    const site = sites.find((item) => item.id === id) as Site
+    const node = meshes().find(
+      (item) => item.instance.name === `markers-${site.kind}`,
+    )
+    if (!node) throw new Error(`${site.kind} 묶음이 없음`)
+    const mesh = node.instance as InstancedMesh
+    const index = sites
+      .filter((item) => item.kind === site.kind)
+      .findIndex((item) => item.id === id)
+    const matrix = new Matrix4()
+    mesh.getMatrixAt(index, matrix)
+    const position = new Vector3()
+    const scale = new Vector3()
+    matrix.decompose(position, new Quaternion(), scale)
+    const tint = new Color()
+    mesh.getColorAt(index, tint)
+    return { node, index, position, scale: scale.x, color: tint.getHexString() }
+  }
   const label = () =>
     renderer.scene
       .findAll((node) => node.instance.name === 'label')
       .map((node) => node.instance.userData.text)
-  const color = (index: number) =>
-    (
-      (markers()[index].instance as Mesh).material as MeshBasicMaterial
-    ).color.getHexString()
-  return { renderer, onSelect, markers, label, color }
+  return { renderer, onSelect, meshes, marker, label }
 }
 
 describe('SiteMarkers', () => {
@@ -74,17 +96,32 @@ describe('SiteMarkers', () => {
   })
 
   it('지점마다 표시를 하나씩 지표면 바로 위에 놓는다', async () => {
-    const { markers, label } = await setup()
-    expect(markers()).toHaveLength(3)
-    for (const marker of markers())
-      expect(marker.instance.position.length()).toBeCloseTo(1.006)
+    const { marker, label } = await setup()
+    for (const site of sites)
+      expect(marker(site.id).position.length()).toBeCloseTo(1.006)
     expect(label()).toEqual([])
   })
 
+  it('종류가 같은 지점은 메시 하나로 묶어 그린다', async () => {
+    // 지점마다 메시를 두면 지점 수(114곳)만큼 그리기 호출이 생김. 종류(8가지)별로 묶어 줄임
+    const { meshes, renderer } = await setup()
+    // 그리는 메시는 종류 수(도시·화산·해구)만큼뿐
+    expect(renderer.scene.findAll((node) => node.type === 'Mesh')).toHaveLength(
+      3,
+    )
+    expect(meshes().map((node) => node.instance.name)).toEqual([
+      'markers-city',
+      'markers-volcano',
+      'markers-trench',
+    ])
+    expect((meshes()[0].instance as InstancedMesh).count).toBe(2)
+  })
+
   it('고른 지점은 하늘색으로 크게 보이고 이름표가 붙는다', async () => {
-    const { markers, label, color } = await setup({ selectedId: 'baekdu' })
-    expect(color(1)).toBe('00a1ff')
-    expect(markers()[1].instance.scale.x).toBeCloseTo(1.8)
+    const { marker, label } = await setup({ selectedId: 'baekdu' })
+    expect(marker('baekdu').color).toBe('00a1ff')
+    expect(marker('baekdu').scale).toBeCloseTo(1.8)
+    expect(marker('tokyo').scale).toBeCloseTo(1)
     expect(label()).toEqual(['백두산'])
   })
 
@@ -95,34 +132,45 @@ describe('SiteMarkers', () => {
   })
 
   it('상태에 따라 색이 다르다', async () => {
-    const { color } = await setup({
+    const { marker } = await setup({
       tones: { tokyo: 'danger', 'japan-trench': 'protected' },
     })
-    expect(color(0)).toBe('ff4d4d')
-    expect(color(1)).toBe('daf2ff')
-    expect(color(2)).toBe('00a1ff')
+    expect(marker('tokyo').color).toBe('ff4d4d')
+    expect(marker('baekdu').color).toBe('daf2ff')
+    expect(marker('seoul').color).toBe('daf2ff')
+    expect(marker('japan-trench').color).toBe('00a1ff')
   })
 
   it('누르면 그 지점을 고른다', async () => {
-    const { renderer, markers, onSelect } = await setup()
-    await renderer.fireEvent(markers()[2], 'click')
-    expect(onSelect).toHaveBeenCalledWith('japan-trench')
+    const { renderer, marker, onSelect } = await setup()
+    // 같은 묶음의 둘째 도시: 묶음 안의 차례(instanceId)로 지점을 가려냄
+    const seoul = marker('seoul')
+    await renderer.fireEvent(seoul.node, 'click', { instanceId: seoul.index })
+    expect(onSelect).toHaveBeenCalledWith('seoul')
+    const trench = marker('japan-trench')
+    await renderer.fireEvent(trench.node, 'click', {
+      instanceId: trench.index,
+    })
+    expect(onSelect).toHaveBeenLastCalledWith('japan-trench')
   })
 
   it('마우스를 올리면 이름표와 손가락 커서가 나오고, 벗어나면 고른 지점으로 돌아간다', async () => {
-    const { renderer, markers, label } = await setup({ selectedId: 'tokyo' })
-    await renderer.fireEvent(markers()[1], 'pointerOver')
+    const { renderer, marker, label } = await setup({ selectedId: 'tokyo' })
+    const { node, index } = marker('baekdu')
+    await renderer.fireEvent(node, 'pointerOver', { instanceId: index })
     expect(label()).toEqual(['백두산'])
-    expect(markers()[1].instance.scale.x).toBeCloseTo(1.4)
+    expect(marker('baekdu').scale).toBeCloseTo(1.4)
     expect(document.body.style.cursor).toBe('pointer')
-    await renderer.fireEvent(markers()[1], 'pointerOut')
+    await renderer.fireEvent(node, 'pointerOut', { instanceId: index })
     expect(label()).toEqual(['도쿄'])
+    expect(marker('baekdu').scale).toBeCloseTo(1)
     expect(document.body.style.cursor).toBe('')
   })
 
   it('마우스를 올린 채 마커가 사라지면 커서를 되돌린다', async () => {
-    const { renderer, markers } = await setup()
-    await renderer.fireEvent(markers()[0], 'pointerOver')
+    const { renderer, marker } = await setup()
+    const { node, index } = marker('tokyo')
+    await renderer.fireEvent(node, 'pointerOver', { instanceId: index })
     expect(document.body.style.cursor).toBe('pointer')
     await renderer.unmount()
     expect(document.body.style.cursor).toBe('')

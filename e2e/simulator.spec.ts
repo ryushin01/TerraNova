@@ -98,8 +98,9 @@ test.describe('시뮬레이터 첫 화면', () => {
   }
 
   test('모든 탭에서 axe 접근성 검사를 통과한다', async ({ page }) => {
-    // 탭 9개를 차례로 검사하므로 느린 CI에서도 끝나도록 넉넉히
-    test.setTimeout(150_000)
+    // 탭 9개를 차례로 검사하므로 느린 CI에서도 끝나도록 넉넉히. CI(SwiftShader)에서 2.6분이 걸려
+    // 150초 한도를 오르내리다 시간 초과가 났으므로 오프라인 검사와 같은 300초로 둠
+    test.setTimeout(300_000)
     await page.goto('/')
     await page.locator('canvas').waitFor()
     for (const name of [
@@ -336,12 +337,13 @@ test.describe('저장·공유', () => {
     await expect(
       other.getByRole('slider', { name: '해수면 (2020년 대비)' }),
     ).toHaveValue('22')
+    // 불러온 기록이 남아 있는지 다시 봄. 그사이 새 사건(침수 등)이 맨 위에 쌓일 수 있어 첫 줄이 아니라 목록 전체에서 찾음
     await expect(
       other
         .getByRole('list', { name: '사건 기록' })
         .getByRole('listitem')
-        .first(),
-    ).toContainText('공유 링크의 시나리오를 불러왔습니다')
+        .filter({ hasText: '공유 링크의 시나리오를 불러왔습니다' }),
+    ).toHaveCount(1)
   })
 
   test('공유 링크로 열면 처음 화면과 상태가 달라 정지 이미지 없이 바로 3D를 불러온다', async ({
