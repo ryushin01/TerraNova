@@ -19,7 +19,7 @@ import {
 } from 'react'
 import type { ReactElement, RefObject } from 'react'
 import { Vector3 } from 'three'
-import type { Camera } from 'three'
+import type { Camera, InstancedMesh } from 'three'
 import { ALL_SITES, getSite } from '../../model/site/data'
 import { MAX_DISTANCE, MIN_DISTANCE, orbitPosition } from '../../model/camera'
 import { AMBIENT_FRAME_MS } from '../../model/render'
@@ -441,8 +441,13 @@ describe('GlobeScene', () => {
     await off.renderer.unmount()
 
     const on = await render({ showMarkers: true, reducedMotion: false })
+    // 표식은 종류별 인스턴스 메시로 묶여 있어, 묶음마다 든 개수를 더하면 지점 수
     const markers = on.renderer.scene.findAll((node) => node.type === 'Mesh')
-    expect(markers).toHaveLength(ALL_SITES.length)
+    const count = markers.reduce(
+      (sum, node) => sum + (node.instance as InstancedMesh).count,
+      0,
+    )
+    expect(count).toBe(ALL_SITES.length)
     expect(seen.controls?.enableDamping).toBe(true)
     await on.renderer.unmount()
   })
