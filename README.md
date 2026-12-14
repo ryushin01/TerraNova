@@ -114,7 +114,7 @@
 | 상태       | zustand, TanStack Query(사이트 안 자료 캐시) · ky(HTTP), ArkType(공유 링크·저장값·오늘의 지구 자료 검사)                                                                |
 | 스타일     | Tailwind CSS 4, 웹 폰트(Epilogue, 페이퍼로지)                                                                                                                           |
 | 품질       | ESLint, Prettier, Steiger(FSD 검사), Vitest + Testing Library·React Three Test Renderer, 스토리 테스트(Vitest 브라우저 모드 + axe), Playwright E2E + axe, Lighthouse CI |
-| 문서       | Storybook 10 (`@storybook/react-vite`, a11y·Vitest 애드온)                                                                                                              |
+| 문서       | Storybook 11 (`@storybook/react-vite`, a11y·Vitest 애드온)                                                                                                              |
 | 배포·CI    | GitHub Pages, GitHub Actions                                                                                                                                            |
 
 ## 시작하기
