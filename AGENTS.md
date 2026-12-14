@@ -13,7 +13,7 @@ AI 코딩 에이전트(Codex, Claude Code 등)가 이 저장소에서 일할 때
 - TanStack Start(정적 사전 렌더링) + TanStack Router, React 19.3(`Activity`·`ViewTransition`·`useEffectEvent`·`ref` prop), three.js·React Three Fiber 9·drei, 직접 작성한 GLSL, zustand, TanStack Query(사이트 안 자료 캐시)·ky(HTTP 호출, 앱 코드에서 `fetch` 직접 호출 대신), Tailwind CSS 4, Storybook 11.
 - TypeScript는 두 판: 타입 검사는 TypeScript 7(`@typescript/native`의 `bin/tsc`), `typescript` 패키지는 6으로 둡니다(ESLint·Storybook·편집기용, typescript-eslint가 `<6.1`만 지원).
 - **FSD 2.1, pages-first.** 층 순서(위→아래): `app` → `pages` → `shared`. 시뮬레이터에서만 쓰는 코드는 모두 `src/pages/simulator` 슬라이스(`api`·`lib`·`model`·`ui`)에, 404는 `pages/not-found`, 여러 곳에서 쓰는 UI·유틸만 `shared`에 둡니다. `src/routes/`는 페이지를 연결만 합니다. `pnpm lint:fsd`(Steiger)로 검사하며 `src/routes`, `src/router.tsx`, 생성 파일은 뺍니다.
-- 성능 규칙: 패널은 `useWorld` 대신 `useWorldSampled`로 읽습니다. 3D 장면은 `useWorld.getState()`로 매 프레임 읽습니다. 크기가 매 프레임 바뀌는 도형은 `args`로 넘기지 않고 `scale`·정점 수정으로 바꿉니다. 마운트 뒤 바꾸는 셰이더 값은 `ref.current.uniforms`에 씁니다.
+- 성능 규칙: 같은 모양을 여럿 그리면 인스턴스 메시로 묶습니다(지점 표식은 종류별 하나, `SiteMarkers`). 패널은 `useWorld` 대신 `useWorldSampled`로 읽습니다. 3D 장면은 `useWorld.getState()`로 매 프레임 읽습니다. 크기가 매 프레임 바뀌는 도형은 `args`로 넘기지 않고 `scale`·정점 수정으로 바꿉니다. 마운트 뒤 바꾸는 셰이더 값은 `ref.current.uniforms`에 씁니다.
 - React 19.3 규칙: 가려진 탭은 `Tabs`가 `<Activity>`로 쉬게 합니다(처음 보이는 탭은 감싸지 않음: 감싸면 따로 늦게 하이드레이션되어 첫 입력을 놓침). 화면 전환은 `PageTransition`만 쓰고, 서버 HTML로 그려진 화면에는 `<ViewTransition>`을 넣지 않습니다. 이펙트 안에서 최신 값을 읽는 콜백은 `useEffectEvent`, `forwardRef` 대신 `ref` prop.
 - 공용 훅은 `shared/lib/hooks.ts`(`useMediaQuery`·`usePrefersReducedMotion`·`useDocumentTitle`·`useInterval`·`useHydrated`·하이드레이션 전 입력을 살리는 `useEarlyInput`) 한 파일에(Steiger의 `shared/lib` 파일 수 한도 15), 한가할 때 실행은 `runWhenIdleAfterLoad`(`idle.ts`)를 씁니다.
 - 고도 패치는 지구 셰이더 텍스처 16개 한도를 넘으면 안 됩니다(`detailPatches.test.ts`).
@@ -31,7 +31,7 @@ pnpm install
 pnpm dev   # http://localhost:3000
 ```
 
-- 환경 변수(이름만): `BASE_PATH`(하위 경로 빌드, 예: `/TerraNova/`), `BASE_URL`(`pnpm screenshots` 대상).
+- 환경 변수(이름만): `BASE_PATH`(하위 경로 빌드, 예: `/TerraNova/`), `BASE_URL`(`pnpm screenshots` 대상), `E2E_PORT`(E2E 미리보기 서버 포트, 기본 4174, 다른 서버와 겹치면 바꿈).
 - 자료·도구 명령: `pnpm fonts`(화면 글자를 바꾼 뒤 한글 글꼴 다시 만들기, 원본을 바꾸면 `--all`), `pnpm poster`(지구본 정지 이미지, Storybook을 띄운 뒤), `pnpm screenshots`(README 화면), `pnpm data:elevation`, `pnpm data:detail`, `pnpm data:stars`(밤하늘 별), `pnpm data:albedo`(넓은 화면용 4K 지표), `pnpm data:clouds`(구름 2K·4K). 사용법은 각 스크립트 머리말.
 
 ## 4. 검사·테스트 명령
