@@ -166,15 +166,15 @@ src/
 | 문서                                           | 내용                                                            |
 | ---------------------------------------------- | --------------------------------------------------------------- |
 | [개발 가이드](docs/DEVELOPMENT.md)             | 구조, 시뮬레이션 모델, 셰이더, 테스트, 접근성                   |
-| [데이터 출처](docs/data-sources.md)            | 고도·텍스처 자료와 라이선스, 변환 방법                          |
-| [성능](docs/performance.md)                    | Lighthouse 측정 결과와 개선 내용                                |
-| [배포](docs/DEPLOYMENT.md)                     | GitHub Pages 배포와 하위 경로 설정                              |
 | [아키텍처](docs/ARCHITECTURE.md)               | 구성, 시뮬레이션·렌더링 분리, 데이터 흐름                       |
 | [시퀀스 다이어그램](docs/sequence-diagrams.md) | 첫 방문·시간 진행·재해·오늘의 지구·탭과 화면 전환·오프라인 흐름 |
 | [디자인 시스템](docs/DESIGN_SYSTEM.md)         | 색·글꼴 토큰, 공용 컴포넌트                                     |
+| [배포](docs/DEPLOYMENT.md)                     | GitHub Pages 배포와 하위 경로 설정                              |
 | [운영 런북](docs/RUNBOOK.md)                   | 배포 확인·되돌리기, 자료 갱신 실패 대응                         |
 | [보안 정책](SECURITY.md)                       | 제보 방법, 비밀값, 외부 입력 검사                               |
+| [성능](docs/performance.md)                    | Lighthouse 측정 결과와 개선 내용                                |
 | [로드맵](ROADMAP.md)                           | 버전별 흐름과 다음 후보                                         |
+| [데이터 출처](docs/data-sources.md)            | 고도·텍스처 자료와 라이선스, 변환 방법                          |
 | [버전 기록](CHANGELOG.md)                      | 버전별 변경 내용                                                |
 
 ## 웹 폰트
