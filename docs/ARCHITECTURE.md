@@ -22,13 +22,14 @@
 - 크기가 매 프레임 바뀌는 도형은 `args`로 넘기지 않고 `scale`·정점 수정으로 바꾸고, 마운트 뒤 바꾸는 셰이더 값은 `ref.current.uniforms`에 씁니다.
 - 위성·군사 계산은 `model/military/`(실제 단위 km·초·m/s), 보이게 키운 배율은 `motion.ts`의 `DISPLAY` 한 곳에만 둡니다.
 - 고도 패치는 지구 셰이더 텍스처 16개 한도를 넘지 않습니다(`detailPatches.test.ts`).
+- 탈것 3D 모형은 코드로 만든 저폴리가 기본이고, 저장소 맨 위 `models/`에 종류 이름의 glTF를 넣으면 지구가 보인 뒤 바꿔 끼웁니다(`ui/globe/customModels.ts`, 모두 재질 하나를 써서 새 셰이더를 컴파일하지 않음).
 
 자세한 모델·셰이더·성능 규칙은 [개발 가이드](DEVELOPMENT.md), [성능](performance.md), 자료 출처는 [데이터 출처](data-sources.md)에 있습니다.
 
 ## 데이터 흐름
 
 1. 배포 워크플로가 USGS 지진·NOAA 지자기 Kp를 받아 `public/data/today.json`과 코드에 넣는 오프라인 스냅숏(`api/today-snapshot.json`)을 갱신합니다(`scripts/fetch-today.ts`).
-2. 빌드가 사이트와 Storybook을 `dist/client`에 만듭니다(`BASE_PATH`로 하위 경로 반영).
+2. 빌드가 사이트와 Storybook을 `dist/client`에 만듭니다(`BASE_PATH`로 하위 경로 반영). 이때 Vite 플러그인이 서비스 워커의 캐시 버전·미리 받기 목록(`scripts/vite-sw-version.ts`)과 RSS 피드 `feed.xml`(`scripts/vite-feed.ts`, 오늘의 지구 자료와 CHANGELOG)을 만듭니다.
 3. 브라우저는 사이트 안 파일(`textures/`, `data/`, 글꼴)만 받고, 서비스 워커가 한 번 방문 뒤 오프라인 동작을 맡습니다.
 
 흐름을 시간 순서로 그린 그림은 [시퀀스 다이어그램](sequence-diagrams.md)에 있습니다.
