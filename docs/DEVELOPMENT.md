@@ -4,19 +4,19 @@
 
 [Feature-Sliced Design 2.1](https://feature-sliced.design)을 따릅니다. 시뮬레이터 화면에서만 쓰는 코드는 모두 `pages/simulator` 슬라이스 안에 두고(pages-first), 없는 주소 안내는 `pages/not-found`, 여러 곳에서 쓰는 UI와 유틸만 `shared`에 둡니다. `pnpm lint:fsd`(Steiger)로 검사하며 `src/routes`, `src/router.tsx`, 생성 파일은 검사에서 뺍니다.
 
-| 위치                                            | 내용                                                                                                                                                                                   |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/routes/`                                   | TanStack Router 파일 라우트. `index.tsx`는 `SimulatorPage`를 연결만 합니다                                                                                                             |
-| `src/app/`                                      | 전역 CSS(Tailwind 테마 토큰), HTML 문서 틀(`lang="ko"`), 오류 화면(`AppErrorPage`, 라우터 기본 오류 화면), 배포 뒤 옛 코드 조각을 받지 못하면 새로고침(`useReloadOnStaleBuild`)        |
-| `src/pages/not-found/`                          | 없는 주소 안내(`NotFoundPage`, 라우터 기본 404 화면)                                                                                                                                   |
-| `pages/simulator/model/world/`                  | 시뮬레이션 엔진(순수 함수)·재해 계산·시나리오·시간·zustand 스토어, 화면 표시용으로 솎은 상태(`sampled.ts`)                                                                             |
-| `pages/simulator/model/site/`, `structure/`     | 도시·화산·해구·해협·빙하 데이터, 거대 구조물 목록                                                                                                                                      |
-| `pages/simulator/model/frame.ts`                | 스토어 상태 → 매 프레임 셰이더 입력(태양 방향, 파면, 화산재, 폭풍, 오로라)                                                                                                             |
-| `pages/simulator/lib/shaders.ts`                | 지구·구름·대기 GLSL                                                                                                                                                                    |
-| `pages/simulator/ui/globe/`                     | 지구본 화면(`GlobeViewport`: 정지 이미지·조작 버튼), 3D 묶음(`GlobeCanvas`: Canvas·장면), 지구, 마커, 구조물, 분출 기둥 (옆에 스토리·테스트, 스토리 전용 3D 무대 `StoryStage`)         |
-| `shared/ui/`                                    | Button(`buttonClasses`로 버튼 모양 링크도), Tabs, RangeField, SelectField, ChoiceGroup, StatusMessage, MessageScreen(404·오류 안내 틀), PageTransition(화면 전환) (옆에 스토리·테스트) |
-| `shared/lib/`                                   | 위경도 ↔ 3D 좌표, 대권 거리, 태양 직하점·계절, 숫자 서식, 공용 훅(`hooks.ts`), 한가할 때 실행(`idle.ts`), 저장소·오프라인 캐시 도우미                                                  |
-| `shared/api/`, `shared/config/`, `shared/i18n/` | TanStack Query 클라이언트·ky, 사이트 주소·텍스처·고도 패치 목록, 언어 상태                                                                                                             |
+| 위치                                            | 내용                                                                                                                                                                                                                                    |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/routes/`                                   | TanStack Router 파일 라우트. `index.tsx`는 `SimulatorPage`를 연결만 합니다                                                                                                                                                              |
+| `src/app/`                                      | 전역 CSS(Tailwind 테마 토큰), HTML 문서 틀(`lang="ko"`), 오류 화면(`AppErrorPage`, 라우터 기본 오류 화면), 배포 뒤 옛 코드 조각을 받지 못하면 새로고침(`useReloadOnStaleBuild`)                                                         |
+| `src/pages/not-found/`                          | 없는 주소 안내(`NotFoundPage`, 라우터 기본 404 화면)                                                                                                                                                                                    |
+| `pages/simulator/model/world/`                  | 시뮬레이션 엔진(순수 함수)·재해 계산·시나리오·시간·zustand 스토어, 화면 표시용으로 솎은 상태(`sampled.ts`)                                                                                                                              |
+| `pages/simulator/model/site/`, `structure/`     | 도시·화산·해구·해협·빙하 데이터, 거대 구조물 목록                                                                                                                                                                                       |
+| `pages/simulator/model/frame.ts`                | 스토어 상태 → 매 프레임 셰이더 입력(태양 방향, 파면, 화산재, 폭풍, 오로라)                                                                                                                                                              |
+| `pages/simulator/lib/shaders.ts`                | 지구·구름·대기 GLSL                                                                                                                                                                                                                     |
+| `pages/simulator/ui/globe/`                     | 지구본 화면(`GlobeViewport`: 정지 이미지·조작 버튼), 3D 묶음(`GlobeCanvas`: Canvas·장면), 지구, 마커, 구조물, 분출 기둥, 밤하늘(`SkyLayer`), glTF 모형 바꾸기(`customModels.ts`) (옆에 스토리·테스트, 스토리 전용 3D 무대 `StoryStage`) |
+| `shared/ui/`                                    | Button(`buttonClasses`로 버튼 모양 링크도), Tabs, RangeField, SelectField, ChoiceGroup, StatusMessage, MessageScreen(404·오류 안내 틀), PageTransition(화면 전환) (옆에 스토리·테스트)                                                  |
+| `shared/lib/`                                   | 위경도 ↔ 3D 좌표, 대권 거리, 태양 직하점·계절, 숫자 서식, 공용 훅(`hooks.ts`), 한가할 때 실행(`idle.ts`), 저장소·오프라인 캐시 도우미                                                                                                   |
+| `shared/api/`, `shared/config/`, `shared/i18n/` | TanStack Query 클라이언트·ky, 사이트 주소·텍스처·고도 패치 목록, 언어 상태                                                                                                                                                              |
 
 화면은 빌드 때 HTML로 사전 렌더링합니다(`dist/client`, 정적 호스팅 가능). three.js를 쓰는 `GlobeCanvas`만 `lazy`로 따로 받습니다.
 
@@ -217,7 +217,7 @@ Vitest는 두 프로젝트로 나뉩니다(`vitest.config.ts`).
 
 ## 의존성 업데이트
 
-Dependabot(`.github/dependabot.yml`)이 매주 월요일 오전 9시(한국 시각)에 npm(pnpm)과 GitHub Actions 업데이트 PR을 엽니다. 개발 도구와 배포 의존성의 부·수 버전은 각각 한 PR로 묶고, 공개 뒤 3일이 지난 판만 올립니다(pnpm의 공개 대기 기간 1일보다 넉넉히). 보안 알림과 보안 업데이트 PR도 켜 두었습니다. CI가 통과하면 검토해 합칩니다.
+Dependabot(`.github/dependabot.yml`)이 매주 월요일 오전 9시(한국 시각)에 npm(pnpm)과 GitHub Actions 업데이트 PR을 엽니다. 개발 도구와 배포 의존성의 부·수 버전은 각각 한 PR로 묶고, 공개 뒤 3일이 지난 판만 올립니다(pnpm의 공개 대기 기간 1일보다 넉넉히). 보안 알림과 보안 업데이트 PR도 켜 두었습니다. 봇 PR은 그대로 병합하지 않고, 같은 변경을 ryushin01 커밋으로 다시 만든 PR에서 검사가 통과하면 병합한 뒤 원래 PR은 사유 댓글과 함께 닫습니다.
 
 TypeScript는 두 판을 함께 둡니다. 타입 검사(`pnpm typecheck`)는 TypeScript 7(Go로 다시 쓴 컴파일러, 이 저장소에서 약 5초 → 1초)이고, `@typescript/native` 별칭(`npm:typescript@^7`)의 `bin/tsc`를 경로로 직접 실행합니다. `typescript`는 완전한 TypeScript 6으로 두어 ESLint(typescript-eslint는 `typescript <6.1`만 지원)·Storybook 문서 생성·편집기(작업 공간 TypeScript로 언어 서버를 띄우는 IntelliJ·VS Code·typescript-language-server)가 전처럼 동작합니다. TypeScript 7.0에는 아직 공개 API가 없습니다. 공식 발표가 권한 6 호환 패키지(`@typescript/typescript6`)는 `lib/tsserver.js`와 `lib.*.d.ts`가 없어 편집기 언어 서버가 시작하지 못하므로 쓰지 않았습니다. 두 패키지가 모두 `tsc` 실행 파일을 내놓아 어느 쪽이 `tsc`로 연결될지 정해져 있지 않으니 `tsc`를 직접 부르지 말고 `pnpm typecheck`를 씁니다. typescript-eslint가 7을 지원하면 하나로 합칩니다.
 
