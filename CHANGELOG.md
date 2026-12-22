@@ -1,5 +1,12 @@
 # 변경 기록
 
+## 1.14.2 - 2026-12-23
+
+Dependabot 의존성 PR 3개(28건)를 ryushin01 커밋으로 다시 만들어 넣었습니다. 화면과 동작은 그대로입니다.
+
+- 의존성(운영): ArkType 3.0.2(메이저, 스키마 코드는 그대로 통과), `@tanstack/react-query` 5.108.8, `@tanstack/react-router` 1.171.0, `@tanstack/react-start` 1.170.1, `ky` 2.3.0, `@fontsource-variable/epilogue` 5.3.1(#59·#75 대체)
+- 의존성(개발): Vite 8.4.4, Vitest 5.1.2, Storybook 11.0.7, Playwright 1.66.1, `@lhci/cli` 0.18.0, ESLint 10.17.0, Prettier 3.10.3, `subset-font` 2.10.0 등 22건(#81 대체)
+
 ## 1.14.1 - 2026-12-14
 
 고도화 검수에서 나온 성능 개선입니다. 화면과 동작은 그대로입니다.
