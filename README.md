@@ -109,7 +109,7 @@
 
 | 구분       | 사용 기술                                                                                                                                                               |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 프레임워크 | TanStack Start 1.169 (정적 사전 렌더링), TanStack Router, React 19.3, TypeScript 7(타입 검사) · 6(편집기·ESLint·Storybook)                                              |
+| 프레임워크 | TanStack Start 1.170 (정적 사전 렌더링), TanStack Router, React 19.3, TypeScript 7(타입 검사) · 6(편집기·ESLint·Storybook)                                              |
 | 3D         | three.js, React Three Fiber 9, drei, 직접 작성한 GLSL 셰이더                                                                                                            |
 | 상태       | zustand, TanStack Query(사이트 안 자료 캐시) · ky(HTTP), ArkType(공유 링크·저장값·오늘의 지구 자료 검사)                                                                |
 | 스타일     | Tailwind CSS 4, 웹 폰트(Epilogue, 페이퍼로지)                                                                                                                           |
