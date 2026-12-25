@@ -107,6 +107,8 @@ describe('오늘의 지구 자료 받기 (배포 때)', () => {
     writeFileSync(file, JSON.stringify(kept))
     const failing = fakeFetch({ [SOURCES.quakes]: usgs })
 
+    // CI에서는 GITHUB_ACTIONS가 이미 켜져 있으므로 로컬 모습부터 보려고 끔
+    vi.stubEnv('GITHUB_ACTIONS', '')
     await updateToday(file, failing, now)
     expect(console.warn).toHaveBeenLastCalledWith(
       expect.stringMatching(/^오늘의 지구.*2026-11-10T21:00:00Z, 10일 전/),
