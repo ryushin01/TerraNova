@@ -13,7 +13,7 @@ TerraNova는 서버·로그인·사용자 데이터가 없는 정적 웹 시뮬�
 
 - 이 저장소는 비밀값을 쓰지 않습니다. 배포 워크플로(`.github/workflows/pages.yml`)는 `GITHUB_TOKEN` 권한(`contents: read`, `pages: write`, `id-token: write`)만 씁니다.
 - `.env`와 `VITE_*` 변수에 비밀값을 넣지 않고, 유료 API 키를 쓰지 않습니다.
-- 환경 변수는 `BASE_PATH`(하위 경로 빌드)와 `BASE_URL`(`pnpm screenshots` 대상)뿐이며 둘 다 공개 값입니다.
+- 환경 변수는 `BASE_PATH`(하위 경로 빌드), `BASE_URL`(`pnpm screenshots` 대상), `E2E_PORT`(E2E 미리보기 서버 포트), `UPDATE_SNAPSHOTS`(시각 회귀 기준 이미지를 새로 만들 때)뿐이며 모두 공개 값입니다.
 
 ## 외부 입력 검사
 

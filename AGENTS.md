@@ -18,7 +18,7 @@ AI 코딩 에이전트(Codex, Claude Code 등)가 이 저장소에서 일할 때
 - 공용 훅은 `shared/lib/hooks.ts`(`useMediaQuery`·`usePrefersReducedMotion`·`useDocumentTitle`·`useInterval`·`useHydrated`·하이드레이션 전 입력을 살리는 `useEarlyInput`) 한 파일에(Steiger의 `shared/lib` 파일 수 한도 15), 한가할 때 실행은 `runWhenIdleAfterLoad`(`idle.ts`)를 씁니다.
 - 고도 패치는 지구 셰이더 텍스처 16개 한도를 넘으면 안 됩니다(`detailPatches.test.ts`).
 - 위성·군사: 계산은 `model/military/`(실제 단위 km·초·m/s), 보이게 키운 배율은 `motion.ts`의 `DISPLAY` 한 곳에만 둡니다(화면의 "표시 배율"과 같은 값). 훈련 장면(`exercise.ts`·`ExerciseLayer.tsx`)도 같은 배율·재질을 쓰고, 재해 규칙은 운항의 `trafficConditions`를 그대로 씁니다. 모형은 코드로 만든 저폴리만(상표·도장·로고 없음). 3D 모형은 운항 모형과 같은 재질을 써서 셰이더를 새로 컴파일하지 않고, 지구가 보인 뒤(`onReady`)에 올립니다. 군사 위성은 일반 유형 이름만 쓰고 위치는 설명용입니다.
-- 자세한 내용: `docs/DEVELOPMENT.md`(구조, 모델, 셰이더, 캐시, 언어, 글꼴, 테스트, 접근성), `docs/DEPLOYMENT.md`, `docs/data-sources.md`, `docs/performance.md`, `docs/ARCHITECTURE.md`, `docs/sequence-diagrams.md`, `docs/DESIGN_SYSTEM.md`, `docs/RUNBOOK.md`, `docs/adr/`, `SECURITY.md`, `ROADMAP.md`.
+- 자세한 내용: `docs/DEVELOPMENT.md`(구조, 모델, 셰이더, 캐시, 언어, 글꼴, 테스트, 접근성), `docs/FEATURES.md`(기능별 수치·규칙), `docs/DEPLOYMENT.md`, `docs/data-sources.md`, `docs/performance.md`, `docs/ARCHITECTURE.md`, `docs/sequence-diagrams.md`, `docs/DESIGN_SYSTEM.md`, `docs/RUNBOOK.md`, `docs/adr/`, `SECURITY.md`, `ROADMAP.md`.
 
 ## 3. 설치·개발 명령
 
@@ -31,7 +31,7 @@ pnpm install
 pnpm dev   # http://localhost:3000
 ```
 
-- 환경 변수(이름만): `BASE_PATH`(하위 경로 빌드, 예: `/TerraNova/`), `BASE_URL`(`pnpm screenshots` 대상), `E2E_PORT`(E2E 미리보기 서버 포트, 기본 4174, 다른 서버와 겹치면 바꿈).
+- 환경 변수(이름만): `BASE_PATH`(하위 경로 빌드, 예: `/TerraNova/`), `BASE_URL`(`pnpm screenshots` 대상), `E2E_PORT`(E2E 미리보기 서버 포트, 기본 4174, 다른 서버와 겹치면 바꿈), `UPDATE_SNAPSHOTS`(시각 회귀 기준 이미지를 새로 만들 때만 `missing`).
 - 자료·도구 명령: `pnpm fonts`(화면 글자를 바꾼 뒤 한글 글꼴 다시 만들기, 원본을 바꾸면 `--all`), `pnpm poster`(지구본 정지 이미지, Storybook을 띄운 뒤), `pnpm screenshots`(README 화면), `pnpm data:elevation`, `pnpm data:detail`, `pnpm data:stars`(밤하늘 별), `pnpm data:albedo`(넓은 화면용 4K 지표), `pnpm data:clouds`(구름 2K·4K). 사용법은 각 스크립트 머리말.
 
 ## 4. 검사·테스트 명령
@@ -92,7 +92,7 @@ pnpm dev   # http://localhost:3000
 ## 8. 보안·주의사항
 
 - 비밀값·`.env`를 커밋하지 않습니다. 유료 API 키를 쓰지 않습니다.
-- 방문자 브라우저는 외부 API를 부르지 않습니다. 오늘의 지구 자료는 배포할 때 받아 `public/data/today.json`에 넣습니다(받지 못하면 마지막 자료로 배포). E2E가 외부 요청 없음을 확인합니다.
+- 방문자 브라우저는 외부 API를 부르지 않습니다. 오늘의 지구 자료는 배포할 때 받아 `public/data/today.json`에 넣습니다(받지 못하면 마지막 자료로 배포하고 Actions 실행 요약에 경고). E2E가 외부 요청 없음을 확인합니다.
 - 서비스 워커 캐시 버전과 미리 받을 목록은 빌드가 채웁니다(`scripts/vite-sw-version.ts`). 손으로 버전을 올리지 않습니다.
 - 저장 키는 `terranova:*`입니다. 옛 키(`earth-plan:*`)를 옮기는 코드(`readMigrated`)를 지우지 않습니다.
 - 공유 링크(`?s=`)는 불러올 때 모든 값을 범위·종류까지 검사하고, 잘못되면 무시합니다.
