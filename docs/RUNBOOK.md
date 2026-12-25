@@ -22,7 +22,7 @@
 
 1. `gh run list --workflow pages.yml`로 직전 정상 배포를 찾습니다.
 2. 문제 커밋을 `git revert`한 PR을 만들어 병합하면 main 푸시로 다시 배포됩니다. 이미 병합된 정상 상태로 되돌릴 때는 Actions에서 **Run workflow**로 `main`을 다시 배포합니다([배포](DEPLOYMENT.md#직접-실행)).
-3. 배포 뒤 사이트와 Storybook 주소가 200인지 확인합니다.
+3. 배포 뒤 사이트와 Storybook 주소가 200인지 확인합니다. 명령과 버전 확인은 [배포 문서](DEPLOYMENT.md#되돌리는-방법)에 있습니다.
 
 ## 자주 생기는 문제
 
