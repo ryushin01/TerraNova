@@ -40,3 +40,29 @@ BASE_PATH=/TerraNova/ pnpm build:all
 ## 직접 실행
 
 Actions 탭에서 **Pages** 워크플로를 고르고 **Run workflow**를 누르면 `main`을 다시 배포합니다.
+
+## 되돌리는 방법
+
+GitHub Pages에는 이전 배포로 돌리는 단추가 없습니다. 문제 커밋을 되돌리는 PR을 병합해 다시 배포합니다(`main`에 직접 푸시하지 않음). 배포 직후 문제가 생기면 원인을 고치기 전에 먼저 되돌립니다.
+
+1. 문제 배포의 커밋을 찾습니다: `gh run list -w pages.yml -L 10`. 예약 배포(`schedule`)부터 문제면 코드가 아니라 그날 받은 오늘의 지구 자료일 수 있습니다([운영 런북](RUNBOOK.md#오늘의-지구-자료가-갱신되지-않음))
+2. 되돌리는 PR을 만들어 병합합니다.
+
+   ```bash
+   git fetch origin && git switch -c fix/revert-<PR 번호> origin/main
+   git revert --no-commit <커밋>      # 여러 개면 최신 것부터
+   git commit -m "fix: <무엇>을 되돌림"
+   git push -u origin fix/revert-<PR 번호>
+   gh pr create --fill && gh pr checks --watch
+   gh pr merge --squash
+   ```
+
+3. `main`에 올라가면 `Pages`가 다시 배포합니다.
+
+옛 `Pages` 실행을 다시 돌리는 방법(`gh run rerun`)은 기대지 않습니다. 산출물이 둘이 되어 배포가 실패할 수 있고, 되더라도 매일 오전 6시 예약 배포가 `main`의 문제 코드를 다시 올립니다.
+
+### 되돌린 뒤 확인
+
+- `gh run list -w pages.yml -L 3`: 되돌린 커밋의 `Pages`가 성공했는지
+- 시뮬레이터 https://ryushin01.github.io/TerraNova/ 와 Storybook https://ryushin01.github.io/TerraNova/storybook/ 이 200이고 3D 지구가 뜨는지
+- 버전: 화면에 버전 표시가 없습니다. 피드 https://ryushin01.github.io/TerraNova/feed.xml 의 `TerraNova v<버전> 릴리스` 가운데 가장 높은 버전이 되돌린 커밋의 `CHANGELOG.md`와 같은지 봅니다. 버전을 올리지 않은 변경이면 `Pages` 실행의 커밋(`gh run view <실행 번호> --json headSha`)으로 확인합니다
