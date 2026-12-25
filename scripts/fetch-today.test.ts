@@ -86,6 +86,42 @@ describe('오늘의 지구 자료 받기 (배포 때)', () => {
     }
   })
 
+  it('받지 못하면 남겨 둔 자료가 언제 것인지 알리고, Actions에서는 실행 요약에 보이는 경고로 남긴다', async () => {
+    const file = out()
+    const kept = {
+      fetchedAt: '2026-11-10T21:00:00Z',
+      quakes: [
+        {
+          id: 'us1',
+          time: 1_795_000_000_000,
+          mag: 6.6,
+          depthKm: 68,
+          lat: -6.02,
+          lon: 131.46,
+          place: 'Tual',
+          tsunami: false,
+        },
+      ],
+      kp: [{ time: '2026-11-10T18:00:00Z', kp: 2.33 }],
+    }
+    writeFileSync(file, JSON.stringify(kept))
+    const failing = fakeFetch({ [SOURCES.quakes]: usgs })
+
+    // CI에서는 GITHUB_ACTIONS가 이미 켜져 있으므로 로컬 모습부터 보려고 끔
+    vi.stubEnv('GITHUB_ACTIONS', '')
+    await updateToday(file, failing, now)
+    expect(console.warn).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^오늘의 지구.*2026-11-10T21:00:00Z, 10일 전/),
+    )
+
+    vi.stubEnv('GITHUB_ACTIONS', 'true')
+    await updateToday(file, failing, now)
+    expect(console.warn).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^::warning title=.+::.*10일 전/),
+    )
+    vi.unstubAllEnvs()
+  })
+
   it('받지 못한 날 그대로 배포하는 저장소의 마지막 자료와 코드에 넣는 스냅숏도 모양이 맞다', () => {
     for (const file of [
       'public/data/today.json',
