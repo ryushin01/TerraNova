@@ -42,6 +42,8 @@ jobs:
       - run: pnpm build:all
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+      # 배포 뒤 운영 주소가 이번 배포의 것인지 알아보는 표식(커밋·실행 번호). 예약 배포는 커밋이 같아 실행 번호가 필요함
+      - run: echo "$GITHUB_SHA $GITHUB_RUN_ID" > dist/client/deploy.txt
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist/client
@@ -56,3 +58,12 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      # 운영 주소가 200이고 이번 배포인지 되풀이해 확인. 아니면 실패로 표시(자동 되돌리기는 하지 않음)
+      - run: node scripts/verify-deploy.ts "$PAGE_URL" "$GITHUB_SHA $GITHUB_RUN_ID"
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}

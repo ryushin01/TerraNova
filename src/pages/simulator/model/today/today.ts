@@ -102,10 +102,15 @@ export interface TodaySummary {
   kpNow: KpReading | undefined
   /** 마지막 Kp 앞 24시간의 최대 */
   kpMax24h: number
+  /** 자료를 받은 지 너무 오래됐는지(지금 시각을 넘겨 준 때만 판정) */
+  stale: boolean
 }
 
-/** 자료를 요약합니다: 지진 수, 가장 큰 지진, 지금 Kp, 지난 24시간의 최대 Kp */
-export function summarizeToday(data: TodayData): TodaySummary {
+/** 자료는 하루 한 번 받으므로, 그 두 배(48시간) 넘게 새 자료가 없으면 갱신이 멈춘 것으로 봄. 하루 건너뛰거나 예약 실행이 늦는 것은 넘어감 */
+const STALE_AFTER_MS = 48 * 3_600_000
+
+/** 자료를 요약합니다: 지진 수, 가장 큰 지진, 지금 Kp, 지난 24시간의 최대 Kp, 자료가 오래됐는지 */
+export function summarizeToday(data: TodayData, now?: number): TodaySummary {
   // reduce<TodayQuake | undefined>: 누적값의 타입을 직접 알려 줌(시작값이 undefined라 추론만으로는 부족)
   const largest = data.quakes.reduce<TodayQuake | undefined>(
     (best, q) => (!best || q.mag > best.mag ? q : best),
@@ -125,5 +130,7 @@ export function summarizeToday(data: TodayData): TodaySummary {
     largest,
     kpNow,
     kpMax24h,
+    stale:
+      now !== undefined && now - Date.parse(data.fetchedAt) > STALE_AFTER_MS,
   }
 }

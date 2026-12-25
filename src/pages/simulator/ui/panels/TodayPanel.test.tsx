@@ -46,7 +46,10 @@ const data: TodayData = {
 
 describe('TodayPanel', () => {
   beforeEach(() => useToday.setState(useToday.getInitialState()))
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
 
   it('열면 자료를 불러와 기준 시각·출처·Kp와 큰 지진 10개를 보여 준다', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(data)))
@@ -114,5 +117,28 @@ describe('TodayPanel', () => {
       await screen.findByText('11월 20일 21:00 UTC 기준'),
     ).toBeInTheDocument()
     expect(screen.queryByText(/^오프라인 자료로 표시 중/)).toBeNull()
+  })
+
+  it('자료가 이틀 넘게 갱신되지 않았으면 마지막 갱신 시각과 함께 상태로 알린다', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(data)))
+    // 자료 기준 시각(11월 20일 21:00)에서 48시간을 1분 넘김
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-22T21:01:00Z'))
+    render(<TodayPanel />)
+    expect(
+      await screen.findByText(
+        /^자료가 오래됐습니다\. 마지막 갱신 11월 20일 21:00 UTC/,
+        {
+          selector: '[role="status"]',
+        },
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('갱신한 지 이틀이 안 됐으면 오래됐다는 안내가 없다', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(data)))
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-22T21:00:00Z'))
+    render(<TodayPanel />)
+    await screen.findByText('11월 20일 21:00 UTC 기준')
+    expect(screen.queryByText(/^자료가 오래됐습니다/)).toBeNull()
   })
 })

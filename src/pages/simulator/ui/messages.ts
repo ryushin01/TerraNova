@@ -78,6 +78,11 @@ export const MESSAGES = {
     'Showing offline data: the latest records could not be loaded, so a snapshot bundled with the app is shown. Check the time stamp.',
   ],
   'today.snapshotShort': ['오프라인 자료', 'offline data'],
+  'today.stale': [
+    '자료가 오래됐습니다. 마지막 갱신 {time} UTC. 이틀 넘게 새 자료가 없어 지금 상황과 다를 수 있습니다.',
+    'These records are out of date. Last updated {time} UTC. There have been no new records for over two days.',
+  ],
+  'today.staleShort': ['오래된 자료', 'outdated data'],
   'today.kpHeading': ['지자기 활동', 'Geomagnetic activity'],
   'today.kpNow': ['Kp {kp} · {level}', 'Kp {kp} · {level}'],
   'today.kpMax': ['24시간 최대 Kp {kp}', '24-hour max Kp {kp}'],

@@ -376,6 +376,8 @@ describe('GlobeViewport', () => {
     }
     useToday.setState(useToday.getInitialState())
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(today)))
+    // 자료를 받은 다음 날(오래된 자료 안내가 붙지 않는 때)
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-21T09:00:00Z'))
     setup()
     const toggle = screen.getByRole('button', { name: '오늘의 지구' })
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
@@ -390,6 +392,26 @@ describe('GlobeViewport', () => {
     await userEvent.click(toggle)
     expect(screen.queryByText(/지난 7일 지진/)).toBeNull()
     vi.unstubAllGlobals()
+  })
+
+  it('자료가 이틀 넘게 갱신되지 않았으면 지구 아래 요약에도 알린다', async () => {
+    useToday.setState(useToday.getInitialState())
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        Response.json({
+          fetchedAt: '2026-11-20T21:00:00Z',
+          quakes: [],
+          kp: [{ time: '2026-11-20T18:00:00Z', kp: 2 }],
+        }),
+      ),
+    )
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-23T00:00:00Z'))
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: '오늘의 지구' }))
+    expect(
+      await screen.findByText(/^오늘의 지구 · .+ · 오래된 자료$/),
+    ).toBeInTheDocument()
   })
 
   it('인구 이동은 처음부터 켜져 있고, 해수면으로 도시가 잠기면 지구 아래에 이주 요약을 보여 준다', async () => {
