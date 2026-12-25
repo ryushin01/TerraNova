@@ -189,7 +189,14 @@ describe('오늘의 지구 자료', () => {
       largest: data.quakes[1],
       kpNow: { time: '2026-11-20T18:00:00Z', kp: 2 },
       kpMax24h: 5.33,
+      stale: false,
     })
+  })
+
+  it('요약: 자료 기준 시각에서 48시간을 넘긴 때만 오래됐다고 본다', () => {
+    const at = Date.parse(data.fetchedAt)
+    expect(summarizeToday(data, at + 48 * 3_600_000).stale).toBe(false)
+    expect(summarizeToday(data, at + 48 * 3_600_000 + 1).stale).toBe(true)
   })
 
   it('받은 자료의 모양을 검사한다', () => {

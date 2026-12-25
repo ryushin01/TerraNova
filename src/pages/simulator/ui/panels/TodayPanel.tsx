@@ -1,7 +1,7 @@
 // '오늘의 지구' 패널입니다: 실제 세계의 최근 지진(USGS)과 지자기 활동(NOAA Kp)을 보여 줍니다.
 // 자료는 배포할 때 받아 사이트에 넣은 것이라, 방문자의 브라우저는 외부 API를 부르지 않습니다(오프라인에서도 마지막 자료가 보임).
 
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { fetchToday, loadTodaySnapshot } from '../../api/loadToday'
 import { useToday } from '../../model/today/store'
 import { kpLevel, summarizeToday } from '../../model/today/today'
@@ -63,8 +63,12 @@ export function TodayPanel() {
   const fromSnapshot = useToday((s) => s.fromSnapshot)
   const setEnabled = useToday((s) => s.setEnabled)
   const focus = useToday((s) => s.focus)
+  // 화면을 연 시각. 그리는 중에 Date.now()를 부르지 않도록 처음 한 번만 읽음
+  const [now] = useState(() => Date.now())
   // 받은 자료를 요약(자료가 아직 없으면 null)
-  const summary = data ? summarizeToday(data) : null
+  const summary = data ? summarizeToday(data, now) : null
+  // 내장 스냅숏을 보여 줄 때는 이미 따로 알리므로, 사이트 자료가 낡은 경우만 알림
+  const staleSince = !fromSnapshot && summary?.stale ? summary.fetchedAt : null
   const kp = summary?.kpNow?.kp ?? 0
   const largest = data
     ? [...data.quakes].sort((a, b) => b.mag - a.mag).slice(0, SHOWN)
@@ -105,10 +109,15 @@ export function TodayPanel() {
         </p>
       ) : null}
 
-      {/* 사이트 자료를 받지 못해 코드에 넣어 둔 스냅숏으로 대신 보여 줄 때 */}
+      {/* 스냅숏으로 대신 보여 주거나, 사이트 자료가 오래 갱신되지 않았을 때 */}
       {/* 안내가 읽히도록 상태 영역은 늘 두고 내용만 바꿈 */}
       <p role="status" className="text-sm text-warn empty:hidden">
         {fromSnapshot ? t('today.snapshot') : ''}
+        {staleSince
+          ? t('today.stale', {
+              time: formatUtc(Date.parse(staleSince), locale),
+            })
+          : ''}
       </p>
       {fromSnapshot ? (
         <Button onClick={() => void load()}>{t('today.retry')}</Button>
