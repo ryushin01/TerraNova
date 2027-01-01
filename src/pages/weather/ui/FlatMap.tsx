@@ -22,17 +22,36 @@ const SOURCE = {
   change: 'temp',
 } as const
 
+// 세기 0부터 10까지의 색. 잔잔한 칸은 바탕에 묻히고 센 칸만 떠오름
 const RAMP =
-  '#16294a #20538c #2f7fc4 #3fb0c8 #63cf94 #c8d95a #f2b648 #ee7b43 #e04a62 #c23bb0'.split(
+  '#16294a #1f4a7a #2f7fc4 #35a5c4 #3fc4b4 #8fd48a #f0d54f #f4a93f #ee7b43 #e04a62 #d14be0'.split(
     ' ',
   )
+const mix = (from: string, to: string, share: number) =>
+  `rgb(${[1, 3, 5]
+    .map((i) => {
+      const a = Number.parseInt(from.slice(i, i + 2), 16)
+      return Math.round(
+        a + (Number.parseInt(to.slice(i, i + 2), 16) - a) * share,
+      )
+    })
+    .join(' ')})`
+/** 표에 미리 만들어 둔 색: 0.1 간격 */
+const SHADES = Array.from({ length: 101 }, (_, i) => {
+  const at = Math.min(9.999, i / 10)
+  const full = mix(RAMP[Math.floor(at)], RAMP[Math.floor(at) + 1], at % 1)
+  const strength = Math.min(0.92, 0.12 + at * 0.13)
+  return full.replace(')', ` / ${strength.toFixed(2)})`)
+})
 const COLD = ['#2b4fb8', '#3f86dc', '#6fbfe8', '#1b2a44']
 const WARM = ['#1b2a44', '#eab765', '#ea7a45', '#cc3b45']
 
 /** 칸의 색. 비·눈·바람은 세기 0~10, 기온 변화는 −12~+12도 */
 function colour(kind: GridKind, value: number): string | undefined {
   if (kind !== 'change')
-    return value < 0.35 ? undefined : RAMP[Math.min(9, Math.floor(value))]
+    return value < 0.35
+      ? undefined
+      : SHADES[Math.min(100, Math.round(value * 10))]
   if (Math.abs(value) < 0.7) return undefined
   const step = Math.min(3, Math.floor(Math.abs(value) / 4) + 1)
   return value < 0 ? COLD[3 - step] : WARM[step]
@@ -60,6 +79,7 @@ export function FlatMap({
   lines,
   start,
   onPick,
+  onLocate,
 }: {
   source: Source
   places?: Places
@@ -67,6 +87,7 @@ export function FlatMap({
   /** 지구본이 보던 곳에서 이어 시작 */
   start: () => { lat: number; lon: number; distance: number } | undefined
   onPick: (at: LatLon) => void
+  onLocate: () => void
 }) {
   const { t, locale } = useT()
   const [kind, setKind] = useState<GridKind>('rain')
@@ -157,13 +178,12 @@ export function FlatMap({
               }
             const left = toX(lon - 180)
             const right = toX(lon - 180 + size)
-            context.fillStyle = colour(kind, value) ?? '#0a1222'
-            context.fillRect(
-              left + 0.5,
-              top + 0.5,
-              right - left - 1,
-              bottom - top - 1,
-            )
+            context.fillStyle = '#0a1222'
+            context.fillRect(left, top, right - left - 0.8, bottom - top - 0.8)
+            const tint = colour(kind, value)
+            if (!tint) continue
+            context.fillStyle = tint
+            context.fillRect(left, top, right - left - 0.8, bottom - top - 0.8)
           }
         }
       // 해안선과 국경: 날짜 변경선 너머까지 이어 보이게 세 번
@@ -205,7 +225,7 @@ export function FlatMap({
       // 도시: 큰 곳부터 겹치지 않게
       const taken: [number, number][] = []
       context.textBaseline = 'middle'
-      context.font = '500 12px Geist, Paperlogy, sans-serif'
+      context.font = '600 12px Geist, Paperlogy, sans-serif'
       context.shadowColor = '#000'
       context.shadowBlur = 4
       for (const city of places?.cities ?? []) {
@@ -451,11 +471,21 @@ export function FlatMap({
           <b>{kind === 'change' ? '+12°' : 10}</b>
         </div>
       </section>
-      <p role="status" className={css.flatSay}>
-        {state === 'ready'
-          ? t('flat.hint')
-          : t(state === 'failed' ? 'page.failed' : 'page.loading')}
-      </p>
+      <div className={css.flatSay} data-ui>
+        <p role="status">
+          {state === 'ready'
+            ? t('flat.hint')
+            : t(state === 'failed' ? 'page.failed' : 'page.loading')}
+        </p>
+        <button
+          type="button"
+          aria-label={t('flat.locate')}
+          title={t('flat.locate')}
+          onClick={onLocate}
+        >
+          <Icon name="locate" size={18} />
+        </button>
+      </div>
     </>
   )
 }

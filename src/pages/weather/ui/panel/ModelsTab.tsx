@@ -49,7 +49,10 @@ export function ModelsTab({
   const scale = measure('temp', units).from
   const spread = days
     .filter((day) => day.key > today)
-    .map((day, i) => {
+    .map((day, i) => ({ day, lead: i + 1 }))
+    // 하루·이틀·사흘·닷새·이레 뒤
+    .filter(({ lead }) => [1, 2, 3, 5, 7].includes(lead))
+    .map(({ day, lead }) => {
       const means = day.models
         .filter((model) => model.mean.length >= 6)
         .map(
@@ -62,7 +65,7 @@ export function ModelsTab({
       )
       return {
         day,
-        lead: i + 1,
+        lead,
         mean,
         wide,
         low: Math.min(...means),

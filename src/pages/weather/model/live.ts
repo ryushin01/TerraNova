@@ -85,8 +85,12 @@ const cycloneRow = type([
   'string | null',
   maybe,
   'number',
+  // 지나온 길과 예보된 길
+  type(['number', 'number']).array(),
 ])
 export const parseCyclones = rows((value) => good(cycloneRow(value)))
+const volcanoRow = type(['number', 'number', 'string', 'string', 'number'])
+export const parseVolcanoes = rows((value) => good(volcanoRow(value)))
 const orbitRow = type([
   'string',
   'string',

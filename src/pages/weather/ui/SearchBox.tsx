@@ -2,6 +2,9 @@
 
 import { useId, useState } from 'react'
 import type { City } from '../model/places'
+import { useWeather } from '../model/store'
+import type { Place } from '../model/store'
+import { coordinates } from '../model/units'
 import { useT } from './i18n'
 import { Icon } from './icons'
 import css from './weather.module.css'
@@ -12,25 +15,32 @@ export function SearchBox({
   find,
   countryName,
   onPick,
+  onReturn,
   onLocate,
 }: {
   find: (query: string) => City[]
   countryName: (code: string) => string
   onPick: (city: City) => void
+  /** 즐겨찾기에 둔 자리로 */
+  onReturn: (place: Place) => void
   onLocate: () => void
 }) {
   const { t, pick } = useT()
+  const saved = useWeather((s) => s.saved)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const id = useId()
   const results = open ? find(query) : []
-  const choose = (city: City) => {
+  const finish = () => {
     setQuery('')
     setOpen(false)
     // 휴대폰의 화면 키보드를 내려 지구본이 보이게 함
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur()
+  }
+  const choose = (city: City) => {
+    finish()
     onPick(city)
   }
   return (
@@ -95,6 +105,29 @@ export function SearchBox({
         <div className={css.found}>
           {!query.trim() && (
             <>
+              {saved.length > 0 && (
+                <section aria-label={t('search.saved')}>
+                  <p>{t('search.saved')}</p>
+                  <ul className={css.chips}>
+                    {saved.map((place) => (
+                      <li key={`${place.lat},${place.lon}`}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            finish()
+                            onReturn(place)
+                          }}
+                        >
+                          <Icon name="star" size={13} fill />{' '}
+                          {place.name && (place.away ?? 0) < 60
+                            ? pick(place.name)
+                            : coordinates(place)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <p>{t('search.hint')}</p>
               <ul className={css.chips}>
                 {TRY.flatMap((name) => find(name).slice(0, 1)).map((city) => (

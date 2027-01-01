@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocale } from '@/shared/i18n'
+import { toLink } from '../model/link'
 import { changeSettings, useWeather } from '../model/store'
 import type { Settings } from '../model/store'
 import { useT } from './i18n'
@@ -103,19 +104,27 @@ export function Choices<TValue extends string>({
 
 export function Toggle({
   label,
+  tag,
+  colour,
   note,
   checked,
   onChange,
 }: {
   label: string
+  /** 이름 옆의 짧은 말 */
+  tag?: string
+  /** 지도에 찍는 색의 점 */
+  colour?: string
   note?: string
   checked: boolean
   onChange: (checked: boolean) => void
 }) {
   return (
-    <label className={css.toggle}>
+    <label className={css.toggle} data-dot={Boolean(colour)}>
+      {colour && <i style={{ background: colour }} />}
       <span>
         {label}
+        {tag && <em>{tag}</em>}
         {note && <small>{note}</small>}
       </span>
       <input
@@ -128,15 +137,20 @@ export function Toggle({
   )
 }
 
-const FLAGS: readonly ['names' | 'borders' | 'lights' | 'spin', MessageKey][] =
-  [
-    ['names', 'set.names'],
-    ['borders', 'set.borders'],
-    ['lights', 'set.lights'],
-    ['spin', 'set.spin'],
-  ]
+const FLAGS: readonly [
+  'names' | 'borders' | 'roads' | 'cover' | 'lights' | 'spin',
+  MessageKey,
+  MessageKey?,
+][] = [
+  ['names', 'set.names'],
+  ['borders', 'set.borders'],
+  ['roads', 'set.roads', 'set.roadsNote'],
+  ['cover', 'set.cover', 'set.coverNote'],
+  ['lights', 'set.lights', 'set.lightsNote'],
+  ['spin', 'set.spin'],
+]
 
-function SettingsMenu() {
+export function SettingsMenu() {
   const { t, locale } = useT()
   const setLocale = useLocale((s) => s.setLocale)
   const settings = useWeather((s) => s.settings)
@@ -156,12 +170,21 @@ function SettingsMenu() {
     </section>
   )
   return (
-    <>
+    <div className={css.settings}>
       {choice('units', t('set.units'), [
         ['metric', t('set.metric')],
         ['uk', t('set.uk')],
         ['us', t('set.us')],
       ])}
+      <p>
+        {
+          {
+            metric: '°C · km/h · mm · hPa · km',
+            uk: '°C · mph · mm · hPa · mi',
+            us: '°F · mph · in · hPa · mi',
+          }[settings.units]
+        }
+      </p>
       {choice('style', t('set.style'), [
         ['dots', t('set.dots')],
         ['natural', t('set.natural')],
@@ -172,10 +195,11 @@ function SettingsMenu() {
         ['soft', t('set.soft')],
         ['day', t('set.day')],
       ])}
-      {FLAGS.map(([key, name]) => (
+      {FLAGS.map(([key, name, note]) => (
         <Toggle
           key={key}
           label={t(name)}
+          note={note && t(note)}
           checked={settings[key]}
           onChange={(checked) => changeSettings({ [key]: checked })}
         />
@@ -192,7 +216,73 @@ function SettingsMenu() {
           onChange={setLocale}
         />
       </section>
-    </>
+    </div>
+  )
+}
+
+/** 보고 있는 자리·층·시각까지 담은 주소를 보냄 */
+function ShareList({
+  onSay,
+  close,
+}: {
+  onSay: (text: string) => void
+  close: () => void
+}) {
+  const { t } = useT()
+  const title = t('page.title')
+  const link = () => toLink(window.location.href, useWeather.getState())
+  const copy = () =>
+    navigator.clipboard.writeText(link()).then(
+      () => onSay(t('share.copied')),
+      () => onSay(t('share.failed')),
+    )
+  const apps = (url: string, text: string) =>
+    [
+      ['WhatsApp', `https://wa.me/?text=${text}%20${url}`],
+      ['Facebook', `https://www.facebook.com/sharer/sharer.php?u=${url}`],
+      ['X', `https://x.com/intent/post?text=${text}&url=${url}`],
+      ['Bluesky', `https://bsky.app/intent/compose?text=${text}%20${url}`],
+      [t('share.mail'), `mailto:?subject=${text}&body=${url}`],
+    ] as const
+  return (
+    <ul className={css.list}>
+      <li>
+        <button
+          type="button"
+          onClick={() => {
+            void copy()
+            close()
+          }}
+        >
+          {t('share.copy')}
+        </button>
+      </li>
+      {'share' in navigator && (
+        <li>
+          <button
+            type="button"
+            onClick={() => {
+              navigator
+                .share({ title, url: link() })
+                // 보내기를 그만둔 것은 오류가 아님
+                .catch(() => {})
+              close()
+            }}
+          >
+            {t('share.device')}
+          </button>
+        </li>
+      )}
+      {apps(encodeURIComponent(link()), encodeURIComponent(title)).map(
+        ([name, href]) => (
+          <li key={name}>
+            <a href={href} target="_blank" rel="noreferrer">
+              {name}
+            </a>
+          </li>
+        ),
+      )}
+    </ul>
   )
 }
 
@@ -211,12 +301,6 @@ export function TopBar({
 }) {
   const { t } = useT()
   const units = useWeather((s) => s.settings.units)
-  const copy = () =>
-    navigator.clipboard.writeText(window.location.href).then(
-      () => onSay(t('share.copied')),
-      () => onSay(t('share.failed')),
-    )
-  const canSend = typeof navigator !== 'undefined' && 'share' in navigator
   return (
     <header className={css.top} data-ui>
       <a href={import.meta.env.BASE_URL} className={css.brand}>
@@ -271,47 +355,7 @@ export function TopBar({
           <Icon name="camera" />
         </button>
         <Menu name={t('nav.share')} icon="share" kind="share">
-          {(close) => (
-            <ul className={css.list}>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void copy()
-                    close()
-                  }}
-                >
-                  {t('share.copy')}
-                </button>
-              </li>
-              {canSend && (
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator
-                        .share({
-                          title: document.title,
-                          url: window.location.href,
-                        })
-                        // 보내기를 그만둔 것은 오류가 아님
-                        .catch(() => {})
-                      close()
-                    }}
-                  >
-                    {t('share.device')}
-                  </button>
-                </li>
-              )}
-              <li>
-                <a
-                  href={`mailto:?subject=${encodeURIComponent(t('page.title'))}&body=${encodeURIComponent(typeof window === 'undefined' ? '' : window.location.href)}`}
-                >
-                  {t('share.mail')}
-                </a>
-              </li>
-            </ul>
-          )}
+          {(close) => <ShareList onSay={onSay} close={close} />}
         </Menu>
         <Menu
           name={t('nav.explore')}
@@ -321,6 +365,12 @@ export function TopBar({
         >
           {(close) => (
             <>
+              <details className={css.shareHere}>
+                <summary>
+                  <Icon name="share" size={18} /> {t('nav.share')}
+                </summary>
+                <ShareList onSay={onSay} close={close} />
+              </details>
               <ul className={css.modes}>
                 <li data-here>
                   <b>

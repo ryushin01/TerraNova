@@ -30,6 +30,7 @@ import {
 } from '../../model/units'
 import { useT } from '../i18n'
 import { MoonCard } from './MoonCard'
+import { NormalCard } from './NormalCard'
 import { WeatherIcon } from './WeatherIcon'
 import { Card, Compass, PressureDial, SunPath, TimeChart } from './cards'
 import { useClock } from './clock'
@@ -199,7 +200,6 @@ function Graph({ point, zone }: { point: PointForecast; zone?: string }) {
   const { from, label } = measure(unit, units)
   return (
     <section className={css.card} data-wide>
-      <h3>{t('graph.title')}</h3>
       <div role="group" aria-label={t('graph.pick')} className={css.kinds}>
         {GRAPHS.map((id) => (
           <button
@@ -371,18 +371,20 @@ export function ForecastTab({
     <>
       <Hours point={point} zone={place.zone} />
       <Days days={days} time={time} zone={place.zone} />
-      <Card title={t('feels.title')}>
+      <NormalCard source={source} place={place} days={days} />
+      <Card icon="🌡" title={t('feels.title')}>
         <strong>{degrees(feels.value, units)}</strong>
+        <small>{t(`feels.by.${feels.by}`)}</small>
         <p>{t(`feels.${feels.by}`)}</p>
       </Card>
-      <Card title={t('humid.title')}>
+      <Card icon="💧" title={t('humid.title')}>
         <strong>{Math.round(damp)}%</strong>
         <span className={css.meter}>
           <i style={{ width: `${damp}%` }} />
         </span>
         <p>{t('humid.dew', { t: degrees(now.dew, units) })}</p>
       </Card>
-      <Card title={t('wind.title')} wide>
+      <Card icon="🧭" title={t('wind.title')} wide>
         <div className={css.windy}>
           <Compass
             from={from}
@@ -404,7 +406,7 @@ export function ForecastTab({
           </p>
         </div>
       </Card>
-      <Card title={t('rain.title')}>
+      <Card icon="🌧" title={t('rain.title')}>
         <strong>
           {measure('rain', units)
             .from(rain.day)
@@ -418,7 +420,7 @@ export function ForecastTab({
             : t('rain.next', { d: clock.full(rain.next) })}
         </p>
       </Card>
-      <Card title={t('press.title')}>
+      <Card icon="⏲" title={t('press.title')}>
         <div className={css.dial}>
           <PressureDial value={now.pressure} />
           <span>
@@ -428,7 +430,7 @@ export function ForecastTab({
           </span>
         </div>
       </Card>
-      <Card title={t('sun.title')} wide>
+      <Card icon="🌅" title={t('sun.title')} wide>
         <SunPath heights={heights} now={(time - midnight) / (24 * HOUR)} />
         <p className={css.ends}>
           {sun.rise || sun.set ? (
@@ -444,7 +446,7 @@ export function ForecastTab({
         </p>
       </Card>
       <MoonCard point={point} place={place} time={time} />
-      <Card title={t('cloud.title')}>
+      <Card icon="☁️" title={t('cloud.title')}>
         <strong>{Math.round(now.cloud)}%</strong>
         <p>
           {t(
@@ -457,7 +459,7 @@ export function ForecastTab({
         </p>
       </Card>
       {station?.station.visibility ? (
-        <Card title={t('see.title')}>
+        <Card icon="👁" title={t('see.title')}>
           <strong>
             {units === 'metric'
               ? `${station.station.visibility} km`
@@ -466,7 +468,7 @@ export function ForecastTab({
           <p>{t('see.from', { n: Math.round(station.away) })}</p>
         </Card>
       ) : null}
-      <Card title={t('storm.title')}>
+      <Card icon="⚡" title={t('storm.title')}>
         <strong>{Math.round(storm)}</strong>
         <small>{t('storm.unit')}</small>
         <p>

@@ -12,3 +12,5 @@ public/sw.js
 src/app/styles/fonts/
 # 배포할 때 scripts/fetch-today.ts가 새로 쓰는 오늘의 지구 자료
 public/data/
+# 날씨 지구본의 도시·선·평년·조석 자료(scripts/weather/가 만드는 생성 파일)
+public/weather/

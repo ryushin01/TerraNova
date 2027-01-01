@@ -1,21 +1,30 @@
 // 왼쪽 아래의 층 막대(고르기 줄·색 막대)와, 층을 모두 펼친 창.
 
 import { useEffect, useRef, useState } from 'react'
-import { LAYERS, OVERLAYS, SCENES, layerById } from '../model/layers'
-import type { Layer, Live } from '../model/layers'
+import type { Source } from '../api/load'
+import { LAYERS, OVERLAYS, SCENES, layerById, stopsOf } from '../model/layers'
+import type { Layer } from '../model/layers'
 import { changeSettings, set, useWeather } from '../model/store'
 import { measure, reading } from '../model/units'
-import { LiveList } from './LiveList'
-import { Toggle } from './TopBar'
+import { LIVE_NAMES, LiveList } from './LiveList'
+import { SettingsMenu, Toggle } from './TopBar'
+import { useSheet } from './useSheet'
 import { useT } from './i18n'
 import { Icon } from './icons'
 import css from './weather.module.css'
 
 const gradient = (layer: Layer) =>
-  `linear-gradient(90deg, ${layer.colors
-    .split(' ')
-    .map((hex) => `#${hex}`)
-    .join(', ')})`
+  layer.id === 'cloud'
+    ? 'linear-gradient(90deg, #4a515e, #363c49 45%, #8d94a1)'
+    : `linear-gradient(90deg, ${stopsOf(layer)
+        .map(
+          ({ hex, alpha, at }) =>
+            // 지도에서 투명한 끝도 막대에서는 조금 보이게
+            `#${hex}${Math.round(Math.max(0.2, alpha) * 255)
+              .toString(16)
+              .padStart(2, '0')} ${Number((at * 100).toFixed(1))}%`,
+        )
+        .join(', ')})`
 
 /** 색 막대: 끝에서 끝까지 한 비율로 값을 적음 */
 export function ColourKey({ layer }: { layer: Layer }) {
@@ -25,7 +34,6 @@ export function ColourKey({ layer }: { layer: Layer }) {
     return layer.note ? <p className={css.keyNote}>{pick(layer.note)}</p> : null
   const { label } = measure(layer.unit, units)
   const show = (value: number) => reading(value, layer.unit, units)
-  const fading = layer.colors.split(' ').every((hex) => hex === 'ffffff')
   return (
     <div
       role="img"
@@ -37,13 +45,7 @@ export function ColourKey({ layer }: { layer: Layer }) {
         unit: label,
       })}
     >
-      <i
-        style={{
-          background: fading
-            ? 'linear-gradient(90deg, #39404d, #2c323d 35%, #aab0bd)'
-            : gradient(layer),
-        }}
-      />
+      <i style={{ background: gradient(layer) }} />
       {layer.marks.map((mark) => (
         <span
           key={mark}
@@ -70,7 +72,10 @@ export function LayerBar({
   const layer = useWeather((s) => s.layer)
   const flat = useWeather((s) => s.flat)
   const row = useRef<HTMLDivElement>(null)
-  const main = LAYERS.filter((item) => item.group === 'main')
+  const live = useWeather((s) => s.live)
+  const overlay = useWeather((s) => s.overlay)
+  const more = live.length + (overlay ? 1 : 0)
+  const main = LAYERS.filter((item) => item.group === 'weather')
   const now = layerById(layer)
   // 옆으로 넘기는 줄이라 고른 것을 가운데로 데려옴
   const shown = main.includes(now) ? main : [...main, now]
@@ -81,6 +86,7 @@ export function LayerBar({
       left: on.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2,
       behavior: 'smooth',
     })
+    // 막대의 폭이 바뀌면(창을 열거나 휴대폰을 돌리면) 다시 가운데로
   }, [layer])
   return (
     <div className={css.bar}>
@@ -93,6 +99,7 @@ export function LayerBar({
           onClick={() => onOpen(!open)}
         >
           <Icon name="layers" />
+          {more > 0 && <b className={css.badge}>{more}</b>}
         </button>
         <div
           ref={row}
@@ -148,72 +155,169 @@ export function LayerBar({
 const TABS = ['scenes', 'weather', 'live', 'sea', 'upper', 'display'] as const
 type TabId = (typeof TABS)[number]
 
-/** 층 여럿을 단추로 늘어놓음 */
-function LayerList({ group }: { group: Layer['group'] | 'weather' }) {
-  const { pick } = useT()
+/** 층 여럿을 단추로 늘어놓고, 고른 층의 설명을 아래에 */
+function LayerList({ group }: { group: Layer['group'] }) {
+  const { t, pick } = useT()
   const layer = useWeather((s) => s.layer)
+  const shown = LAYERS.filter(
+    (item) => item.id !== 'none' && item.group === group,
+  )
+  const now = shown.find((item) => item.id === layer)
   return (
-    <ul className={css.layers}>
-      {LAYERS.filter(
-        (item) =>
-          item.id !== 'none' &&
-          (item.group === group ||
-            (group === 'weather' && item.group === 'main')),
-      ).map((item) => (
-        <li key={item.id}>
-          <button
-            type="button"
-            aria-pressed={item.id === layer}
-            onClick={() => set({ layer: item.id === layer ? 'none' : item.id })}
-          >
-            <i
-              style={{
-                background:
-                  item.id === 'photo'
-                    ? 'linear-gradient(120deg, #1b4a6e, #7a9a5a, #e9edf2)'
-                    : gradient(item),
-              }}
-            />
-            {pick(item.name)}
-            {item.note && <small>{pick(item.note)}</small>}
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className={css.layers}>
+        {shown.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              aria-pressed={item.id === layer}
+              onClick={() =>
+                set({ layer: item.id === layer ? 'none' : item.id })
+              }
+            >
+              {pick(item.name)}
+              <i style={{ background: gradient(item) }} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {now?.note && (
+        <p className={css.about} role="status">
+          {pick(now.note)}{' '}
+          <a href="https://github.com/ryushin01/TerraNova/blob/main/docs/data-sources.md">
+            {t('layers.how')}
+          </a>
+        </p>
+      )}
+    </>
   )
 }
 
-export function LayerPanel({ onClose }: { onClose: () => void }) {
+/** 색 세기, 위에 겹칠 것, 바람의 흐름 */
+function Blend() {
+  const { t, pick } = useT()
+  const overlay = useWeather((s) => s.overlay)
+  const settings = useWeather((s) => s.settings)
+  const percent = Math.round(settings.strength * 100)
+  return (
+    <>
+      <label className={css.slider}>
+        <span>{t('layers.strength')}</span>
+        <output>{percent}%</output>
+        <input
+          type="range"
+          min={20}
+          max={100}
+          value={percent}
+          style={{
+            background: `linear-gradient(90deg, #324b70, #4b79ab) 0 / ${((percent - 20) / 80) * 100}% 100% no-repeat, rgb(150 190 255 / 9%)`,
+          }}
+          onChange={(event) =>
+            changeSettings({
+              strength: Number(event.currentTarget.value) / 100,
+            })
+          }
+        />
+      </label>
+      <h3>
+        {t('layers.over')} <small>{t('layers.overNote')}</small>
+      </h3>
+      <ul className={css.chips}>
+        {OVERLAYS.map((id) => (
+          <li key={id}>
+            <button
+              type="button"
+              aria-pressed={id === overlay}
+              onClick={() => set({ overlay: id === overlay ? undefined : id })}
+            >
+              {pick(layerById(id).name)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Toggle
+        label={t('layers.flow')}
+        note={t('layers.flowNote')}
+        checked={settings.flow}
+        onChange={(flow) => changeSettings({ flow })}
+      />
+      <Toggle
+        label={t('layers.flowAll')}
+        note={t('layers.flowAllNote')}
+        checked={settings.flowAll}
+        onChange={(flowAll) => changeSettings({ flowAll })}
+      />
+    </>
+  )
+}
+
+export function LayerPanel({
+  source,
+  onClose,
+}: {
+  source?: Source
+  onClose: () => void
+}) {
   const { t, pick } = useT()
   const [tab, setTab] = useState<TabId>('scenes')
   const layer = useWeather((s) => s.layer)
   const overlay = useWeather((s) => s.overlay)
-  const settings = useWeather((s) => s.settings)
   const live = useWeather((s) => s.live)
   const tabs = useRef<HTMLDivElement>(null)
+  const sheet = useSheet(onClose)
+  // 켜 둔 것 모두: 바탕, 위에 겹친 것, 지금 자료
   const active = [
     ...(layer === 'none' ? [] : [layer]),
     ...(overlay ? [overlay] : []),
+  ].map((id) => ({
+    id,
+    name: pick(layerById(id).name),
+    colour: gradient(layerById(id)),
+    off: () => set(id === overlay ? { overlay: undefined } : { layer: 'none' }),
+  }))
+  const chosen = [
+    ...active,
+    ...live.map((id) => ({
+      id,
+      name: pick(LIVE_NAMES[id].name),
+      colour: LIVE_NAMES[id].colour,
+      off: () => set({ live: live.filter((item) => item !== id) }),
+    })),
   ]
+  useEffect(() => {
+    // 마지막 탭(그리기)은 줄 밖에 있으므로 고른 탭이 보이게 밀어 줌
+    const on = tabs.current?.querySelector('[aria-selected="true"]')
+    if (on instanceof HTMLElement && tabs.current)
+      tabs.current.scrollTo({
+        left: on.offsetLeft - (tabs.current.clientWidth - on.offsetWidth) / 2,
+        behavior: 'smooth',
+      })
+  }, [tab])
   return (
-    <section className={css.panel} aria-label={t('layers.open')} data-ui>
+    <section
+      className={css.panel}
+      style={sheet.style}
+      data-pulling={sheet.pulling}
+      aria-label={t('layers.open')}
+      data-ui
+    >
+      <button
+        type="button"
+        className={css.grip}
+        aria-label={t(sheet.tall ? 'sheet.small' : 'sheet.tall')}
+        {...sheet.grip}
+      />
       <header>
         <ul className={css.chosen}>
-          {active.map((id) => (
-            <li key={id}>
+          {chosen.map((item) => (
+            <li key={item.id}>
               <button
                 type="button"
-                aria-label={t('layers.remove', {
-                  name: pick(layerById(id).name),
-                })}
-                onClick={() =>
-                  set(
-                    id === overlay ? { overlay: undefined } : { layer: 'none' },
-                  )
-                }
+                aria-label={t('layers.remove', { name: item.name })}
+                onClick={item.off}
               >
-                <i style={{ background: gradient(layerById(id)) }} />
-                {pick(layerById(id).name)}
+                <i style={{ background: item.colour }} />
+                {item.name}
                 <Icon name="close" size={13} />
               </button>
             </li>
@@ -270,23 +374,18 @@ export function LayerPanel({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   aria-pressed={
-                    layer === scene.layer && overlay === scene.overlay
+                    layer === scene.layer &&
+                    overlay === scene.overlay &&
+                    live.join() === (scene.live ?? []).join()
                   }
-                  onClick={() =>
+                  onClick={() => {
                     set({
                       layer: scene.layer,
                       overlay: scene.overlay,
-                      live: (scene.live ?? []).filter((id): id is Live =>
-                        [
-                          'cyclones',
-                          'quakes',
-                          'fires',
-                          'aurora',
-                          'satellites',
-                        ].includes(id),
-                      ),
+                      live: scene.live ?? [],
                     })
-                  }
+                    changeSettings({ flowAll: Boolean(scene.flow) })
+                  }}
                 >
                   <i
                     style={{
@@ -303,55 +402,9 @@ export function LayerPanel({ onClose }: { onClose: () => void }) {
         {(tab === 'weather' || tab === 'sea' || tab === 'upper') && (
           <LayerList group={tab} />
         )}
-        {tab === 'live' && <LiveList live={live} />}
-        {tab === 'display' && (
-          <>
-            <label className={css.slider}>
-              <span>{t('layers.strength')}</span>
-              <output>{Math.round(settings.strength * 100)}%</output>
-              <input
-                type="range"
-                min={20}
-                max={100}
-                value={Math.round(settings.strength * 100)}
-                onChange={(event) =>
-                  changeSettings({
-                    strength: Number(event.currentTarget.value) / 100,
-                  })
-                }
-              />
-            </label>
-            <h3>
-              {t('layers.over')} <small>{t('layers.overNote')}</small>
-            </h3>
-            <ul className={css.chips}>
-              {OVERLAYS.map((id) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    aria-pressed={id === overlay}
-                    onClick={() =>
-                      set({ overlay: id === overlay ? undefined : id })
-                    }
-                  >
-                    {pick(layerById(id).name)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <Toggle
-              label={t('layers.flow')}
-              note={t('layers.flowNote')}
-              checked={settings.flow}
-              onChange={(flow) => changeSettings({ flow })}
-            />
-            <Toggle
-              label={t('layers.flowAll')}
-              checked={settings.flowAll}
-              onChange={(flowAll) => changeSettings({ flowAll })}
-            />
-          </>
-        )}
+        {tab === 'weather' && <Blend />}
+        {tab === 'live' && <LiveList source={source} />}
+        {tab === 'display' && <SettingsMenu />}
       </div>
     </section>
   )

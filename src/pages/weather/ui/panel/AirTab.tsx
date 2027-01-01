@@ -17,6 +17,11 @@ export function AirTab({ point }: { point: PointForecast }) {
   const [u, v] = [now('gu'), now('gv')]
   const rows: [MessageKey, MessageKey, string][] = [
     ['air.cape', 'air.capeNote', withUnit(now('cape'), 'energy', units)],
+    ...(Number.isFinite(now('cin'))
+      ? ([
+          ['air.cin', 'air.cinNote', withUnit(now('cin'), 'energy', units)],
+        ] satisfies [MessageKey, MessageKey, string][])
+      : []),
     ['air.gh500', 'air.gh500Note', withUnit(now('gh500'), 'decametre', units)],
     ['air.t850', 'air.t850Note', degrees(now('t850'), units)],
     ['air.r700', 'air.r700Note', `${Math.round(now('r700'))}%`],

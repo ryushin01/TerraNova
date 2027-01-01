@@ -100,13 +100,14 @@ void main() {
       value = mix(scalar(a, uCurve), scalar(b, uCurve), uShare);
     } else if (uMode < 1.5) {
       value = length(mix(flow(uA, uv, uCurve), flow(uB, uv, uCurve), uShare));
-      seen = uCurve.w > 0.5 ? 1.0 - land : 1.0;
     } else {
       value = mix(cubic(uA, uv, uCurve), cubic(uB, uv, uCurve), uShare);
     }
     float at = clamp((value - uRange.x) / (uRange.y - uRange.x), 0.0, 1.0);
     strength = uStrength * smoothstep(0.35, 0.9, seen) * (uFade.y > uFade.x ? smoothstep(uFade.x, uFade.y, value) : 1.0);
-    color = mix(color, texture2D(uRamp, vec2(at, 0.5)).rgb * mix(1.0 - 0.1 * uShade, 1.0, day), strength);
+    vec4 tint = texture2D(uRamp, vec2(at, 0.5));
+    strength *= tint.a;
+    color = mix(color, tint.rgb * mix(1.0 - 0.1 * uShade, 1.0, day), strength);
     if (uContour > 0.0) {
       float level = value / uContour;
       float line = abs(fract(level - 0.5) - 0.5) / max(fwidth(level), 1e-4);
@@ -117,7 +118,9 @@ void main() {
     vec4 a = look(uOverA, uv); vec4 b = look(uOverB, uv);
     float value = mix(scalar(a, uOverCurve), scalar(b, uOverCurve), uOverShare);
     float at = clamp((value - uOverRange.x) / (uOverRange.y - uOverRange.x), 0.0, 1.0);
-    color = mix(color, texture2D(uOverRamp, vec2(at, 0.5)).rgb, smoothstep(uOverFade.x, uOverFade.y, value) * 0.85);
+    vec4 tint = texture2D(uOverRamp, vec2(at, 0.5));
+    float shown = uOverFade.y > uOverFade.x ? smoothstep(uOverFade.x, uOverFade.y, value) : 1.0;
+    color = mix(color, tint.rgb, tint.a * shown * smoothstep(0.35, 0.9, mix(a.a, b.a, uOverShare)) * 0.85);
   }
   if (uPhotoOn < 0.5) {
     color += land * dot_ * uDots * mix(0.06, 0.15, day) * vec3(0.75, 0.88, 1.0);
@@ -146,17 +149,37 @@ void main() {
   gl_FragColor = vec4(mix(outer, inner, pow(deep, 0.8)), smoothstep(0.0, 0.03, facing));
 }`
 
-/** 해안선·국경. 지구 뒤쪽은 버림 */
+/** 구름 껍질: uMode 0은 위성이 찍은 밝기, 1은 예보한 구름양으로 무늬를 드러냄 */
+export const CLOUD_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec3 vNormal;
+varying vec3 vEye;
+uniform sampler2D uA, uB, uPattern;
+uniform float uShare, uMode;
+uniform vec3 uSun;
+void main() {
+  vec3 n = normalize(vNormal);
+  vec2 uv = vec2(atan(-n.z, n.x) / 6.2831853 + 0.5, asin(clamp(n.y, -1.0, 1.0)) / 3.14159265 + 0.5);
+  vec2 gx = vec2(0.0005, 0.0); vec2 gy = vec2(0.0, 0.0005);
+  float amount = mix(textureGrad(uA, uv, gx, gy).r, textureGrad(uB, uv, gx, gy).r, uShare);
+  float day = smoothstep(-0.18, 0.25, dot(n, uSun));
+  float strength = uMode < 0.5
+    ? smoothstep(0.42, 0.86, amount)
+    : smoothstep(0.95 - amount * 0.95, 1.25 - amount * 0.75, textureGrad(uPattern, uv, gx, gy).r + amount * 0.35);
+  if (strength < 0.01) discard;
+  gl_FragColor = vec4(vec3(0.94, 0.965, 1.0) * mix(0.62, 1.0, day), strength * 0.88);
+}`
+
+/** 해안선·국경·주 경계·길. 지구 뒤쪽은 버리고, 주 경계와 길은 다가가야 보임 */
 export const LINE_VERTEX = /* glsl */ `
 attribute float aKind;
-uniform vec3 uView;
-uniform float uBorders;
+uniform float uBorders, uNear;
 varying float vShow;
 varying float vKind;
 void main() {
   vec3 n = normalize(position);
   vKind = aKind;
-  vShow = smoothstep(0.0, 0.25, dot(n, normalize(cameraPosition - n))) * (aKind > 0.5 && aKind < 1.5 ? uBorders : 1.0);
+  vShow = smoothstep(0.0, 0.25, dot(n, normalize(cameraPosition - n))) * (aKind > 0.5 && aKind < 1.5 ? uBorders : 1.0) * (aKind > 2.5 ? uNear : 1.0) * (aKind > 2.5 && aKind < 3.5 ? uBorders : 1.0);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`
 export const LINE_FRAGMENT = /* glsl */ `
@@ -165,7 +188,9 @@ varying float vShow;
 varying float vKind;
 void main() {
   if (vShow < 0.01) discard;
-  gl_FragColor = vec4(vec3(0.72, 0.84, 1.0), vShow * (vKind > 0.5 && vKind < 1.5 ? 0.34 : 0.62));
+  vec3 tint = vKind > 4.5 ? vec3(0.78, 0.72, 0.95) : vKind > 3.5 ? vec3(1.0, 0.88, 0.66) : vec3(0.72, 0.84, 1.0);
+  float alpha = vKind > 3.5 ? 0.3 : vKind > 2.5 ? 0.2 : vKind > 0.5 && vKind < 1.5 ? 0.34 : 0.62;
+  gl_FragColor = vec4(tint, vShow * alpha);
 }`
 
 /** 흐르는 줄: 꼬리로 갈수록 흐려짐 */

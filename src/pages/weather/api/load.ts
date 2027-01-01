@@ -6,7 +6,7 @@ import { parseMeta, pointCell, readPoint } from '../model/data'
 import type { Meta, PointForecast } from '../model/data'
 import { parsePlaces } from '../model/places'
 
-const ROOT = `${import.meta.env.BASE_URL}weather/`
+export const ROOT = `${import.meta.env.BASE_URL}weather/`
 
 export interface Source {
   meta: Meta
@@ -32,7 +32,14 @@ export async function loadSource(): Promise<Source> {
 export const loadPlaces = async () =>
   parsePlaces(await http.get(`${ROOT}places.json`).json())
 
-export const loadLines = () => http.get(`${ROOT}lines.bin`).arrayBuffer()
+export const loadLines = (name: 'lines' | 'roads') =>
+  http.get(`${ROOT}${name}.bin`).arrayBuffer()
+
+/** gzip을 풂 */
+export const unpack = (body: ArrayBuffer) =>
+  new Response(
+    new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip')),
+  ).arrayBuffer()
 
 /** 지점이 든 5도 칸의 파일을 받아 그 자리의 예보를 꺼냄 */
 export async function loadPoint(
@@ -44,8 +51,5 @@ export async function loadPoint(
   const body = await http
     .get(`${source.base}p/${row}-${column}.bin`, { signal })
     .arrayBuffer()
-  const stream = new Blob([body])
-    .stream()
-    .pipeThrough(new DecompressionStream('gzip'))
-  return readPoint(await new Response(stream).arrayBuffer(), source.meta, place)
+  return readPoint(await unpack(body), source.meta, place)
 }

@@ -14,25 +14,22 @@ import {
 import { comparisonAt, nearestStation } from '../../model/live'
 import type { Place } from '../../model/store'
 import { set, useWeather } from '../../model/store'
-import { compass, degrees, withUnit } from '../../model/units'
+import { compass, coordinates, degrees, withUnit } from '../../model/units'
 import { useT } from '../i18n'
+import { useSheet } from '../useSheet'
 import { Icon } from '../icons'
 import { AirTab } from './AirTab'
 import { ForecastTab } from './ForecastTab'
 import { ModelsTab } from './ModelsTab'
 import { SeaTab } from './SeaTab'
+import { TideNote } from './Tides'
+import { useTide } from './useTide'
 import { Speak } from './Speak'
 import { useClock } from './clock'
 import css from './panel.module.css'
 
 const TABS = ['forecast', 'sea', 'models', 'air'] as const
 type TabId = (typeof TABS)[number]
-
-/** 위도·경도를 사람이 읽는 말로 */
-const coordinates = ({ lat, lon }: { lat: number; lon: number }) => {
-  const east = ((((lon + 180) % 360) + 360) % 360) - 180
-  return `${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'} ${Math.abs(east).toFixed(2)}°${east < 0 ? 'W' : 'E'}`
-}
 
 export function PlacePanel({
   source,
@@ -65,6 +62,8 @@ export function PlacePanel({
   // 바다 자료가 있는 자리에서만 바다 탭을 보임
   const sea = Boolean(point?.series.wave?.value.some(Number.isFinite))
   const shownTabs = TABS.filter((id) => id !== 'sea' || sea)
+  const tide = useTide(place, Boolean(point?.sea))
+  const sheet = useSheet(() => set({ place: undefined }))
   const current = shownTabs.includes(tab) ? tab : 'forecast'
 
   useEffect(() => {
@@ -96,8 +95,19 @@ export function PlacePanel({
     days.find((day) => day.key === dayKey(time, place.zone)) ?? days[0]
   const feels = now && feelsLike(now.t, now.dew, now.wind)
   return (
-    <aside className={css.panel} aria-label={title} data-ui>
-      <span className={css.grip} aria-hidden="true" />
+    <aside
+      className={css.panel}
+      style={sheet.style}
+      data-pulling={sheet.pulling}
+      aria-label={title}
+      data-ui
+    >
+      <button
+        type="button"
+        className={css.grip}
+        aria-label={t(sheet.tall ? 'sheet.small' : 'sheet.tall')}
+        {...sheet.grip}
+      />
       <header>
         <div>
           <h2>{title}</h2>
@@ -138,7 +148,8 @@ export function PlacePanel({
                 <p>
                   {pick(conditionAt(point, time).name)}
                   <small>
-                    {t('place.feels', { t: degrees(feels.value, units) })}
+                    {t('place.feels', { t: degrees(feels.value, units) })}{' '}
+                    <span>({t(`feels.by.${feels.by}`)})</span>
                   </small>
                 </p>
                 <p className={css.limits}>
@@ -218,14 +229,30 @@ export function PlacePanel({
                   comparison={comparison}
                 />
               )}
-              {current === 'sea' && <SeaTab point={point} zone={place.zone} />}
+              {current === 'sea' && (
+                <SeaTab
+                  source={source}
+                  point={point}
+                  place={place}
+                  tide={tide}
+                />
+              )}
               {current === 'models' && (
                 <ModelsTab comparison={comparison} zone={place.zone} />
               )}
               {current === 'air' && <AirTab point={point} />}
             </div>
+            {tide && current !== 'sea' && (
+              <TideNote
+                tide={tide}
+                zone={place.zone}
+                onOpen={() => setTab('sea')}
+              />
+            )}
             <footer>
-              <p>{source.meta.credit}</p>
+              <p>
+                {source.meta.credit}. {t('credit.run', { d: source.meta.run })}
+              </p>
               <p>{t('credit.models')}</p>
               <p>{t('credit.observed')}</p>
             </footer>

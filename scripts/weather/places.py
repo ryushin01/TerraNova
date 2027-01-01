@@ -3,11 +3,13 @@
 
 받은 자료: GeoNames cities15000.zip·countryInfo.txt(CC BY 4.0), Natural Earth 50m·10m geojson(퍼블릭 도메인).
 - places.json : 도시 [한국어, 영어, 나라, 위도, 경도, 인구, 시간대], 나라 [부호, 한국어, 영어, 위도, 경도, 크기]
-- lines.bin   : 선마다 [종류, 점 수, 경도·위도(int16, 1/180 * 32767)...]. 종류 0 해안, 1 국경, 2 호수
+- lines.bin   : 선마다 [종류, 점 수, 경도·위도(int16, 1/180 * 32767)...]. 종류 0 해안, 1 국경, 2 호수, 3 주 경계
+- roads.bin   : 같은 모양. 4 큰길, 5 철도(10m)
 """
 
 import io
 import json
+import math
 import re
 import struct
 import sys
@@ -69,24 +71,50 @@ def countries():
     return sorted(rows, key=lambda r: r[5])
 
 
-def lines():
+def simplify(part, gap):
+    """더글러스-포이커: 줄에서 gap(도) 안에 드는 점을 뺌"""
+    keep = [True] + [False] * (len(part) - 2) + [True]
+    work = [(0, len(part) - 1)]
+    while work:
+        first, last = work.pop()
+        (x1, y1), (x2, y2) = part[first][:2], part[last][:2]
+        length = math.hypot(x2 - x1, y2 - y1) or 1e-9
+        far, at = gap, None
+        for i in range(first + 1, last):
+            x, y = part[i][:2]
+            away = abs((x - x1) * (y2 - y1) - (y - y1) * (x2 - x1)) / length if length > 1e-6 else math.hypot(x - x1, y - y1)
+            if away > far:
+                far, at = away, i
+        if at:
+            keep[at] = True
+            work += [(first, at), (at, last)]
+    return [p for p, k in zip(part, keep) if k]
+
+
+def lines(sources, gap=None):
+    """sources: [(종류, 파일 이름, 넣을지 고르는 함수)]"""
     out = bytearray()
-    for kind, name in enumerate(["coastline", "admin_0_boundary_lines_land", "lakes"]):
-        for feature in json.loads((SRC / f"ne_50m_{name}.geojson").read_text())["features"]:
+    for kind, name, wanted in sources:
+        for feature in json.loads((SRC / f"{name}.geojson").read_text())["features"]:
             shape = feature["geometry"]
+            if not shape or not wanted(feature["properties"]):
+                continue
             parts = shape["coordinates"]
             if shape["type"] == "LineString":
                 parts = [parts]
             elif shape["type"] == "MultiPolygon":
                 parts = [ring for polygon in parts for ring in polygon]
             for part in parts:
-                # 0.03도보다 가까운 점은 지구 전체를 보는 거리에서 겹치므로 뺌
-                kept = [part[0]]
-                for x, y in (p[:2] for p in part[1:]):
-                    if abs(x - kept[-1][0]) + abs(y - kept[-1][1]) > 0.06:
-                        kept.append([x, y])
-                if kept[-1][:2] != part[-1][:2]:
-                    kept.append(part[-1])
+                if gap:
+                    kept = simplify(part, gap)
+                else:
+                    # 0.06도보다 가까운 점은 지구 전체를 보는 거리에서 겹치므로 뺌
+                    kept = [part[0]]
+                    for x, y in (p[:2] for p in part[1:]):
+                        if abs(x - kept[-1][0]) + abs(y - kept[-1][1]) > 0.06:
+                            kept.append([x, y])
+                    if kept[-1][:2] != part[-1][:2]:
+                        kept.append(part[-1])
                 if len(kept) < (6 if kind == 2 else 2):
                     continue
                 out += struct.pack("<HH", kind, len(kept))
@@ -98,5 +126,25 @@ def lines():
 OUT.mkdir(parents=True, exist_ok=True)
 data = {"cities": cities(), "countries": countries()}
 (OUT / "places.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-(OUT / "lines.bin").write_bytes(lines())
+always = lambda p: True  # noqa: E731
+(OUT / "lines.bin").write_bytes(
+    lines(
+        [
+            (0, "ne_50m_coastline", always),
+            (1, "ne_50m_admin_0_boundary_lines_land", always),
+            (2, "ne_50m_lakes", always),
+            (3, "ne_50m_admin_1_states_provinces_lines", always),
+        ]
+    )
+)
+# 가까이 다가갔을 때만 받는 큰길과 철도
+(OUT / "roads.bin").write_bytes(
+    lines(
+        [
+            (4, "ne_10m_roads", lambda p: p["scalerank"] <= 7 and p["featurecla"] == "Road"),
+            (5, "ne_10m_railroads", lambda p: p["scalerank"] <= 8),
+        ],
+        0.03,
+    )
+)
 print("도시", len(data["cities"]), "나라", len(data["countries"]), "선", (OUT / "lines.bin").stat().st_size)

@@ -4,19 +4,26 @@
 ECMWF IFS 공개 예보(0.25도, CC BY 4.0)를 항목마다 필요한 부분만 받아 두 가지로 씁니다.
 - f/<층>/<시각>.webp : 지구에 입히는 그림. 밝기(0~255)가 값이며 범위는 meta.json에 적음
 - p/<줄>-<칸>.bin    : 5도 칸마다의 지점 예보(0.5도 간격, int16, 시간 차이로 줄여 gzip)
+ECMWF가 공개하지 않는 안개(시정)·너울·대류 억제는 NOAA GFS에서, 바닷물 온도와 평년과의 차이는 NOAA OISST에서,
+위성 구름은 NOAA GMGSI에서 받습니다(모두 퍼블릭 도메인). 이 셋은 하나가
+막혀도 나머지로 만들고, 화면이 그 칸을 감춥니다.
 Pages 배포가 하루 두 번 돌립니다(.github/workflows/pages.yml). 방문자 브라우저는 이 파일만 읽습니다.
 """
 
 import gzip
+import io
 import json
+import re
 import sys
 import threading
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import eccodes
+import h5py
 import numpy as np
 from PIL import Image
 
@@ -34,12 +41,15 @@ STEPS = [*range(0, 73, 3), *range(78, 241, 6)]
 SIX = [s for s in STEPS if s % 6 == 0]
 LAND = [("2t", 0), ("2d", 0), ("tp", 0), ("sf", 0), ("10u", 0), ("10v", 0), ("10fg", 0), ("msl", 0), ("tcc", 0)]
 UPPER = [
-    ("lcc", 0), ("sd", 0), ("tcwv", 0), ("100u", 0), ("100v", 0), ("ssrd", 0), ("mucape", 0), ("skt", 0),
-    ("svn", 0), ("sve", 0), ("u", 250), ("v", 250), ("u", 500), ("v", 500), ("u", 850), ("v", 850),
+    ("lcc", 0), ("sd", 0), ("tcwv", 0), ("100u", 0), ("100v", 0), ("ssrd", 0), ("mucape", 0), ("u", 250), ("v", 250), ("u", 500), ("v", 500), ("u", 850), ("v", 850),
     ("t", 925), ("t", 850), ("t", 700), ("t", 500), ("gh", 925), ("gh", 850), ("gh", 700), ("gh", 500),
-    ("gh", 10), ("r", 700), ("vo", 500),
+    ("u", 10), ("v", 10), ("r", 700), ("vo", 500),
 ]  # fmt: skip
 WAVE = [("swh", 0), ("mwp", 0), ("mwd", 0)]
+# GFS 목록(.idx)에 적힌 이름
+GFS = ["VIS:surface", "CIN:surface"]
+GFS_WAVE = ["WVHGT:surface", "SWELL:1 in sequence", "SWPER:1 in sequence", "SWDIR:1 in sequence"]
+NOAA = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
 
 
 def get(path, start=None, length=None):
@@ -114,6 +124,47 @@ def fields(stream, step, wanted):
                 kept.write_bytes(body)
         result[key] = decode(body)
     return result
+
+
+def fetch(url, start=None, length=None, timeout=90):
+    """거울이 없는 곳(NOAA)에서 받음. 잠깐 끊기면 세 번까지"""
+    headers = dict(AGENT)
+    if start is not None:
+        headers["Range"] = f"bytes={start}-{start + length - 1}"
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as response:
+                body = response.read()
+            if length is None or len(body) == length:
+                return body
+        except urllib.error.HTTPError:
+            raise
+        except OSError:
+            if attempt == 2:
+                raise
+    raise OSError(f"{url}: 길이가 다름")
+
+
+def noaa(path, wanted):
+    """GFS 파일에서 원하는 항목만: {이름: 값}"""
+    rows = [line.split(":") for line in fetch(f"{NOAA}/{path}.idx").decode().splitlines()]
+    result = {}
+    for i, row in enumerate(rows[:-1]):
+        name = f"{row[3]}:{row[4]}"
+        if name in wanted and name not in result:
+            start = int(row[1])
+            result[name] = decode(fetch(f"{NOAA}/{path}", start, int(rows[i + 1][1]) - start))
+    if len(result) < len(wanted):
+        raise OSError(f"{path}: 빠진 항목")
+    return result
+
+
+def gfs(step):
+    """한 시각의 시정·대류 억제와 너울. ECMWF와 같은 시각에 시작한 계산을 씀"""
+    root = f"gfs.{RUN:%Y%m%d}/{RUN:%H}"
+    air = noaa(f"{root}/atmos/gfs.t{RUN:%H}z.pgrb2.0p25.f{step:03}", GFS)
+    sea = noaa(f"{root}/wave/gridded/gfswave.t{RUN:%H}z.global.0p25.f{step:03}.grib2", GFS_WAVE)
+    return {**air, **sea}
 
 
 # ── 그림 ──
@@ -191,13 +242,16 @@ def geostrophic(pressure):
 
 # ── 지점 ──
 
-# 이름, 배율(파일을 줄이려고 화면에 보일 만큼만 남김). 앞 아홉은 모든 시각, 바다와 불안정은 6시간마다, 상층은 첫 24시간
+# 이름, 배율(파일을 줄이려고 화면에 보일 만큼만 남김). 앞 아홉은 모든 시각, 바다와 불안정은 6시간마다, 상층은 첫 24시간, 바닷물 온도는 하루치 한 장
 POINT_ALL = [("t", 5), ("td", 2), ("u", 2), ("v", 2), ("gust", 1), ("rain", 10), ("snow", 10), ("msl", 2), ("cloud", 0.2)]
-POINT_SIX = [("wave", 20), ("period", 2), ("from", 0.2), ("sea", 2), ("cu", 20), ("cv", 20), ("cape", 0.1)]
-POINT_AIR = [("gh500", 1), ("t850", 10), ("r700", 1), ("jet", 10), ("shear", 10), ("vort", 100), ("zero", 1), ("gu", 10), ("gv", 10)]
+POINT_SIX = [("wave", 20), ("period", 2), ("from", 0.2), ("windsea", 20), ("swell", 20), ("swellperiod", 2), ("swellfrom", 0.2), ("cape", 0.1)]
+POINT_AIR = [("gh500", 1), ("t850", 10), ("r700", 1), ("jet", 10), ("shear", 10), ("vort", 100), ("zero", 1), ("gu", 10), ("gv", 10), ("cin", 1)]
+POINT_SEA = [("sea", 10), ("seadiff", 10)]
 AIR_STEPS = [0, 6, 12, 18, 24]
 GONE = -32768
 points = {}
+# 미리 받기 시작한 GFS 자료: {시각: 결과가 올 자리}
+early = {}
 
 
 def point(name, scale, step, values):
@@ -246,23 +300,31 @@ def work(step, before):
         vectors("wind100", step, f["100u", 0], f["100v", 0], 60)
         vectors("jet", step, f["u", 250], f["v", 250], 110)
         fine("gh500", step, f["gh", 500] / 10, 450, 610)
-        fine("vortex", step, f["gh", 10] / 10, 2700, 3250)
-        # 물 위에서만: 파도 자료가 없는 곳은 땅이나 얼음
+        vectors("vortex", step, f["u", 10], f["v", 10], 130)
+        # 파도 자료가 없는 곳은 땅이나 얼음
         w = fields("wave", step, WAVE)
-        sea = np.where(np.isnan(w["swh", 0]), np.nan, f["skt", 0] - kelvin)
         image("wave", step, w["swh", 0], 0, 16, 0.5)
-        image("period", step, w["mwp", 0], 0, 22)
-        image("sea", step, sea, -2, 34)
-        vectors("current", step, f["sve", 0], f["svn", 0], 2.5)
+        try:
+            g = early.pop(step).result() if step in early else gfs(step)
+            image("fog", step, g["VIS:surface"] / 1000, 0, 24, 0.5)
+            image("swell", step, g["SWELL:1 in sequence"], 0, 16, 0.5)
+        except OSError as error:
+            print(f"::warning::날씨의 GFS {step}시간 자료를 받지 못했습니다: {error}")
+            g = {}
+        none = np.full_like(t, np.nan)
         for (name, scale), values in zip(
-            POINT_SIX, (w["swh", 0], w["mwp", 0], w["mwd", 0], sea, f["sve", 0], f["svn", 0], f["mucape", 0])
-        ):
+            POINT_SIX,
+            (
+                w["swh", 0], w["mwp", 0], w["mwd", 0], g.get("WVHGT:surface", none), g.get("SWELL:1 in sequence", none),
+                g.get("SWPER:1 in sequence", none), g.get("SWDIR:1 in sequence", none), f["mucape", 0],
+            ),
+        ):  # fmt: skip
             point(name, scale, step, values)
         if step in AIR_STEPS:
             gu, gv = geostrophic(f["msl", 0])
             air = (
                 f["gh", 500] / 10, f["t", 850] - kelvin, f["r", 700], np.hypot(f["u", 250], f["v", 250]),
-                np.hypot(f["u", 500] - f["u", 850], f["v", 500] - f["v", 850]), f["vo", 500] * 1e5, freezing_level(f), gu, gv,
+                np.hypot(f["u", 500] - f["u", 850], f["v", 500] - f["v", 850]), f["vo", 500] * 1e5, freezing_level(f), gu, gv, -g.get("CIN:surface", none),
             )  # fmt: skip
             for (name, scale), values in zip(POINT_AIR, air):
                 point(name, scale, step, values)
@@ -271,9 +333,78 @@ def work(step, before):
     return {**before, "rain": rain_sum, "snow": snow_sum, "step": step}
 
 
+def sea_surface():
+    """바닷물 겉 온도와 평년(1991~2020)과의 차이. 하루치 분석이라 이틀쯤 늦음. 그 날짜를 돌려줌"""
+    root = "https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr"
+    for back in range(1, 12):
+        day = RUN - timedelta(days=back)
+        for tail in ("", "_preliminary"):
+            try:
+                body = fetch(f"{root}/{day:%Y%m}/oisst-avhrr-v02r01.{day:%Y%m%d}{tail}.nc")
+            except urllib.error.HTTPError:
+                continue
+            with h5py.File(io.BytesIO(body)) as file:
+                for layer, name, low, high in (("sea", "sst", -2, 34), ("seadiff", "anom", -6, 6)):
+                    raw = file[name][0, 0].astype(np.float32)
+                    grid = np.where(raw < -900, np.nan, raw * 0.01)
+                    # 원본은 남쪽·경도 0도에서 시작하고 칸 가운데의 값이라, 반 칸 밀린 것은 화면에서 티가 나지 않음
+                    grid = np.roll(grid[::-1], 720, axis=1)
+                    image(layer, 0, np.vstack([grid, grid[-1:]]), low, high)
+                    point(layer, 10, 0, np.vstack([grid, grid[-1:]]))
+            return f"{day:%Y-%m-%d}"
+    raise OSError("바닷물 온도 자료가 없음")
+
+
+def satellite_clouds():
+    """지난 24시간의 구름(적외선, 3시간마다). 찬 구름일수록 밝음. 찍은 시각들을 돌려줌"""
+    store = "https://noaa-gmgsi-pds.s3.amazonaws.com"
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    times = []
+    for back in range(0, 30):
+        if len(times) == 9:
+            break
+        # 가장 새 것을 찾은 뒤에는 3시간씩
+        if times and (times[-1] - (now - timedelta(hours=back))) < timedelta(hours=3):
+            continue
+        when = now - timedelta(hours=back)
+        found = re.search(r"<Key>([^<]+\.nc)</Key>", fetch(f"{store}/?list-type=2&prefix=GMGSI_LW/{when:%Y/%m/%d/%H}/").decode())
+        if not found:
+            continue
+        with h5py.File(io.BytesIO(fetch(f"{store}/{found[1]}"))) as file:
+            light = np.ma.filled(np.ma.masked_invalid(file["data"][0].astype(np.float32)), 0)
+            lats, lons = file["lat"][:, 0], file["lon"][0]
+        # 메르카토르에 가까운 줄 간격을 0.25도 지도로
+        rows = np.abs(lats[None, :] - (89.875 - np.arange(720) * 0.25)[:, None]).argmin(axis=1)
+        turn = (lons + 180) % 360
+        columns = np.abs(turn[None, :] - (np.arange(1440) * 0.25 + 0.125)[:, None]).argmin(axis=1)
+        grid = np.clip(light[rows][:, columns], 0, 255)
+        # 위성이 보지 못하는 극지방은 투명하게 사라지게
+        edge = np.clip((72 - np.abs(89.875 - np.arange(720) * 0.25)) / 6, 0, 1)[:, None]
+        folder = OUT / "clouds"
+        folder.mkdir(parents=True, exist_ok=True)
+        Image.fromarray((grid * edge).round().astype(np.uint8), "L").save(folder / f"{len(times)}.webp", "WEBP", quality=74, method=4)
+        times.append(when)
+    if not times:
+        raise OSError("위성 구름이 없음")
+    return [f"{when:%Y-%m-%dT%H:00:00Z}" for when in times]
+
+
+def extra(name, job):
+    """없어도 되는 자료. 막히면 경고만 남김"""
+    try:
+        value = job()
+        print(name, value if isinstance(value, str) else len(value), flush=True)
+        return value
+    except Exception as error:  # noqa: BLE001 - 남의 서버의 어떤 오류로도 예보 배포를 멈추지 않음
+        print(f"::warning::날씨의 {name} 자료를 받지 못했습니다: {error}")
+        return None
+
+
 def tiles():
     """5도 칸마다 [항목][줄][칸][시각] 순서로 이어 붙이고, 시간 차이로 바꿔 압축"""
     groups = [(POINT_ALL, STEPS), (POINT_SIX, SIX), (POINT_AIR, AIR_STEPS)]
+    if ("sea", 0) in points:
+        groups.append((POINT_SEA, [0]))
     stacks = [np.stack([points[name, s] for s in steps], axis=-1) for group, steps in groups for name, _ in group]
     (OUT / "p").mkdir(parents=True, exist_ok=True)
     size = 0
@@ -296,17 +427,23 @@ if __name__ == "__main__":
         with ThreadPoolExecutor(8) as pool:
             jobs = [pool.submit(fields, "oper", s, LAND + (UPPER if s in SIX else [])) for s in STEPS]
             jobs += [pool.submit(fields, "wave", s, WAVE) for s in SIX]
+            early.update({s: pool.submit(gfs, s) for s in SIX})
             for job in jobs:
                 job.result()
     state = {}
     for step in STEPS:
         state = work(step, state)
+    dated = {
+        "sea": extra("바닷물 온도", sea_surface),
+        "clouds": extra("위성 구름", satellite_clouds),
+    }
     groups = tiles()
     meta = {
         "run": f"{RUN:%Y-%m-%dT%H:%M:%SZ}",
         "steps": STEPS,
         "layers": LAYERS,
         "points": groups,
+        **{name: value for name, value in dated.items() if value},
         "credit": "Contains modified ECMWF IFS open data (CC BY 4.0), © ECMWF",
     }
     (OUT / "meta.json").write_text(json.dumps(meta, separators=(",", ":")))

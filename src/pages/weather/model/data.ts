@@ -21,6 +21,9 @@ const metaSchema = type({
     steps: 'number[]',
   }).array(),
   credit: 'string',
+  /** 바닷물 온도를 분석한 날짜와 위성 구름을 찍은 시각들(새것부터). 받지 못했으면 없음 */
+  'sea?': 'string',
+  'clouds?': 'string[]',
 })
 export type Meta = typeof metaSchema.infer
 export type FrameInfo = typeof frameSchema.infer
@@ -52,11 +55,13 @@ export const hoursAt = (meta: Meta, time: number) =>
 /** 한 지점의 예보: 항목마다 시각별 값(빈 값은 NaN) */
 export interface PointForecast {
   at: LatLon
+  /** 바닷가라 그 자리에 파도 자료가 없으면 가장 가까운 물 위의 칸에서 읽음 */
+  sea?: { at: LatLon; around: LatLon[] }
   /** [항목 이름] → 시각(ms)과 값 */
   series: Record<string, { time: number[]; value: number[] } | undefined>
 }
 
-/** 지점이 든 파일의 줄·칸과, 그 안의 자리 */
+/** 지점이 든 파일의 줄·칸과, 그 안의 자리. 정시 자료와 평년값(normals)이 같은 칸 나누기를 씀 */
 export function pointCell({ lat, lon }: LatLon) {
   const y = Math.min(359, Math.max(0, Math.round((90 - lat) * 2)))
   const x = ((Math.round((lon + 180) * 2) % 720) + 720) % 720
@@ -72,6 +77,21 @@ export function pointCell({ lat, lon }: LatLon) {
 const SIDE = 10
 const GONE = -32768
 
+/** 물 위의 칸에서 읽을 항목 */
+const SEA = [
+  'wave',
+  'period',
+  'from',
+  'windsea',
+  'swell',
+  'swellperiod',
+  'swellfrom',
+  'sea',
+  'seadiff',
+]
+/** 이만큼(칸, 0.5도) 안의 물을 그 자리의 바다로 봄 */
+const REACH = 2
+
 /** 압축을 푼 지점 파일에서 한 자리의 값을 꺼냄. 시각마다 앞 값과의 차이로 적혀 있음 */
 export function readPoint(
   buffer: ArrayBuffer,
@@ -81,24 +101,58 @@ export function readPoint(
   const cell = pointCell(place)
   const data = new Int16Array(buffer)
   const start = startOf(meta)
-  const series: PointForecast['series'] = {}
+  // 항목마다 파일의 어디에 있는지
+  const where = new Map<
+    string,
+    { offset: number; scale: number; steps: readonly number[] }
+  >()
   let offset = 0
-  for (const group of meta.points) {
-    const count = group.steps.length
-    for (const [name, scale] of group.names) {
-      const from = offset + (cell.y * SIDE + cell.x) * count
-      const value: number[] = []
-      let sum = 0
-      for (let i = 0; i < count; i++) {
-        // int16을 넘는 차이는 넘친 만큼 되돌아오므로 16비트로 다시 자름
-        sum = ((sum + data[from + i]) << 16) >> 16
-        value.push(sum === GONE ? NaN : sum / scale)
-      }
-      series[name] = { time: group.steps.map((h) => start + h * HOUR), value }
-      offset += SIDE * SIDE * count
+  for (const { names, steps } of meta.points)
+    for (const [name, scale] of names) {
+      where.set(name, { offset, scale, steps })
+      offset += SIDE * SIDE * steps.length
     }
+  const first = (name: string, y: number, x: number) => {
+    const found = where.get(name)
+    return found
+      ? data[found.offset + (y * SIDE + x) * found.steps.length]
+      : GONE
   }
-  return { at: cell.at, series }
+  // 둘레에서 파도 자료가 있는 칸들. 가장 가까운 것이 그 자리의 바다
+  const wet: { x: number; y: number; away: number; at: LatLon }[] = []
+  for (let y = 0; y < SIDE; y++)
+    for (let x = 0; x < SIDE; x++) {
+      if (first('wave', y, x) === GONE) continue
+      const at = {
+        lat: cell.at.lat + (cell.y - y) / 2,
+        lon: cell.at.lon + (x - cell.x) / 2,
+      }
+      const away = Math.hypot(
+        (at.lat - place.lat) * 2,
+        (at.lon - place.lon) * 2 * Math.cos((place.lat * Math.PI) / 180),
+      )
+      if (away <= REACH) wet.push({ x, y, away, at })
+    }
+  wet.sort((a, b) => a.away - b.away)
+  const shore = wet.at(0)
+  const series: PointForecast['series'] = {}
+  for (const [name, { offset: base, scale, steps }] of where) {
+    const { x, y } = shore && SEA.includes(name) ? shore : cell
+    const from = base + (y * SIDE + x) * steps.length
+    const value: number[] = []
+    let sum = 0
+    for (let i = 0; i < steps.length; i++) {
+      // int16을 넘는 차이는 넘친 만큼 되돌아오므로 16비트로 다시 자름
+      sum = ((sum + data[from + i]) << 16) >> 16
+      value.push(sum === GONE ? NaN : sum / scale)
+    }
+    series[name] = { time: steps.map((h) => start + h * HOUR), value }
+  }
+  return {
+    at: cell.at,
+    sea: shore && { at: shore.at, around: wet.map((one) => one.at) },
+    series,
+  }
 }
 
 /** 시각 사이를 곧은 선으로 이은 값. 범위 밖이나 빈 값이면 NaN */

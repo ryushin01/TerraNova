@@ -1,6 +1,7 @@
 // 단위 바꾸기와 표기. 자료는 모두 국제 단위(섭씨·m/s·mm·hPa·m)이고, 화면에 적을 때만 바꿉니다.
 
 import type { Locale } from '@/shared/i18n'
+import type { LatLon } from '@/shared/lib'
 import type { Unit } from './layers'
 
 /** metric: 섭씨·km/h·mm, uk: 섭씨·mph·mm, us: 화씨·mph·inch */
@@ -42,6 +43,8 @@ export function measure(unit: Unit, system: UnitSystem): Measure {
       return imperial ? plain('ft', 1, 3.28084) : plain('cm', 0, 100)
     case 'wave':
       return imperial ? plain('ft', 0, 3.28084) : plain('m', 1)
+    case 'tide':
+      return imperial ? plain('ft', 1, 3.28084) : plain('m', 2)
     case 'vapour':
       return plain('kg/m²')
     case 'sun':
@@ -54,6 +57,10 @@ export function measure(unit: Unit, system: UnitSystem): Measure {
       return plain('dam')
     case 'vorticity':
       return plain('×10⁻⁵/s')
+    case 'difference':
+      return imperial ? plain('°F Δ', 1, 1.8) : plain('°C Δ', 1)
+    case 'distance':
+      return system === 'metric' ? plain('km') : plain('mi', 1, 0.621371)
     case 'second':
       return plain('s')
     case 'none':
@@ -91,3 +98,9 @@ export const compass = (degree: number, locale: Locale) =>
 /** 바람이 불어오는 쪽의 방위각 */
 export const windFrom = (u: number, v: number) =>
   (Math.atan2(-u, -v) * 180) / Math.PI + (Math.atan2(-u, -v) < 0 ? 360 : 0)
+
+/** 위도·경도를 사람이 읽는 말로: 25.14°N 74.37°W */
+export const coordinates = ({ lat, lon }: LatLon) => {
+  const east = ((((lon + 180) % 360) + 360) % 360) - 180
+  return `${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'} ${Math.abs(east).toFixed(2)}°${east < 0 ? 'W' : 'E'}`
+}

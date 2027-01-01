@@ -65,7 +65,9 @@ export function MoonCard({
   if (night.length < 2)
     return (
       <section className={css.card} data-wide>
-        <h3>{t('moon.title')}</h3>
+        <h3>
+          <span aria-hidden="true">🌙</span> {t('moon.title')}
+        </h3>
         <p>{t('sun.up')}</p>
       </section>
     )
@@ -91,7 +93,9 @@ export function MoonCard({
   const day0 = moonTimes(place, night[0] - 6 * HOUR)
   return (
     <section className={css.card} data-wide>
-      <h3>{t('moon.title')}</h3>
+      <h3>
+        <span aria-hidden="true">🌙</span> {t('moon.title')}
+      </h3>
       <div className={css.night} data-dusk={sunAltitude(place, at) > -12}>
         <span>{clock.time(at)}</span>
         <span>

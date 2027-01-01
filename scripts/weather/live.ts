@@ -14,7 +14,7 @@ const HEADERS = { 'User-Agent': 'TerraNova static site build' }
 async function get(url: string): Promise<Response> {
   const response = await fetch(url, {
     headers: HEADERS,
-    signal: AbortSignal.timeout(90_000),
+    signal: AbortSignal.timeout(180_000),
   })
   if (!response.ok) throw new Error(`${response.status} ${url}`)
   return response
@@ -87,13 +87,16 @@ async function stations() {
 
 const MODELS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless'] as const
 
+/** 자료를 따로 받아 두는 도시: 큰 곳, 우리나라, 수도 */
+const bigCities = (places: unknown) =>
+  list(at(places, 'cities')).filter(
+    (city, i) => i < 330 || at(city, 2) === 'KR' || at(city, 7) === 1,
+  )
+
 /** 큰 도시마다 세 모델의 이레 예보(3시간 간격): 기온과 강수 */
 async function models() {
   const places: unknown = JSON.parse(readFileSync(PLACES, 'utf8'))
-  const cities = list(at(places, 'cities'))
-  const wanted = cities.filter(
-    (city, i) => i < 330 || at(city, 2) === 'KR' || at(city, 7) === 1,
-  )
+  const wanted = bigCities(places)
   const result: Record<string, unknown> = {}
   let times: unknown[] = []
   for (let i = 0; i < wanted.length; i += 50) {
@@ -128,6 +131,43 @@ async function models() {
   return wanted.length
 }
 
+/** 같은 도시들의 지난 45일 최고·최저: 평년과 견주는 그래프의 흰 줄 */
+async function recent() {
+  const places: unknown = JSON.parse(readFileSync(PLACES, 'utf8'))
+  const wanted = bigCities(places)
+  const result: Record<string, unknown> = {}
+  let first: unknown
+  for (let i = 0; i < wanted.length; i += 50) {
+    const part = wanted.slice(i, i + 50)
+    const answer = list(
+      await json(
+        'https://api.open-meteo.com/v1/forecast?' +
+          new URLSearchParams({
+            latitude: part.map((city) => at(city, 3)).join(),
+            longitude: part.map((city) => at(city, 4)).join(),
+            daily: 'temperature_2m_max,temperature_2m_min',
+            timezone: 'auto',
+            past_days: '45',
+            forecast_days: '1',
+          }).toString(),
+      ),
+    )
+    part.forEach((city, k) => {
+      const daily = at(answer[k], 'daily')
+      first ??= at(daily, 'time', 0)
+      result[`${at(city, 3)},${at(city, 4)}`] = ['max', 'min'].map((side) =>
+        // 오늘은 아직 끝나지 않아 뺌
+        list(at(daily, `temperature_2m_${side}`))
+          .slice(0, 45)
+          .map((v) => round(number(v))),
+      )
+    })
+    await new Promise((resolve) => setTimeout(resolve, 6000))
+  }
+  save('recent.json', { first, cities: result })
+  return wanted.length
+}
+
 /** 지난 7일의 규모 2.5 넘는 지진: [위도, 경도, 규모, 깊이(km), 시각(초), 곳] */
 async function quakes() {
   const feed = await json(
@@ -145,25 +185,45 @@ async function quakes() {
   return rows.length
 }
 
-/** 태풍(GDACS): 지난 나흘 안에 움직인 것만 */
+/** 태풍이 지나온 길과 예보된 길: [[위도, 경도]…]. 선 조각의 번호가 클수록 먼저 지난 곳 */
+async function track(url: unknown) {
+  if (typeof url !== 'string' || !url.startsWith('https://www.gdacs.org/'))
+    return []
+  const shape = await json(url)
+  const parts = list(at(shape, 'features'))
+    .map((item) => ({
+      turn: /^Line_Line_(\d+)$/.exec(String(at(item, 'properties', 'Class'))),
+      points: list(at(item, 'geometry', 'coordinates')),
+    }))
+    .filter((item) => item.turn)
+    .sort((a, b) => Number(b.turn?.[1]) - Number(a.turn?.[1]))
+  return parts
+    .flatMap(({ points }, i) => (i ? points.slice(1) : points))
+    .map((point) => [at(point, 1), at(point, 0)])
+}
+
+/** 태풍(GDACS, 경로는 JTWC·NHC): 지난 나흘 안에 움직인 것만 */
 async function cyclones() {
   const feed = await json(
     'https://www.gdacs.org/gdacsapi/api/events/geteventlist/EVENTS4APP',
   )
   const since = Date.now() - 4 * 86_400_000
-  const rows = list(at(feed, 'features'))
-    .filter(
-      (item) =>
-        at(item, 'properties', 'eventtype') === 'TC' &&
-        Date.parse(`${at(item, 'properties', 'todate')}Z`) > since,
-    )
-    .map((item) => [
+  const found = list(at(feed, 'features')).filter(
+    (item) =>
+      at(item, 'properties', 'eventtype') === 'TC' &&
+      Date.parse(`${at(item, 'properties', 'todate')}Z`) > since,
+  )
+  const rows = []
+  for (const item of found)
+    rows.push([
       at(item, 'geometry', 'coordinates', 1),
       at(item, 'geometry', 'coordinates', 0),
       at(item, 'properties', 'eventname') ?? at(item, 'properties', 'name'),
       at(item, 'properties', 'alertlevel'),
       round(number(at(item, 'properties', 'severitydata', 'severity')), 0),
       Math.round(Date.parse(`${at(item, 'properties', 'todate')}Z`) / 1000),
+      // 길을 받지 못해도 자리는 보임
+      await track(at(item, 'properties', 'url', 'geometry')).catch(() => []),
     ])
   save('cyclones.json', rows)
   return rows.length
@@ -242,6 +302,59 @@ async function satellites() {
   return rows.size
 }
 
+/** 스타링크: 모두 같은 꼴의 궤도라 이름 번호와 요소만 짧게 */
+async function starlink() {
+  const feed = list(
+    await json(
+      'https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json',
+    ),
+  )
+  const rows = feed.map((item) => [
+    at(item, 'OBJECT_NAME'),
+    at(item, 'EPOCH'),
+    round(number(at(item, 'MEAN_MOTION')), 6),
+    round(number(at(item, 'ECCENTRICITY')), 6),
+    round(number(at(item, 'INCLINATION')), 3),
+    round(number(at(item, 'RA_OF_ASC_NODE')), 3),
+    round(number(at(item, 'ARG_OF_PERICENTER')), 3),
+    round(number(at(item, 'MEAN_ANOMALY')), 3),
+    0,
+  ])
+  if (rows.length < 1000) throw new Error(`스타링크가 ${rows.length}기뿐`)
+  save('starlink.json', rows)
+  return rows.length
+}
+
+/** 경계가 올라간 미국 화산(USGS): [위도, 경도, 이름, 색 단계, 알린 시각(초)] */
+async function volcanoes() {
+  const root = 'https://volcanoes.usgs.gov/hans-public/api/volcano'
+  const [alerts, all] = await Promise.all([
+    json(`${root}/getElevatedVolcanoes`),
+    json(`${root}/getUSVolcanoes`),
+  ])
+  const where = new Map(
+    list(all).map((item) => [String(at(item, 'vnum')), item] as const),
+  )
+  const rows = list(alerts).flatMap((item) => {
+    const place = where.get(String(at(item, 'vnum')))
+    const lat = number(at(place, 'latitude'))
+    const lon = number(at(place, 'longitude'))
+    return lat === null || lon === null
+      ? []
+      : [
+          [
+            lat,
+            lon,
+            at(item, 'volcano_name'),
+            at(item, 'color_code'),
+            at(item, 'sent_unixtime'),
+          ],
+        ]
+  })
+  save('volcanoes.json', rows)
+  return rows.length
+}
+
 /** 어제의 지구 사진(NASA GIBS, VIIRS) */
 async function photo() {
   const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
@@ -277,7 +390,10 @@ const jobs = {
   aurora,
   satellites,
   photo,
+  volcanoes,
+  starlink,
   models,
+  recent,
 }
 const only = process.argv[3]?.split(',')
 for (const [name, job] of Object.entries(jobs)) {

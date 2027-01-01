@@ -95,8 +95,8 @@ export class Labels {
   private choose(globe: WeatherGlobe) {
     const height = globe.distance - 1
     // 멀리서는 큰 것만, 다가가면 작은 도시까지
-    const least = height > 2.4 ? 6 : height > 1.2 ? 5 : height > 0.5 ? 4 : 2.6
-    const limit = globe.width < 768 ? 12 : 34
+    const least = height > 2.4 ? 6.2 : height > 1.3 ? 5 : height > 0.5 ? 4 : 2.6
+    const limit = globe.width < 768 ? 16 : height > 2.4 ? 30 : 64
     const korean = this.locale() === 'ko'
     const boxes: [number, number, number, number][] = []
     const next = new Set<string>()

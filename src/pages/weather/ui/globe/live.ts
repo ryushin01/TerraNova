@@ -6,6 +6,8 @@ import {
   BufferGeometry,
   DataTexture,
   Group,
+  LineBasicMaterial,
+  LineSegments,
   LinearFilter,
   Mesh,
   Points,
@@ -19,6 +21,7 @@ import { latLonToVector3 } from '@/shared/lib'
 import type { LatLon } from '@/shared/lib'
 import { satellitePlace } from '../../model/sky'
 import type { OrbitRow } from '../../model/sky'
+import { CloudShell } from './clouds'
 import { GLOBE_VERTEX } from './shaders'
 
 const EARTH_KM = 6371
@@ -69,6 +72,27 @@ export interface Dot extends LatLon {
   colour: readonly [number, number, number]
 }
 
+/** 땅 위에 그리는 선(태풍의 길, 내가 올린 층) */
+export interface Way {
+  points: readonly LatLon[]
+  colour: readonly [number, number, number]
+  /** 점선(예보) */
+  dashed?: boolean
+}
+
+/** 곧은 선이 지구 속으로 파고들지 않게 2도마다 나눔 */
+function along(from: LatLon, to: LatLon) {
+  const a = new Vector3(...latLonToVector3(from, 1.006))
+  const b = new Vector3(...latLonToVector3(to, 1.006))
+  const count = Math.max(1, Math.ceil((a.angleTo(b) * 180) / Math.PI / 2))
+  return Array.from({ length: count + 1 }, (_, i) =>
+    a
+      .clone()
+      .lerp(b, i / count)
+      .setLength(1.006),
+  )
+}
+
 const isStation = (row: OrbitRow) => /^ISS \(Z|^CSS \(T/.test(row[0])
 
 function makeDots(ring: boolean) {
@@ -115,7 +139,26 @@ export class LiveLayers {
   private readonly fires = makeDots(false)
   private readonly satellites = makeDots(false)
   private readonly aurora: Mesh<SphereGeometry, ShaderMaterial>
+  private readonly marks = makeDots(false)
+  private readonly swarm = makeDots(false)
+  private readonly ways = new LineSegments(
+    new BufferGeometry(),
+    new LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    }),
+  )
+  readonly clouds = new CloudShell(1.013)
   private orbits: readonly OrbitRow[] = []
+  private crowd: readonly OrbitRow[] = []
+  private turn = 0
+  private started = 0
+  /** 움직임 줄이기면 위성 구름을 가장 새 장에 세워 둠 */
+  still = false
+  /** 지금 보이는 위성 구름의 차례 */
+  shown?: number
 
   constructor() {
     this.aurora = new Mesh(
@@ -134,7 +177,17 @@ export class LiveLayers {
       }),
     )
     this.aurora.visible = false
-    this.group.add(this.quakes, this.fires, this.satellites, this.aurora)
+    this.ways.frustumCulled = false
+    this.group.add(
+      this.clouds.mesh,
+      this.ways,
+      this.quakes,
+      this.fires,
+      this.marks,
+      this.swarm,
+      this.satellites,
+      this.aurora,
+    )
   }
 
   setQuakes(list: readonly Dot[] | undefined, pixel: number) {
@@ -163,6 +216,56 @@ export class LiveLayers {
     )
   }
 
+  /** 수천 기의 스타링크. 한 프레임에 여덟 몫 가운데 하나씩만 옮김 */
+  setSwarm(rows: readonly OrbitRow[] | undefined, pixel: number) {
+    this.crowd = rows ?? []
+    this.swarm.visible = this.crowd.length > 0
+    const now = Date.now()
+    fill(
+      this.swarm,
+      this.crowd.map((row): Dot => ({
+        ...satellitePlace(row, now),
+        size: 3.4,
+        colour: [0.5, 0.68, 0.95],
+      })),
+      1 + 550 / EARTH_KM,
+      pixel,
+    )
+  }
+
+  /** 내가 올린 점과 선, 태풍의 길 */
+  setOwn(dots: readonly Dot[], ways: readonly Way[], pixel: number) {
+    this.marks.visible = dots.length > 0
+    fill(this.marks, dots, 1.006, pixel)
+    const position: number[] = []
+    const colour: number[] = []
+    for (const way of ways) {
+      const points = way.points
+        .slice(1)
+        .flatMap((point, i) => along(way.points[i], point))
+      for (let i = 0; i + 1 < points.length; i += way.dashed ? 2 : 1) {
+        position.push(...points[i].toArray(), ...points[i + 1].toArray())
+        colour.push(...way.colour, ...way.colour)
+      }
+    }
+    this.ways.visible = position.length > 0
+    this.ways.geometry.dispose()
+    this.ways.geometry = new BufferGeometry()
+    this.ways.geometry.setAttribute(
+      'position',
+      new BufferAttribute(new Float32Array(position), 3),
+    )
+    this.ways.geometry.setAttribute(
+      'color',
+      new BufferAttribute(new Float32Array(colour), 3),
+    )
+  }
+
+  setClouds(urls: readonly string[] | undefined) {
+    this.started = 0
+    return this.clouds.film(urls)
+  }
+
   setAurora(grid: Uint8Array | undefined) {
     this.aurora.visible = Boolean(grid)
     if (!grid) return
@@ -183,6 +286,17 @@ export class LiveLayers {
       this.aurora.material.uniforms.uSun.value.set(...sun)
       this.aurora.material.uniforms.uTime.value = now / 1000
     }
+    if (this.clouds.mesh.visible) this.started ||= now
+    this.shown = this.clouds.play((now - this.started) / 1000, sun, this.still)
+    if (this.swarm.visible) {
+      const spots = this.swarm.geometry.getAttribute('position')
+      for (let i = this.turn; i < this.crowd.length; i += 8) {
+        const place = satellitePlace(this.crowd[i], time)
+        spots.setXYZ(i, ...latLonToVector3(place, 1 + place.height / EARTH_KM))
+      }
+      this.turn = (this.turn + 1) % 8
+      spots.needsUpdate = true
+    }
     if (!this.satellites.visible) return
     const position = this.satellites.geometry.getAttribute('position')
     this.orbits.forEach((row, i) => {
@@ -198,9 +312,13 @@ export class LiveLayers {
       this.fires,
       this.satellites,
       this.aurora,
+      this.marks,
+      this.swarm,
+      this.ways,
     ]) {
       item.geometry.dispose()
       item.material.dispose()
     }
+    this.clouds.dispose()
   }
 }

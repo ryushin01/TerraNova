@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import { numberLocale } from '@/shared/i18n'
 import { between, endOf, hoursAt, startOf } from '../model/data'
 import type { Meta } from '../model/data'
-import { SPEEDS, set, useWeather } from '../model/store'
+import { SPEEDS, nowStep, set, useWeather } from '../model/store'
 import { useT } from './i18n'
+import { dayName } from './panel/clock'
 import { Icon } from './icons'
 import css from './weather.module.css'
 
@@ -50,13 +51,10 @@ export function Timeline({ meta }: { meta: Meta }) {
     return list
   }, [start, end])
   const share = (at: number) => clamp((at - start) / (end - start), 0, 1)
-  const label = new Date(time).toLocaleString(language, {
-    weekday: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
+  const label = `${dayName(time, locale)}, ${new Date(time).toLocaleTimeString(
+    language,
+    { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+  )}`
   const zone = new Intl.DateTimeFormat(language, {
     timeZoneName: 'shortOffset',
   })
@@ -73,7 +71,10 @@ export function Timeline({ meta }: { meta: Meta }) {
   })
   const now = Date.now()
 
-  const move = (clientX: number) => {
+  const press = useRef<{ x: number; time: number; moved: boolean }>(undefined)
+  /** 휴대폰에서는 줄이 화면보다 길고 손잡이가 가운데에 머물러, 줄을 밀어 고름 */
+  const isLong = () => (line.current?.offsetWidth ?? 0) > window.innerWidth
+  const jump = (clientX: number) => {
     const box = line.current?.getBoundingClientRect()
     if (!box) return
     const at = clamp((clientX - box.left) / box.width, 0, 1)
@@ -103,7 +104,7 @@ export function Timeline({ meta }: { meta: Meta }) {
         <button
           type="button"
           onClick={() =>
-            set({ time: clamp(Date.now(), start, end), playing: false })
+            set({ time: clamp(nowStep(meta), start, end), playing: false })
           }
         >
           {t('time.now')}
@@ -118,68 +119,92 @@ export function Timeline({ meta }: { meta: Meta }) {
           {speed}×
         </button>
       </div>
-      <div
-        ref={line}
-        role="slider"
-        tabIndex={0}
-        className={css.line}
-        aria-label={t('time.slider')}
-        aria-valuemin={0}
-        aria-valuemax={Math.round((end - start) / HOUR)}
-        aria-valuenow={Math.round(hours)}
-        aria-valuetext={label}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId)
-          move(event.clientX)
-        }}
-        onPointerMove={(event) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId))
-            move(event.clientX)
-        }}
-        onKeyDown={(event) => {
-          const step = {
-            ArrowRight: 3,
-            ArrowUp: 3,
-            ArrowLeft: -3,
-            ArrowDown: -3,
-            PageUp: 24,
-            PageDown: -24,
-          }[event.key]
-          const next =
-            event.key === 'Home'
-              ? start
-              : event.key === 'End'
-                ? end
-                : step === undefined
-                  ? undefined
-                  : time + step * HOUR
-          if (next === undefined) return
-          event.preventDefault()
-          set({ time: clamp(next, start, end), playing: false })
-        }}
-      >
-        {meta.steps.map((step) => (
-          <i
-            key={step}
-            style={{ left: `${share(start + step * HOUR) * 100}%` }}
-          />
-        ))}
-        {days.map((day) => (
-          <span
-            key={day}
-            data-first={day < start}
-            style={{ left: `${share(day) * 100}%` }}
-          >
-            {new Date(day).toLocaleDateString(language, {
-              weekday: 'short',
-              day: 'numeric',
-            })}
-          </span>
-        ))}
-        {now > start && now < end && (
-          <em style={{ left: `${share(now) * 100}%` }} />
-        )}
-        <b style={{ left: `${share(time) * 100}%` }} />
+      <div className={css.track}>
+        <div
+          ref={line}
+          style={{ '--at': share(time) }}
+          role="slider"
+          tabIndex={0}
+          className={css.line}
+          aria-label={t('time.slider')}
+          aria-valuemin={0}
+          aria-valuemax={Math.round((end - start) / HOUR)}
+          aria-valuenow={Math.round(hours)}
+          aria-valuetext={label}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId)
+            press.current = { x: event.clientX, time, moved: false }
+            if (!isLong()) jump(event.clientX)
+          }}
+          onPointerMove={(event) => {
+            const from = press.current
+            if (
+              !from ||
+              !event.currentTarget.hasPointerCapture(event.pointerId)
+            )
+              return
+            if (!isLong()) return jump(event.clientX)
+            const gone = event.clientX - from.x
+            if (Math.abs(gone) > 4) from.moved = true
+            if (from.moved)
+              set({
+                time: clamp(
+                  from.time -
+                    (gone / event.currentTarget.offsetWidth) * (end - start),
+                  start,
+                  end,
+                ),
+                playing: false,
+              })
+          }}
+          onPointerUp={(event) => {
+            // 밀지 않고 누르기만 했으면 그 시각으로
+            if (isLong() && press.current && !press.current.moved)
+              jump(event.clientX)
+            press.current = undefined
+          }}
+          onKeyDown={(event) => {
+            const step = {
+              ArrowRight: 3,
+              ArrowUp: 3,
+              ArrowLeft: -3,
+              ArrowDown: -3,
+              PageUp: 24,
+              PageDown: -24,
+            }[event.key]
+            const next =
+              event.key === 'Home'
+                ? start
+                : event.key === 'End'
+                  ? end
+                  : step === undefined
+                    ? undefined
+                    : time + step * HOUR
+            if (next === undefined) return
+            event.preventDefault()
+            set({ time: clamp(next, start, end), playing: false })
+          }}
+        >
+          {meta.steps.map((step) => (
+            <i
+              key={step}
+              style={{ left: `${share(start + step * HOUR) * 100}%` }}
+            />
+          ))}
+          {days.map((day) => (
+            <span
+              key={day}
+              data-first={day < start}
+              style={{ left: `${share(day) * 100}%` }}
+            >
+              {dayName(day, locale)}
+            </span>
+          ))}
+          {now > start && now < end && (
+            <em style={{ left: `${share(now) * 100}%` }} />
+          )}
+          <b style={{ left: `${share(time) * 100}%` }} />
+        </div>
       </div>
     </section>
   )

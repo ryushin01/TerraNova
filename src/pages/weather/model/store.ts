@@ -3,8 +3,10 @@
 import { type } from 'arktype'
 import { create } from 'zustand'
 import type { LatLon } from '@/shared/lib'
+import { startOf } from './data'
 import type { Meta } from './data'
 import type { Live } from './layers'
+import type { OwnLayer } from './own'
 import type { UnitSystem } from './units'
 
 /** 고른 자리: 도시를 골랐으면 이름과 시간대까지 */
@@ -27,6 +29,10 @@ export interface Settings {
   borders: boolean
   lights: boolean
   spin: boolean
+  /** 가까이 갔을 때의 큰길과 철도 */
+  roads: boolean
+  /** 예보한 구름양을 구름 무늬로 덮음 */
+  cover: boolean
   flow: boolean
   flowAll: boolean
   strength: number
@@ -40,6 +46,8 @@ interface WeatherState {
   layer: string
   overlay?: string
   live: readonly Live[]
+  /** 내가 올린 층(이 화면에만 있고 밖으로 보내지 않음) */
+  own: readonly OwnLayer[]
   place?: Place
   /** 즐겨찾기에 둔 자리 */
   saved: readonly Place[]
@@ -55,8 +63,10 @@ const DEFAULTS: Settings = {
   shade: 'soft',
   names: true,
   borders: true,
-  lights: true,
+  lights: false,
   spin: true,
+  roads: true,
+  cover: false,
   flow: true,
   flowAll: false,
   strength: 0.63,
@@ -68,6 +78,7 @@ export const useWeather = create<WeatherState>()(() => ({
   speed: 1,
   layer: 'temp',
   live: [],
+  own: [],
   saved: [],
   flat: false,
   settings: DEFAULTS,
@@ -83,6 +94,16 @@ export function changeSettings(change: Partial<Settings>) {
   } catch {
     // 저장이 막혀도 이번 화면에서는 바뀐 대로 씀
   }
+}
+
+/** 지금과 가장 가까운, 모델이 계산한 시각 */
+export function nowStep(meta: Meta): number {
+  const gap = (step: number) =>
+    Math.abs(startOf(meta) + step * 3_600_000 - Date.now())
+  return (
+    startOf(meta) +
+    meta.steps.reduce((a, b) => (gap(b) < gap(a) ? b : a)) * 3_600_000
+  )
 }
 
 /** 저장해 둔 설정. 모르는 값은 버리고 기본값을 씀 */
@@ -108,6 +129,8 @@ export function restoreSettings() {
         borders: pick('borders', flags),
         lights: pick('lights', flags),
         spin: pick('spin', flags),
+        roads: pick('roads', flags),
+        cover: pick('cover', flags),
         flow: pick('flow', flags),
         flowAll: pick('flowAll', flags),
         strength:

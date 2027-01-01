@@ -5,7 +5,6 @@ import {
   BackSide,
   BufferAttribute,
   BufferGeometry,
-  Color,
   DataTexture,
   LineSegments,
   LinearFilter,
@@ -30,13 +29,14 @@ import type { LatLon } from '@/shared/lib'
 import { TEXTURES } from '@/shared/config'
 import { between, hoursAt } from '../../model/data'
 import type { FrameInfo, Meta } from '../../model/data'
-import { layerById } from '../../model/layers'
+import { layerById, stopsOf } from '../../model/layers'
 import type { Layer } from '../../model/layers'
 import { sunUnder } from '../../model/sky'
 import { FlowLines, readField } from './flow'
 import type { Focus } from './flow'
 import { LiveLayers } from './live'
 import { Frames, asField, loadBitmap } from './frames'
+import { CloudShell } from './clouds'
 import {
   AIR_FRAGMENT,
   GLOBE_FRAGMENT,
@@ -61,6 +61,10 @@ export interface GlobeState {
   borders: boolean
   lights: boolean
   spin: boolean
+  /** 가까이 갔을 때 큰길과 철도 */
+  roads: boolean
+  /** 예보한 구름양을 구름 무늬로 덮음 */
+  cover: boolean
   photo?: string
 }
 
@@ -70,6 +74,8 @@ interface Callbacks {
   /** 끝까지 물러남. share는 떠나기까지 남은 만큼(1이면 떠남) */
   onLeave: (share: number) => void
   onMove: () => void
+  /** 길을 보일 만큼 다가감. 처음 한 번만 부름 */
+  onNear: () => void
 }
 
 const DEG = Math.PI / 180
@@ -82,20 +88,29 @@ const LEAVE = 7
 const AIR = 1.078
 const IDLE = 6000
 
-const ramp = (colors: string): Texture => {
-  const list = colors.split(' ').map((hex) => new Color(`#${hex}`))
+/** 색 막대를 256칸의 띠로. 색 사이와 불투명도를 곧은 선으로 이음 */
+const ramp = (layer: Layer): Texture => {
+  const stops = stopsOf(layer).map(({ at, alpha, hex }) => ({
+    at,
+    parts: [0, 2, 4]
+      .map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+      .concat(alpha * 255),
+  }))
   const size = 256
   const data = new Uint8Array(size * 4)
   for (let i = 0; i < size; i++) {
-    const at = (i / (size - 1)) * (list.length - 1)
-    const from = list[Math.floor(at)]
-    const to = list[Math.min(list.length - 1, Math.floor(at) + 1)]
-    // three의 Color는 선형 값으로 들고 있으므로 화면 색으로 되돌려 섞음
-    const mixed = from
-      .clone()
-      .convertLinearToSRGB()
-      .lerp(to.clone().convertLinearToSRGB(), at % 1)
-    data.set([mixed.r * 255, mixed.g * 255, mixed.b * 255, 255], i * 4)
+    const at = i / (size - 1)
+    const next = Math.max(
+      1,
+      stops.findIndex((stop) => stop.at >= at),
+    )
+    const from = stops[next - 1]
+    const to = stops[Math.min(next, stops.length - 1)]
+    const share = Math.min(1, (at - from.at) / (to.at - from.at || 1))
+    data.set(
+      from.parts.map((part, k) => part + (to.parts[k] - part) * share),
+      i * 4,
+    )
   }
   const texture = new DataTexture(data, size, 1, RGBAFormat)
   texture.magFilter = LinearFilter
@@ -114,10 +129,10 @@ export class WeatherGlobe {
   readonly camera = new PerspectiveCamera(FOV, 1, 0.01, 60)
   width = 1
   height = 1
-  lat = 24
-  lon = 112
+  lat = 28
+  lon = 127
   distance = 4.05
-  private goal = { lat: 24, lon: 112, distance: 4.05 }
+  private goal = { lat: 28, lon: 127, distance: 4.05 }
   private speed = { lat: 0, lon: 0 }
   private journey?: {
     from: { lat: number; lon: number; distance: number }
@@ -134,6 +149,9 @@ export class WeatherGlobe {
   private readonly flow: FlowLines
   readonly live = new LiveLayers()
   private readonly outlines?: LineSegments<BufferGeometry, ShaderMaterial>
+  private roads?: LineSegments<BufferGeometry, ShaderMaterial>
+  private asked = false
+  private readonly cover = new CloudShell(1.011)
   private readonly empty = blank()
   private readonly ramps = new Map<string, Texture>()
   private readonly fields = new WeakMap<Texture, Float32Array>()
@@ -151,8 +169,8 @@ export class WeatherGlobe {
   private dragging = false
   private away = 0
   private disposed = false
-  /** 오른쪽 창이 열리면 지구를 왼쪽으로 비켜 놓음(화면 폭에 대한 비율) */
-  private shift = { now: 0, goal: 0 }
+  /** 아래에서 창이 올라오면 지구를 위로 비켜 놓음(화면 높이에 대한 비율) */
+  private shift = { now: 0.012, goal: 0.012 }
 
   constructor(
     root: HTMLElement,
@@ -240,6 +258,7 @@ export class WeatherGlobe {
       this.earth,
       this.flow.lines,
       this.live.group,
+      this.cover.mesh,
     )
     if (lines) {
       this.outlines = this.coast(lines)
@@ -267,7 +286,7 @@ export class WeatherGlobe {
     }
   }
 
-  /** 오른쪽 창이 열렸을 때 지구를 비켜 놓을 만큼 */
+  /** 아래가 가려진 만큼 지구를 올림 */
   setShift(share: number) {
     this.shift.goal = share
   }
@@ -278,7 +297,7 @@ export class WeatherGlobe {
     const to = {
       lat: Math.max(-82, Math.min(82, place.lat)),
       lon: this.lon + wrap(place.lon - this.lon),
-      distance: distance ?? Math.min(this.goal.distance, 2.6),
+      distance: distance ?? Math.min(this.goal.distance, 2.15),
     }
     const gap = Math.hypot(to.lat - this.lat, to.lon - this.lon)
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -300,6 +319,13 @@ export class WeatherGlobe {
   comeBack() {
     this.away = 0
     this.goal.distance = 4.05
+  }
+
+  /** 다가갔을 때만 받는 큰길·철도 */
+  addRoads(lines: ArrayBuffer) {
+    if (this.disposed) return
+    this.roads = this.coast(lines)
+    this.scene.add(this.roads)
   }
 
   turn(lat: number, lon: number) {
@@ -378,6 +404,11 @@ export class WeatherGlobe {
     this.frames.dispose()
     this.flow.dispose()
     this.live.dispose()
+    this.cover.dispose()
+    for (const lines of [this.outlines, this.roads]) {
+      lines?.geometry.dispose()
+      lines?.material.dispose()
+    }
     for (const texture of this.ramps.values()) texture.dispose()
     this.renderer.dispose()
   }
@@ -464,8 +495,8 @@ export class WeatherGlobe {
         vertexShader: LINE_VERTEX,
         fragmentShader: LINE_FRAGMENT,
         uniforms: {
-          uView: { value: new Vector3() },
           uBorders: { value: 1 },
+          uNear: { value: 0 },
         },
         transparent: true,
         depthWrite: false,
@@ -536,9 +567,8 @@ export class WeatherGlobe {
     this.camera.setViewOffset(
       this.width,
       this.height,
-      this.shift.now * this.width,
-      // 아래 막대가 차지하는 만큼 지구를 조금 올림
-      this.height * 0.012,
+      0,
+      this.shift.now * this.height,
       this.width,
       this.height,
     )
@@ -565,7 +595,7 @@ export class WeatherGlobe {
   private rampOf(layer: Layer) {
     let texture = this.ramps.get(layer.id)
     if (!texture) {
-      texture = ramp(layer.colors)
+      texture = ramp(layer)
       this.ramps.set(layer.id, texture)
     }
     return texture
@@ -604,12 +634,7 @@ export class WeatherGlobe {
       uniforms.uB.value = pair.to
       uniforms.uShare.value = pair.share
       uniforms.uRamp.value = this.rampOf(layer)
-      uniforms.uCurve.value.set(
-        info.low,
-        info.high,
-        info.curve,
-        layer.group === 'sea' ? 1 : 0,
-      )
+      uniforms.uCurve.value.set(info.low, info.high, info.curve, 0)
       uniforms.uRange.value.set(layer.low, layer.high)
       uniforms.uFade.value.set(...(layer.fade ?? [0, 0]))
       uniforms.uMode.value = info.vector ? 1 : info.fine ? 2 : 0
@@ -634,15 +659,28 @@ export class WeatherGlobe {
         0,
       )
       uniforms.uOverRange.value.set(over.low, over.high)
-      uniforms.uOverFade.value.set(...(over.fade ?? [over.low, over.high]))
+      uniforms.uOverFade.value.set(...(over.fade ?? [0, 0]))
     }
     uniforms.uPhotoOn.value = layer.id === 'photo' && this.photoUrl ? 1 : 0
     uniforms.uStyle.value = ['dots', 'natural', 'dark'].indexOf(state.style)
     uniforms.uDots.value = state.style === 'dots' ? 1 : 0
     uniforms.uShade.value = { real: 1, soft: 0.5, day: 0 }[state.shade]
     uniforms.uLights.value = state.lights ? 1 : 0
-    if (this.outlines)
-      this.outlines.material.uniforms.uBorders.value = state.borders ? 1 : 0
+    // 지구 겉면까지 0.9배 안으로 들어오면 주 경계와 길이 차츰 나타남
+    const near = Math.min(1, Math.max(0, (2.3 - this.distance) / 0.5))
+    for (const lines of [this.outlines, this.roads]) {
+      if (!lines) continue
+      lines.material.uniforms.uBorders.value = state.borders ? 1 : 0
+      lines.material.uniforms.uNear.value = near
+    }
+    if (this.roads) this.roads.visible = state.roads && near > 0
+    else if (near > 0 && state.roads && !this.asked) {
+      this.asked = true
+      this.callbacks.onNear()
+    }
+    const cover = state.cover ? this.pair('cloud') : undefined
+    this.cover.show(cover, sun)
+    if (state.cover) this.cover.loadPattern(TEXTURES.clouds)
     this.blow(layer, seconds)
     this.live.update(state.time, this.last, sun)
     this.renderer.render(this.scene, this.camera)
@@ -661,8 +699,8 @@ export class WeatherGlobe {
       this.flowKey = source ?? ''
       this.flow.reset(focus)
     }
-    // 제트는 빠르고 해류는 느려 눈에 비슷하게 흐르도록 맞춤
-    const scale = source === 'current' ? 14 : source === 'jet' ? 0.45 : 1
+    // 높은 하늘의 바람은 빨라서 눈에 비슷하게 흐르도록 늦춤
+    const scale = source === 'jet' || source === 'vortex' ? 0.45 : 1
     this.flow.step(seconds, from, to, pair.share, this.pace() * scale, focus)
   }
 

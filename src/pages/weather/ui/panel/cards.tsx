@@ -6,16 +6,21 @@ import css from './panel.module.css'
 
 export function Card({
   title,
+  icon,
   wide,
   children,
 }: {
   title: string
+  /** 제목 앞의 작은 그림(장식) */
+  icon?: string
   wide?: boolean
   children: ReactNode
 }) {
   return (
     <section className={css.card} data-wide={wide}>
-      <h3>{title}</h3>
+      <h3>
+        {icon && <span aria-hidden="true">{icon}</span>} {title}
+      </h3>
       {children}
     </section>
   )

@@ -3,23 +3,27 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useLocaleSync } from '@/shared/i18n'
-import { useDocumentTitle } from '@/shared/lib'
+import { useDocumentTitle, usePrefersReducedMotion } from '@/shared/lib'
 import type { LatLon } from '@/shared/lib'
 import { loadLines, loadPlaces, loadSource } from '../api/load'
 import type { Source } from '../api/load'
 import { endOf, startOf } from '../model/data'
+import { fromLink } from '../model/link'
 import { nearestCity, searchCities } from '../model/places'
 import type { City, Places } from '../model/places'
 import {
+  nowStep,
   restoreSaved,
   restoreSettings,
   set,
   toggleSaved,
   useWeather,
 } from '../model/store'
+import { coordinates } from '../model/units'
 import { FlatMap } from './FlatMap'
 import { Warp } from './warp/Warp'
 import { useLeave } from './useLeave'
+import { useClock } from './panel/clock'
 import { useLive } from './useLive'
 import type { LiveItem } from './useLive'
 import { PlacePanel } from './panel/PlacePanel'
@@ -45,6 +49,7 @@ export function WeatherPage() {
   useLocaleSync()
   const { t, pick, locale } = useT()
   useDocumentTitle(t('page.document'))
+  const page = useRef<HTMLElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const labelLayer = useRef<HTMLDivElement>(null)
@@ -66,6 +71,11 @@ export function WeatherPage() {
   const [item, setItem] = useState<LiveItem>()
   const currentGlobe = useCallback(() => globe.current, [])
   const live = useLive(source, currentGlobe)
+  const clock = useClock()
+  const still = usePrefersReducedMotion()
+  const [drawn, setDrawn] = useState(false)
+  /** 지금 보이는 위성 구름의 차례 */
+  const [cloud, setCloud] = useState<number>()
   // 매 프레임 도는 엔진이 늘 최신 자료를 읽도록
   const liveRef = useRef(live)
   useEffect(() => {
@@ -90,18 +100,26 @@ export function WeatherPage() {
     restoreSettings()
     restoreSaved()
     const arriving = window.location.search.includes('from=cosmos')
+    const shared = fromLink(window.location.search)
     Promise.all([
       loadSource(),
       loadPlaces(),
       // 해안선이 없어도 지구본은 쓸 수 있음
-      loadLines().catch(() => undefined),
+      loadLines('lines').catch(() => undefined),
     ])
       .then(([found, names, lines]) => {
         if (gone || !root.current || !canvas.current) return
         const { meta } = found
         set({
           meta,
-          time: Math.min(endOf(meta), Math.max(startOf(meta), Date.now())),
+          layer: shared.layer ?? useWeather.getState().layer,
+          overlay: shared.overlay,
+          live: shared.live ?? [],
+          flat: shared.flat ?? false,
+          time: Math.min(
+            endOf(meta),
+            Math.max(startOf(meta), shared.time ?? nowStep(meta)),
+          ),
         })
         setSource(found)
         if (names) setPlaces(names)
@@ -129,7 +147,13 @@ export function WeatherPage() {
                 )
                 movePin()
                 moveLive()
+                setDrawn(true)
+                setCloud(globe.current?.live.shown)
               },
+              onNear: () =>
+                void loadLines('roads')
+                  .then((roads) => globe.current?.addRoads(roads))
+                  .catch(() => {}),
             },
             arriving,
           )
@@ -145,14 +169,21 @@ export function WeatherPage() {
             () => useLocale.getState().locale,
           )
       })
+      .then(() => {
+        // 공유받은 자리는 도시 이름까지 찾은 뒤에 엶
+        if (!gone && shared.place) sharedPlace.current = shared.place
+      })
       .catch(() => {
         if (!gone) setPhase('failed')
       })
     /** 누른 곳에서 16px 안의 지진·태풍·위성 */
     const nearestLive = (x: number, y: number) => {
-      const { items, satellites } = liveRef.current
+      const { items, everySatellite } = liveRef.current
       let best: { one: LiveItem; gap: number } | undefined
-      for (const one of [...items, ...satellites(useWeather.getState().time)]) {
+      for (const one of [
+        ...items,
+        ...everySatellite(useWeather.getState().time),
+      ]) {
         const at = globe.current?.screenOf(one, one.radius)
         if (!at) continue
         const gap = Math.hypot(at[0] - x, at[1] - y)
@@ -201,6 +232,7 @@ export function WeatherPage() {
 
   // 지도를 눌렀을 때: 가까운 도시가 있으면 그 이름을 씀
   const openPlaceRef = useRef(openPlace)
+  const sharedPlace = useRef<LatLon>(undefined)
   useEffect(() => {
     openPlaceRef.current = (at) => {
       const near = places && nearestCity(places.cities, at)
@@ -216,7 +248,12 @@ export function WeatherPage() {
           },
         })
     }
-  }, [places, openPlace])
+    const asked = sharedPlace.current
+    if (!asked || !places) return
+    sharedPlace.current = undefined
+    openPlaceRef.current(asked)
+    globe.current?.flyTo(asked)
+  }, [places, openPlace, phase])
 
   // 상태가 바뀔 때마다 엔진에 알림
   useEffect(
@@ -228,9 +265,23 @@ export function WeatherPage() {
   )
   useEffect(() => labels.current?.clear(), [locale])
   useEffect(() => {
-    // 좁은 화면에서는 창이 아래에서 올라오므로 옆으로 비키지 않음
-    globe.current?.setShift(place && window.innerWidth > 900 ? 0.15 : 0)
-  }, [place])
+    // 좁은 화면에서는 아래가 막대나 창에 가려지므로 그만큼 지구를 올림
+    const narrow = window.innerWidth <= 900
+    globe.current?.setShift(!narrow ? 0.012 : place || panel ? 0.185 : 0.1)
+  }, [place, panel, phase])
+  useEffect(() => {
+    if (globe.current) globe.current.live.still = still
+  }, [still, phase])
+  // 화면 키보드가 올라오면 찾은 목록이 그 위에서 끝나게
+  useEffect(() => {
+    const view = window.visualViewport
+    if (!view) return
+    const fit = () =>
+      page.current?.style.setProperty('--visible', `${view.height}px`)
+    fit()
+    view.addEventListener('resize', fit)
+    return () => view.removeEventListener('resize', fit)
+  }, [])
   useEffect(() => {
     if (!say) return
     const timer = setTimeout(() => setSay(''), 4000)
@@ -318,7 +369,13 @@ export function WeatherPage() {
   }, [leaving, leave])
 
   return (
-    <main className={css.page} data-place={Boolean(place)}>
+    <main
+      ref={page}
+      className={css.page}
+      data-place={Boolean(place)}
+      data-panel={panel}
+      data-flat={flat}
+    >
       <h1 className="sr-only">{t('page.title')}</h1>
       <div
         ref={root}
@@ -328,10 +385,22 @@ export function WeatherPage() {
         aria-label={t('page.globe')}
         tabIndex={0}
       >
-        <canvas ref={canvas} aria-hidden="true" />
+        {/* 지구를 그리기 전에 같은 자리에 두는 어두운 원 */}
+        {!noWebgl && (
+          <i className={css.shade} data-gone={drawn} aria-hidden="true" />
+        )}
+        <canvas ref={canvas} data-drawn={drawn} aria-hidden="true" />
         <div ref={labelLayer} className={css.labels} aria-hidden="true" />
         <div ref={liveLayer} className={css.liveTags} aria-hidden="true" />
-        <div ref={pin} className={css.pin} aria-hidden="true" />
+        <div ref={pin} className={css.pin} aria-hidden="true">
+          {place && (
+            <span>
+              {place.name && (place.away ?? 0) < 60
+                ? pick(place.name)
+                : coordinates(place)}
+            </span>
+          )}
+        </div>
       </div>
       {flat && source && (
         <FlatMap
@@ -340,6 +409,7 @@ export function WeatherPage() {
           lines={coast}
           start={currentGlobe}
           onPick={pickPlace}
+          onLocate={locate}
         />
       )}
       <TopBar
@@ -355,11 +425,17 @@ export function WeatherPage() {
             find={find}
             countryName={countryName}
             onPick={visit}
+            onReturn={(again) => {
+              set({ place: again })
+              globe.current?.flyTo(again)
+            }}
             onLocate={locate}
           />
         }
       />
-      {panel && !flat && <LayerPanel onClose={() => setPanel(false)} />}
+      {panel && !flat && (
+        <LayerPanel source={source} onClose={() => setPanel(false)} />
+      )}
       {source && (
         <div className={css.bottom} data-ui>
           {!flat && <LayerBar open={panel} onOpen={setPanel} />}
@@ -388,9 +464,25 @@ export function WeatherPage() {
           onSave={() => toggleSaved(place)}
         />
       )}
+      {/* 휴대폰에서 자리 창이 아래 막대를 가렸을 때 층을 여는 단추 */}
+      {source && place && !panel && !flat && (
+        <button
+          type="button"
+          className={css.float}
+          aria-label={t('layers.open')}
+          onClick={() => {
+            set({ place: undefined })
+            setPanel(true)
+          }}
+          data-ui
+        >
+          <Icon name="layers" />
+        </button>
+      )}
       {(phase !== 'ready' || noWebgl) && (
         <div
           className={css.notice}
+          data-quiet={phase === 'loading'}
           role={phase === 'loading' ? 'status' : 'alert'}
           data-ui
         >
@@ -431,12 +523,24 @@ export function WeatherPage() {
             <Icon name="close" size={17} />
           </button>
         </section>
+      ) : live.calm || live.failed ? (
+        <p role="status" className={css.item}>
+          {t(live.failed ? 'live.failed' : 'live.calm')}
+        </p>
       ) : (
-        (live.calm || live.failed) && (
-          <p role="status" className={css.item}>
-            {t(live.failed ? 'live.failed' : 'live.calm')}
+        live.clouds &&
+        cloud !== undefined && (
+          <p className={css.item}>
+            {t('live.cloudsAt', {
+              d: clock.full(Date.parse(live.clouds[cloud])),
+            })}
           </p>
         )
+      )}
+      {source?.sample && (
+        <p role="status" className={css.sample}>
+          {t('page.sample', { d: clock.date(startOf(source.meta)) })}
+        </p>
       )}
       <p role="status" className={say ? css.toast : 'sr-only'}>
         {say}

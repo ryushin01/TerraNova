@@ -25,8 +25,8 @@ export const MESSAGES = {
   ],
   'page.retry': ['다시 시도', 'Try again'],
   'page.sample': [
-    '새 예보를 받지 못해 지난 표본({date})을 보여 줍니다',
-    'No fresh forecast, so this is a past sample ({date})',
+    '새 예보를 받지 못해 지난 표본({d})을 보여 줍니다',
+    'No fresh forecast, so this is a past sample ({d})',
   ],
 
   'nav.simulator': ['재해 시뮬레이터', 'Disaster simulator'],
@@ -102,6 +102,11 @@ export const MESSAGES = {
     'On temperature, rain, snow, wind, gusts and jet stream',
   ],
   'layers.flowAll': ['모든 층에 바람', 'Wind flow on every layer'],
+  'layers.flowAllNote': [
+    '어느 층 위에나 흐르는 줄',
+    'The wind streaks over any layer',
+  ],
+  'layers.how': ['어떻게 계산하나', 'How it’s worked out'],
   'layers.remove': ['{name} 끄기', 'Remove {name}'],
   'layers.key': [
     '{name} 색 막대, {low}부터 {high} {unit}',
@@ -136,10 +141,44 @@ export const MESSAGES = {
   'set.soft': ['옅게', 'Soft'],
   'set.day': ['늘 낮', 'Always day'],
   'set.names': ['땅 이름', 'Place names'],
-  'set.borders': ['나라 경계', 'Country borders'],
+  'set.borders': ['나라와 주 경계', 'Country and state borders'],
+  'set.roads': ['큰길과 철도', 'Roads and railways'],
+  'set.roadsNote': [
+    '가까이 다가가면. Natural Earth',
+    'When zoomed in. Natural Earth',
+  ],
+  'set.cover': ['구름 덮기', 'Cloud cover'],
+  'set.coverNote': [
+    '구름의 양은 예보, 무늬는 장식',
+    'Amount from the forecast; texture is decorative',
+  ],
+  'set.lightsNote': ['NASA VIIRS 블랙 마블', 'NASA VIIRS Black Marble'],
   'set.lights': ['밤의 도시 불빛', 'City lights at night'],
   'set.spin': ['가만히 두면 천천히 돌기', 'Slow spin when idle'],
   'set.language': ['언어', 'Language'],
+
+  'live.strong': ['24시간 안 규모 5 넘는 것 {n}', '{n} of M5+ today'],
+  'live.stamp': [
+    '이 자료는 하루 두 번 새로 받아 몇 시간 지난 것일 수 있습니다.',
+    'Refreshed twice a day, so this can be a few hours old.',
+  ],
+  'live.cloudsAt': ['위성 구름 {d}', 'Satellite clouds {d}'],
+  'live.volcano': ['{name} 화산', '{name} volcano'],
+  'live.alert': ['경계 색 {c}', 'Alert colour {c}'],
+  'own.title': ['내 층', 'Your own layers'],
+  'own.note': [
+    'GeoJSON·KML·GPX·CSV 파일의 장소와 길을 지구본에 올립니다. 파일은 이 기기 밖으로 나가지 않습니다.',
+    'Put your own places, walks or areas on the globe, from a GeoJSON, KML, GPX or CSV file. The file stays on this device.',
+  ],
+  'own.add': ['층 올리기 →', 'Add a layer →'],
+  'own.wrong': [
+    '읽을 수 있는 위치가 없는 파일입니다. 위도·경도가 든 8MB 이하 파일을 골라 주세요',
+    'No readable places in that file. Choose one under 8 MB with latitudes and longitudes',
+  ],
+  'sheet.tall': ['창 크게', 'Make this panel taller'],
+  'sheet.small': ['창 작게', 'Make this panel shorter'],
+  'search.saved': ['즐겨찾기', 'Saved places'],
+  'flat.locate': ['내 위치의 칸 보기', 'Show my square'],
 
   'live.cyclone': ['이름 없는 열대 저기압', 'Unnamed tropical cyclone'],
   'live.wind': ['최대 바람 {n}km/h', 'Winds {n} km/h'],

@@ -5,6 +5,7 @@ import { http } from '@/shared/api'
 import type { LatLon } from '@/shared/lib'
 import {
   parseCyclones,
+  parseVolcanoes,
   parseFires,
   parseModels,
   parseOrbits,
@@ -12,7 +13,9 @@ import {
   parseStations,
 } from '../model/live'
 import { pointCell } from '../model/data'
-import { loadPoint } from './load'
+import { parseRecent, readNormals } from '../model/normals'
+import { parseTides } from '../model/tides'
+import { ROOT, loadPoint, unpack } from './load'
 import type { Source } from './load'
 
 const file = <T>(source: Source, name: string, parse: (value: unknown) => T) =>
@@ -45,3 +48,39 @@ export const firesQuery = (source: Source) =>
   file(source, 'fires.json', parseFires)
 export const cyclonesQuery = (source: Source) =>
   file(source, 'cyclones.json', parseCyclones)
+export const volcanoesQuery = (source: Source) =>
+  file(source, 'volcanoes.json', parseVolcanoes)
+export const starlinkQuery = (source: Source) =>
+  file(source, 'starlink.json', parseOrbits)
+export const recentQuery = (source: Source) =>
+  file(source, 'recent.json', parseRecent)
+
+/** 평년값. 바다뿐인 칸은 파일이 없어 빈 값 */
+export const normalsQuery = (place: LatLon) => {
+  const { row, column, at } = pointCell(place)
+  return queryOptions({
+    queryKey: ['weather', 'normals', at.lat, at.lon],
+    queryFn: async ({ signal }) => {
+      const response = await http.get(`${ROOT}normals/${row}-${column}.bin`, {
+        signal,
+        throwHttpErrors: false,
+      })
+      return response.ok
+        ? (readNormals(await unpack(await response.arrayBuffer()), place) ??
+            null)
+        : null
+    },
+    staleTime: Infinity,
+    retry: 1,
+  })
+}
+
+/** 조석 상수. gauges는 검조소, model은 검조소가 없는 바닷가를 채우는 세계 모형 */
+export const tidesQuery = (name: 'tides' | 'tides-model') =>
+  queryOptions({
+    queryKey: ['weather', name],
+    queryFn: async ({ signal }) =>
+      parseTides(await http.get(`${ROOT}${name}.json`, { signal }).json()),
+    staleTime: Infinity,
+    retry: 1,
+  })
