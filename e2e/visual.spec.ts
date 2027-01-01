@@ -123,7 +123,7 @@ test.describe('시각 회귀 · 화면', () => {
 
 /** 3D 장면을 그리는 스토리 (GPU 없는 CI에서 프레임이 흔들려 시각 비교에서 뺌) */
 const WEBGL_STORIES =
-  /^pages-simulator-(globecanvas|globescene|globeviewport|planet|plumes|sitemarkers|structuremodels|traffic)--/
+  /^pages-(weather-weatherpage|simulator-(globecanvas|globescene|globeviewport|planet|plumes|sitemarkers|structuremodels|traffic))--/
 
 const STORYBOOK_INDEX = 'dist/client/storybook/index.json'
 

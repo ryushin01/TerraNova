@@ -7,7 +7,7 @@
 | 구성                | 내용                                                                                                                                                                                |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 라우팅              | TanStack Router 파일 라우트(`src/routes/`). 연결만 하고 화면은 `pages`가 그립니다                                                                                                   |
-| 화면 구조           | FSD 2.1 pages-first: `app` → `pages` → `shared`. 시뮬레이터 코드는 모두 `src/pages/simulator`                                                                                       |
+| 화면 구조           | FSD 2.1 pages-first: `app` → `pages` → `shared`. 시뮬레이터 코드는 모두 `src/pages/simulator`, 날씨 지구본은 `src/pages/weather`                                                    |
 | 3D                  | three.js + React Three Fiber 9 + drei, 직접 작성한 GLSL(`pages/simulator/lib/shaders.ts`)                                                                                           |
 | 상태                | zustand 스토어(`model/world`), 패널은 솎은 상태(`useWorldSampled`), 3D 장면은 `useWorld.getState()`                                                                                 |
 | 자료 캐시·호출      | TanStack Query(캐시) + ky(HTTP). 앱 코드는 `fetch`를 직접 부르지 않음                                                                                                               |
@@ -34,9 +34,11 @@
 
 흐름을 시간 순서로 그린 그림은 [시퀀스 다이어그램](sequence-diagrams.md)에 있습니다.
 
+날씨 지구본은 따로 흐릅니다. 배포 워크플로가 `scripts/weather/`로 공개 예보를 받아 층 그림(`f/<층>/<시각>.webp`, 밝기가 값)과 5도 칸마다의 지점 파일(`p/<줄>-<칸>.bin`)로 나눠 두고, 브라우저는 보는 층·시각과 고른 자리의 파일만 받습니다. 3D는 React Three Fiber 없이 three.js 클래스(`ui/globe/WeatherGlobe.ts`)가 그리고, React는 바뀐 상태만 `set()`으로 넘깁니다(매 프레임 React가 다시 그리지 않음).
+
 ## 배포 구조
 
-GitHub Pages(`pages.yml`)에 main 푸시마다, 그리고 매일 한국 시각 오전 6시에 배포합니다. 자세히는 [배포](DEPLOYMENT.md).
+GitHub Pages(`pages.yml`)에 main 푸시마다, 그리고 매일 한국 시각 오전 6시와 오후 6시에 배포합니다. 자세히는 [배포](DEPLOYMENT.md).
 
 ## 결정 기록
 

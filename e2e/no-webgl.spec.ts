@@ -19,3 +19,21 @@ test('정지 이미지를 두고 3D를 그릴 수 없는 이유를 알리며, �
   await expect(page.getByRole('tabpanel', { name: '화산' })).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('날씨 지구본은 3D 대신 안내를 띄우고, 도시를 찾으면 예보를 글로 보여 준다', async ({
+  page,
+}) => {
+  await page.goto('/weather')
+  await expect(page.getByText('3D를 그릴 수 없습니다')).toBeVisible({
+    timeout: 30_000,
+  })
+  const box = page.getByRole('combobox', { name: '도시 찾기' })
+  await box.click()
+  await box.fill('서울')
+  await box.press('Enter')
+  await expect(
+    page
+      .getByRole('complementary', { name: '서울' })
+      .getByRole('heading', { name: '열흘 예보' }),
+  ).toBeVisible({ timeout: 30_000 })
+})

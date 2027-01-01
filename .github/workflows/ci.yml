@@ -119,6 +119,8 @@ jobs:
             args: e2e/simulator.spec.ts --shard=1/2
           - name: 시뮬레이터 2/2
             args: e2e/simulator.spec.ts --shard=2/2
+          - name: 날씨 지구본
+            args: e2e/weather.spec.ts
           - name: 시각 회귀·프레임
             args: e2e/visual.spec.ts e2e/frames.spec.ts e2e/no-webgl.spec.ts
     steps:

@@ -15,6 +15,13 @@ const BASE = import.meta.env.BASE_URL
 export const SITE_URL = 'https://ryushin01.github.io/TerraNova/'
 
 /**
+ * 형제 프로젝트 Original Universe의 우주 지도. 같은 주소(ryushin01.github.io) 아래라 경로만 적습니다.
+ * from=earth를 보고 우주 지도가 지구 가까이에서 도착 장면을 보입니다.
+ */
+export const COSMOS = '/Original_Universe/cosmos/'
+export const COSMOS_PATH = `${COSMOS}?from=earth`
+
+/**
  * RSS 피드 주소. 피드 파일은 빌드 때 scripts/vite-feed.ts가 만듭니다.
  * 백틱 문자열(템플릿 리터럴)의 ${ } 안에는 변수나 식을 넣을 수 있습니다.
  */

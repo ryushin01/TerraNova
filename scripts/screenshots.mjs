@@ -356,4 +356,33 @@ const panel = (page, name) => page.getByRole('tabpanel', { name })
   await context.close()
 }
 
+// 날씨 지구본: 첫 화면, 부산 창, 평면 지도, 휴대폰의 서울 창 (public/weather/data/에 예보를 먼저 받아 둠)
+for (const [name, query, role, ready, size = { width: 1440, height: 900 }] of [
+  ['weather', '', 'slider', '예보 시각'],
+  ['weather-city', '?at=35.1,129.04', 'tab', '예보'],
+  ['weather-grid', '', 'button', '평면 격자 지도'],
+  [
+    'weather-mobile',
+    '?at=37.57,126.98',
+    'tab',
+    '예보',
+    { width: 390, height: 844 },
+  ],
+]) {
+  const small = size.width < 900
+  const context = await browser.newContext({
+    viewport: size,
+    deviceScaleFactor: small ? 2 : 1,
+    isMobile: small,
+    locale: 'ko-KR',
+  })
+  const page = await context.newPage()
+  await page.goto(`${BASE}/weather${query}`)
+  const target = page.getByRole(role, { name: ready, exact: true })
+  await target.waitFor({ timeout: 60_000 })
+  if (name === 'weather-grid') await target.click()
+  await shot(page, name, 8000)
+  await context.close()
+}
+
 await browser.close()

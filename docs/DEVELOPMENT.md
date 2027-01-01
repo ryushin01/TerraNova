@@ -109,6 +109,16 @@
 
 테스트: `exercise.test.ts`, `ExerciseLayer.test.tsx`, `ExerciseStatus.test.tsx`, `MilitaryPanel.test.tsx`, e2e의 훈련 장면 흐름·오프라인.
 
+## 날씨 지구본
+
+`/weather`의 화면과 계산은 `src/pages/weather/`에, 자료를 만드는 스크립트는 `scripts/weather/`에 있습니다. 원본과의 대조는 [WEATHER-REFERENCE.md](WEATHER-REFERENCE.md), 자료의 출처와 계산은 [data-sources.md](data-sources.md)에 있습니다.
+
+- **구조**: `model/`(층의 색·눈금, 지점 예보 읽기, 평년·물때·파도타기·위성 계산, 공유 주소), `api/`(자료 파일을 받아 풀기), `ui/globe/`(three.js 지구. 시뮬레이터와 달리 React Three Fiber 없이 `WeatherGlobe` 클래스 하나가 그림), `ui/panel/`(자리 창), `ui/FlatMap.tsx`(평면 격자). 3D와 평면 지도는 필요할 때 따로 받습니다.
+- **자료 세 벌**: `public/weather/data/`(배포 때 새로 받는 예보, 커밋하지 않음)가 있으면 그것을, 없으면 `public/weather/sample/`(커밋한 작은 표본)을 읽습니다. 그래서 CI와 새로 받은 저장소에서도 화면이 뜹니다. 평년·물때·도시·선은 바뀌지 않아 커밋해 둡니다.
+- **새 예보로 보기**: `data-sources.md`의 명령으로 `public/weather/data/`를 만들고 `pnpm dev`. 표본으로 시험할 때는 그 폴더를 밖으로 치웁니다.
+- **휴대폰 창**: 층 창과 자리 창은 `useSheet`가 높이를 정합니다(처음 54%·47%, 손잡이를 끌거나 누름).
+- **테스트**: `model/*.test.ts`(물때는 NOAA 공식 예측과 견줌), `WeatherPage.stories.tsx`(실제 지구로 층·자리·시각을 눌러 봄, 시각 회귀에서는 뺌), `e2e/weather.spec.ts`, `e2e/no-webgl.spec.ts`, `e2e/offline.spec.ts`(끊겼을 때의 안내).
+
 ## 3D 모형 바꾸기
 
 운항·위성·군사·훈련 장면의 탈것 모형은 코드로 만든 저폴리 모형이 기본입니다. 저장소 맨 위 `models/` 폴더에 glTF(`.glb`·`.gltf`)를 **종류 이름과 같은 파일 이름**으로 넣으면 그 모형으로 바뀝니다(`ui/globe/customModels.ts`). 파일 이름 목록과 출처 표는 [`models/README.md`](../models/README.md)에 있습니다.
@@ -205,7 +215,7 @@
 | `pnpm build-storybook` | 모든 스토리 빌드                                                                                                                                                                                                                                                                                                                                                                          |
 | `pnpm lighthouse`      | Lighthouse CI: 접근성 ≥ 95, 권장사항·SEO ≥ 90, CLS ≤ 0.1은 실패, 성능·LCP·용량은 경고                                                                                                                                                                                                                                                                                                     |
 | `pnpm test:coverage`   | 단위(jsdom)와 스토리(브라우저 모드)를 한 번에 돌린 V8 커버리지. 로직 계층(`model/world`·`model/traffic`·`model/today`)은 80%, 전체는 `vitest.config.ts`의 기준선 아래로 내려가면 실패. `pnpm coverage:summary`가 표로 찍고 CI에서는 실행 요약에 남김                                                                                                                                      |
-| `pnpm size`            | size-limit(`.size-limit.js`): 첫 화면 JS(index.html이 바로 받는 스크립트) ≤ 211 kB, 3D 묶음 `GlobeCanvas` ≤ 276 kB (gzip), 먼저 빌드                                                                                                                                                                                                                                                      |
+| `pnpm size`            | size-limit(`.size-limit.js`): 첫 화면 JS(index.html이 바로 받는 스크립트) ≤ 211 kB, 3D 묶음 ≤ 279 kB, 날씨 지구본 화면 ≤ 60 kB (gzip), 먼저 빌드                                                                                                                                                                                                                                          |
 | `pnpm check`           | 위 검사를 CI와 같은 순서로(`scripts/check.ts`, 단계: static·test·build·e2e·lighthouse, 단계마다 시간 표)                                                                                                                                                                                                                                                                                  |
 
 E2E와 스토리 테스트는 GPU 없는 환경에서도 돌도록 Chromium을 SwiftShader(소프트웨어 WebGL)로 띄웁니다.

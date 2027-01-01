@@ -5,14 +5,14 @@ AI 코딩 에이전트(Codex, Claude Code 등)가 이 저장소에서 일할 때
 ## 1. 프로젝트 개요
 
 - 3D 지구 위에서 해수면 상승·화산·쓰나미·지진·소행성·태양 폭풍·산불·가뭄을 일으키고 거대 구조물로 막아 보는 웹 시뮬레이터입니다. 실제 궤도의 위성과 전투기 편대·함대 훈련, 대한민국 상공 곡예 비행·태평양 연합 훈련 장면(위성·군사 탭)도 보여 줍니다. 2026-11-20 EARTH_PLAN에서 이름을 바꿨습니다(1.0.1).
-- 화면 축: 시뮬레이터(웹). 로그인 없음.
+- 화면 축: 시뮬레이터(`/`)와 날씨 지구본(`/weather`, 1.16.0). 로그인 없음.
 - 운영: https://ryushin01.github.io/TerraNova/ · Storybook https://ryushin01.github.io/TerraNova/storybook/
 
 ## 2. 기술 스택과 구조
 
 - TanStack Start(정적 사전 렌더링) + TanStack Router, React 19.3(`Activity`·`ViewTransition`·`useEffectEvent`·`ref` prop), three.js·React Three Fiber 9·drei, 직접 작성한 GLSL, zustand, TanStack Query(사이트 안 자료 캐시)·ky(HTTP 호출, 앱 코드에서 `fetch` 직접 호출 대신), Tailwind CSS 4, Storybook 11.
 - TypeScript는 두 판: 타입 검사는 TypeScript 7(`@typescript/native`의 `bin/tsc`), `typescript` 패키지는 6으로 둡니다(ESLint·Storybook·편집기용, typescript-eslint가 `<6.1`만 지원).
-- **FSD 2.1, pages-first.** 층 순서(위→아래): `app` → `pages` → `shared`. 시뮬레이터에서만 쓰는 코드는 모두 `src/pages/simulator` 슬라이스(`api`·`lib`·`model`·`ui`)에, 404는 `pages/not-found`, 여러 곳에서 쓰는 UI·유틸만 `shared`에 둡니다. `src/routes/`는 페이지를 연결만 합니다. `pnpm lint:fsd`(Steiger)로 검사하며 `src/routes`, `src/router.tsx`, 생성 파일은 뺍니다.
+- **FSD 2.1, pages-first.** 층 순서(위→아래): `app` → `pages` → `shared`. 시뮬레이터에서만 쓰는 코드는 모두 `src/pages/simulator` 슬라이스(`api`·`lib`·`model`·`ui`)에, 날씨 지구본은 `src/pages/weather`(3D는 R3F 없이 three.js 클래스, 시뮬레이터를 가져다 쓰지 않음), 404는 `pages/not-found`, 여러 곳에서 쓰는 UI·유틸만 `shared`에 둡니다. `src/routes/`는 페이지를 연결만 합니다. `pnpm lint:fsd`(Steiger)로 검사하며 `src/routes`, `src/router.tsx`, 생성 파일은 뺍니다.
 - 성능 규칙: 같은 모양을 여럿 그리면 인스턴스 메시로 묶습니다(지점 표식은 종류별 하나, `SiteMarkers`). 패널은 `useWorld` 대신 `useWorldSampled`로 읽습니다. 3D 장면은 `useWorld.getState()`로 매 프레임 읽습니다. 크기가 매 프레임 바뀌는 도형은 `args`로 넘기지 않고 `scale`·정점 수정으로 바꿉니다. 마운트 뒤 바꾸는 셰이더 값은 `ref.current.uniforms`에 씁니다.
 - React 19.3 규칙: 가려진 탭은 `Tabs`가 `<Activity>`로 쉬게 합니다(처음 보이는 탭은 감싸지 않음: 감싸면 따로 늦게 하이드레이션되어 첫 입력을 놓침). 화면 전환은 `PageTransition`만 쓰고, 서버 HTML로 그려진 화면에는 `<ViewTransition>`을 넣지 않습니다. 이펙트 안에서 최신 값을 읽는 콜백은 `useEffectEvent`, `forwardRef` 대신 `ref` prop.
 - 공용 훅은 `shared/lib/hooks.ts`(`useMediaQuery`·`usePrefersReducedMotion`·`useDocumentTitle`·`useInterval`·`useHydrated`·하이드레이션 전 입력을 살리는 `useEarlyInput`) 한 파일에(Steiger의 `shared/lib` 파일 수 한도 15), 한가할 때 실행은 `runWhenIdleAfterLoad`(`idle.ts`)를 씁니다.
@@ -82,7 +82,7 @@ pnpm dev   # http://localhost:3000
 
 ## 7. 배포·릴리스
 
-- GitHub Pages(`.github/workflows/pages.yml`). **main 푸시마다 배포**하고(문서만 바뀌어도 배포), 매일 한국 시각 오전 6시에 오늘의 지구 자료(USGS·NOAA)를 받아(`public/data/today.json`과 오프라인 스냅숏) 다시 배포합니다. Actions에서 **Run workflow**로 수동 배포.
+- GitHub Pages(`.github/workflows/pages.yml`). **main 푸시마다 배포**하고(문서만 바뀌어도 배포), 매일 한국 시각 오전 6시·오후 6시에 오늘의 지구 자료(USGS·NOAA, `public/data/today.json`과 오프라인 스냅숏)와 날씨 지구본의 예보(`scripts/weather/`, `public/weather/data/`는 커밋하지 않음)를 받아 다시 배포합니다. Actions에서 **Run workflow**로 수동 배포.
 - 빌드는 `BASE_PATH=/<저장소 이름>/ pnpm build:all`(저장소 이름에서 계산). 공개 자료만 쓰며 데모 모드·비밀값은 없습니다.
 - 배포 뒤 사이트·Storybook 주소가 200인지 확인합니다.
 - 릴리스: 병합 뒤 태그 `vX.Y.Z`, 제목 `vX.Y.Z — 요약`, 대상은 병합 커밋 전체 SHA, 본문은 CHANGELOG의 해당 절. 그 뒤 백업 `bash ~/Documents/Archive/Backup/backup.sh`.

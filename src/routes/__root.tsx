@@ -43,8 +43,6 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
-      // canonical: "이 페이지의 대표 주소는 여기"라고 검색 엔진에 알림. 공유 링크(?s=…)마다 다른 페이지로 색인되지 않게 모읍니다
-      { rel: 'canonical', href: SITE_URL },
       // RSS 리더가 피드를 스스로 찾도록 알리는 링크(오늘의 지구와 릴리스 소식)
       {
         rel: 'alternate',

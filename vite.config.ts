@@ -6,6 +6,8 @@ import { feedPlugin } from './scripts/vite-feed.ts'
 import { glslMinify } from './scripts/vite-glsl.ts'
 import { serviceWorkerVersion } from './scripts/vite-sw-version.ts'
 
+/** src/shared/config의 COSMOS와 같은 주소 */
+const COSMOS = '/Original_Universe/'
 // GitHub Pages처럼 하위 경로에 올릴 때 BASE_PATH=/TerraNova/ 로 빌드
 const base = process.env.BASE_PATH ?? '/'
 
@@ -23,7 +25,12 @@ export default defineConfig({
     tanstackStart({
       router: { basepath: base },
       // 정적 사이트로 내보내 어느 호스팅에서도 동작하게 함 (서버 함수 없음)
-      prerender: { enabled: true, crawlLinks: true },
+      prerender: {
+        enabled: true,
+        crawlLinks: true,
+        // 우주 지도는 다른 저장소의 사이트라 따라가지 않음(여기서는 404라 빌드가 멈춤)
+        filter: ({ path }) => !path.startsWith(COSMOS),
+      },
       // GitHub Pages가 없는 주소에 내주는 404.html: 경로가 정해지지 않은 껍데기(SPA 셸)를 내보내
       // 브라우저에서 라우터가 404 화면을 그리게 함 (사전 렌더링한 첫 화면과 하이드레이션이 어긋나지 않음)
       spa: {

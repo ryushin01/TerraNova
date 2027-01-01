@@ -4,10 +4,11 @@
 
 배포 일의 마지막에 `scripts/verify-deploy.ts`가 운영 주소가 200이고 이번 실행이 올린 것인지(빌드가 넣은 `deploy.txt`의 커밋·실행 번호) 15초 간격으로 10번까지 확인합니다. 아니면 실행이 실패로 표시되며 자동으로 되돌리지는 않습니다.
 
-| 주소                                             | 내용       |
-| ------------------------------------------------ | ---------- |
-| https://ryushin01.github.io/TerraNova/           | 시뮬레이터 |
-| https://ryushin01.github.io/TerraNova/storybook/ | Storybook  |
+| 주소                                             | 내용        |
+| ------------------------------------------------ | ----------- |
+| https://ryushin01.github.io/TerraNova/           | 시뮬레이터  |
+| https://ryushin01.github.io/TerraNova/weather/   | 날씨 지구본 |
+| https://ryushin01.github.io/TerraNova/storybook/ | Storybook   |
 
 ## 하위 경로
 
@@ -22,10 +23,18 @@ BASE_PATH=/TerraNova/ pnpm build:all
 - 없는 주소에는 GitHub Pages가 `404.html`을 내줍니다. 이 파일은 빌드가 TanStack Start의 SPA 셸(본문 없이 문서 틀만 있는 HTML, `vite.config.ts`의 `spa`)로 만들고, 브라우저에서 라우터가 404 안내를 그립니다. 첫 화면(`index.html`)은 지금처럼 내용까지 사전 렌더링합니다.
 - 공유 링크(`?s=`)는 현재 주소를 바탕으로 만들므로 하위 경로에서도 그대로 동작합니다.
 
+## 날씨 지구본의 예보
+
+배포 일이 빌드 전에 `scripts/weather/forecast.py`와 `scripts/weather/live.ts`로 예보를 받아 `public/weather/data/`(약 200MB)에 만듭니다. main 푸시마다, 그리고 매일 한국 시각 오전 6시와 오후 6시에 돕니다.
+
+- 비밀값이 없습니다(모두 로그인 없는 공개 자료). 파이썬 꾸러미는 `scripts/weather/requirements.txt`에만 있고 사이트에는 들어가지 않습니다.
+- 앞 배포에서 만든 예보를 Actions 캐시(`weather-*`)에 남겨 둡니다. 새 계산이 아직 없으면 다시 받지 않고 그대로 쓰며, 받다가 실패해도(30분 제한) 배포는 지난 예보로 이어집니다. 캐시도 없으면 저장소의 표본이 "지난 표본" 안내와 함께 나옵니다.
+- GitHub Pages는 사이트 1GB, 한 달 전송 100GB가 권장 한도입니다. 첫 화면에 받는 예보는 약 1MB이고, 층을 바꾸거나 재생할 때 한 장에 수십 KB씩 더 받습니다.
+
 ## 검색·공유
 
 - 문서 머리에 canonical(`https://ryushin01.github.io/TerraNova/`)과 Open Graph·트위터 카드를 넣습니다. 미리보기 이미지는 `public/og-image.jpg`(1200×630, 로고와 이름)이고, 주소는 `src/shared/config`의 `SITE_URL`·`OG_IMAGE`에 있습니다. 로고(`public/logo.jpg`)가 바뀌면 파비콘·앱 아이콘·미리보기 이미지를 다시 만듭니다.
-- RSS 피드(`https://ryushin01.github.io/TerraNova/feed.xml`)는 빌드가 `scripts/vite-feed.ts`로 `dist/client/feed.xml`에 넣습니다. 오늘의 지구 자료(`public/data/today.json`)와 `CHANGELOG.md`만 읽고 외부 요청이 없으며, 같은 입력이면 같은 결과입니다. 매일 오전 6시 예약 배포가 자료를 새로 받은 뒤 빌드하므로 피드도 함께 갱신됩니다. 페이지 머리에 자동 발견 링크(`src/routes/__root.tsx`)가 있고, 주소는 `src/shared/config`의 `FEED_URL`입니다. 사이트맵에는 넣지 않습니다.
+- RSS 피드(`https://ryushin01.github.io/TerraNova/feed.xml`)는 빌드가 `scripts/vite-feed.ts`로 `dist/client/feed.xml`에 넣습니다. 오늘의 지구 자료(`public/data/today.json`)와 `CHANGELOG.md`만 읽고 외부 요청이 없으며, 같은 입력이면 같은 결과입니다. 매일 두 번의 예약 배포가 자료를 새로 받은 뒤 빌드하므로 피드도 함께 갱신됩니다. 페이지 머리에 자동 발견 링크(`src/routes/__root.tsx`)가 있고, 주소는 `src/shared/config`의 `FEED_URL`입니다. 사이트맵에는 넣지 않습니다.
 - `public/sitemap.xml`은 검색 엔진에 직접 제출합니다. 저장소 이름 하위 경로(프로젝트 페이지)라 `robots.txt`는 도메인 루트에 둘 수 없어 두지 않습니다.
 
 ## 캐시

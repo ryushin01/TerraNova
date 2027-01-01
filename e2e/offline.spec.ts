@@ -445,6 +445,16 @@ test.describe('설치 뒤 다시 방문 (서비스 워커)', () => {
     )
 
     expect(failed).toEqual([])
+
+    // 날씨 지구본: 예보(약 200MB)는 넣어 두지 않으므로, 빈 화면 대신 까닭과 다시 시도 단추를 보임
+    await page.goto('/weather')
+    await expect(page.getByRole('alert')).toContainText(
+      '예보 자료를 받지 못했습니다',
+      { timeout: 30_000 },
+    )
+    await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible()
+    await expectAccessible(page, '끊긴 날씨 지구본')
+
     expect(errors).toEqual([])
     await context.setOffline(false)
   })
