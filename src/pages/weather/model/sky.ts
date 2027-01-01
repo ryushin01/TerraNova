@@ -7,6 +7,7 @@ import {
   moonEquatorial,
 } from '@/shared/lib'
 import type { LatLon } from '@/shared/lib'
+import type { Text } from './text'
 
 const MINUTE = 60_000
 const DEG = Math.PI / 180
@@ -145,6 +146,17 @@ export type OrbitRow = readonly [
   number,
   number,
 ]
+/** 목록의 부호 같은 이름을 사람이 아는 이름으로 */
+export function satelliteName(name: string): Text {
+  if (/^ISS \(Z/.test(name))
+    return { ko: '국제우주정거장', en: 'International Space Station' }
+  if (/^CSS \(T/.test(name))
+    return { ko: '톈궁 우주 정거장', en: 'Tiangong space station' }
+  const rocket = /^(.+?)\s+R\/B/.exec(name)
+  return rocket
+    ? { ko: `로켓 윗단 (${rocket[1]})`, en: `Rocket stage (${rocket[1]})` }
+    : { ko: name, en: name }
+}
 const MU = 398600.4418
 const EARTH = 6378.137
 const J2 = 1.08262668e-3

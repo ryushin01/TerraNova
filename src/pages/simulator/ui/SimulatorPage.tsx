@@ -150,7 +150,14 @@ export function SimulatorPage() {
             </h1>
             <p className="mt-1 text-xs text-muted">{t('page.tagline')}</p>
           </div>
-          <div className="lg:pointer-events-auto">
+          <div className="flex flex-wrap justify-end gap-1 lg:pointer-events-auto">
+            {/* 날씨 지구본은 three.js 장면이 따로라, 문서를 새로 열어 앞 화면의 3D 자원을 모두 놓음 */}
+            <a
+              href={`${import.meta.env.BASE_URL}weather`}
+              className="inline-flex min-h-9 items-center rounded-xs border border-line-strong px-2.5 text-xs font-semibold text-muted hover:text-ice"
+            >
+              {t('page.weather')}
+            </a>
             <LanguageSwitch />
           </div>
         </header>

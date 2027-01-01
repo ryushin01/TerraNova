@@ -41,8 +41,8 @@ import css from './weather.module.css'
 const LOOK = ['제주', '도쿄', '레이캬비크', '카이로', '시드니']
 
 const stateOf = (photo?: string): GlobeState => {
-  const { time, layer, overlay, settings } = useWeather.getState()
-  return { time, layer, overlay, photo, ...settings }
+  const { time, layer, overlay, place, settings } = useWeather.getState()
+  return { time, layer, overlay, photo, held: Boolean(place), ...settings }
 }
 
 export function WeatherPage() {
@@ -54,6 +54,7 @@ export function WeatherPage() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const labelLayer = useRef<HTMLDivElement>(null)
   const pin = useRef<HTMLDivElement>(null)
+  const sharedPlace = useRef<LatLon>(undefined)
   const globe = useRef<WeatherGlobe>(undefined)
   const labels = useRef<Labels>(undefined)
   const [source, setSource] = useState<Source>()
@@ -101,6 +102,8 @@ export function WeatherPage() {
     restoreSaved()
     const arriving = window.location.search.includes('from=cosmos')
     const shared = fromLink(window.location.search)
+    // 공유받은 자리는 도시 이름까지 찾은 뒤에 엶
+    sharedPlace.current = shared.place
     Promise.all([
       loadSource(),
       loadPlaces(),
@@ -169,10 +172,6 @@ export function WeatherPage() {
             () => useLocale.getState().locale,
           )
       })
-      .then(() => {
-        // 공유받은 자리는 도시 이름까지 찾은 뒤에 엶
-        if (!gone && shared.place) sharedPlace.current = shared.place
-      })
       .catch(() => {
         if (!gone) setPhase('failed')
       })
@@ -232,7 +231,6 @@ export function WeatherPage() {
 
   // 지도를 눌렀을 때: 가까운 도시가 있으면 그 이름을 씀
   const openPlaceRef = useRef(openPlace)
-  const sharedPlace = useRef<LatLon>(undefined)
   useEffect(() => {
     openPlaceRef.current = (at) => {
       const near = places && nearestCity(places.cities, at)

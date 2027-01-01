@@ -254,9 +254,34 @@ points = {}
 early = {}
 
 
+def spots(wet):
+    """0.5도 칸마다 어느 0.25도 점을 대표로 쓸지. wet이면 물이 있는 점, 아니면 땅에 가장 가까운 점(바닷가 도시가 바다 기온을 읽지 않게)"""
+    land = fields("oper", 0, [("lsm", 0)])["lsm", 0]
+    wave = fields("wave", 0, [("swh", 0)])["swh", 0]
+    score = np.where(np.isnan(wave), 0, 1.0) if wet else land
+    rows, columns = np.mgrid[0:720:2, 0:1440:2]
+    best, chosen = score[rows, columns], [rows.copy(), columns.copy()]
+    for down in (-1, 0, 1):
+        for right in (-1, 0, 1):
+            y, x = np.clip(rows + down, 0, 720), (columns + right) % 1440
+            # 가운데 점이 이미 넉넉히 땅(물)이면 옮기지 않음
+            better = (score[y, x] > best + 0.2) & (best < 0.5)
+            best = np.where(better, score[y, x], best)
+            for axis, index in zip(chosen, (y, x)):
+                axis[better] = index[better]
+    return tuple(chosen)
+
+
+WET = {name for name, _ in POINT_SIX if name != "cape"}
+chosen = {}
+
+
 def point(name, scale, step, values):
     """0.5도 간격으로 추려 정수로. 빈 값은 GONE"""
-    thin = values[:720:2, ::2] * scale
+    wet = name in WET
+    if wet not in chosen:
+        chosen[wet] = spots(wet)
+    thin = values[chosen[wet]] * scale
     points[name, step] = np.where(np.isnan(thin), GONE, np.clip(np.nan_to_num(thin), -32000, 32000).round()).astype(np.int16)
 
 
@@ -421,7 +446,19 @@ def tiles():
     return [{"names": [list(p) for p in group], "steps": steps} for group, steps in groups]
 
 
+def already():
+    """같은 계산으로 만든 것이 이미 있으면(배포가 잦은 날) 다시 받지 않음"""
+    try:
+        meta = json.loads((OUT / "meta.json").read_text())
+    except (OSError, ValueError):
+        return False
+    return meta.get("run") == f"{RUN:%Y-%m-%dT%H:%M:%SZ}" and {"sea", "clouds"} <= meta.keys() and "fog" in meta["layers"]
+
+
 if __name__ == "__main__":
+    if already():
+        print("이미 가장 새 예보입니다")
+        raise SystemExit
     # 받기가 대부분의 시간을 쓰므로 미리 나란히 받아 두고, 쌓인 양의 차이 때문에 계산은 차례대로
     if CACHE:
         with ThreadPoolExecutor(8) as pool:

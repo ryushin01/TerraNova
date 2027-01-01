@@ -14,7 +14,7 @@ import {
   volcanoesQuery,
 } from '../api/queries'
 import type { Live } from '../model/layers'
-import { satellitePlace } from '../model/sky'
+import { satelliteName, satellitePlace } from '../model/sky'
 import type { OrbitRow } from '../model/sky'
 import { useWeather } from '../model/store'
 import { coordinates } from '../model/units'
@@ -48,7 +48,7 @@ export function useLive(
   source: Source | undefined,
   globe: () => WeatherGlobe | undefined,
 ) {
-  const { t } = useT()
+  const { t, pick } = useT()
   const live = useWeather((s) => s.live)
   const clock = useClock()
   const from = source ?? NONE
@@ -227,9 +227,11 @@ export function useLive(
         lon,
         radius: 1 + height / EARTH_KM,
         tag: /^ISS \(Z|^CSS \(T/.test(row[0])
-          ? row[0].replace(/\s*\(.*/, '')
+          ? row[0].startsWith('ISS')
+            ? 'ISS'
+            : pick({ ko: '톈궁', en: 'Tiangong' })
           : undefined,
-        title: row[0],
+        title: pick(satelliteName(row[0])),
         note: t('live.height', { n: Math.round(height) }),
       }
     })

@@ -247,7 +247,11 @@ export function TimeChart({
   const step = nice(high - low || 1)
   const floor = Math.floor(low / step) * step
   const roof = Math.max(floor + step, Math.ceil(high / step) * step)
-  const x = (i: number) => left + (i / (times.length - 1)) * (width - left - 4)
+  // 뒤로 갈수록 시각 사이가 벌어지므로 차례가 아니라 시각으로 놓음
+  const first = times[0]
+  const span = times[times.length - 1] - first
+  const x = (i: number) =>
+    left + ((times[i] - first) / span) * (width - left - 4)
   const y = (value: number) =>
     14 + (1 - (value - floor) / (roof - floor)) * (height - bottom - 18)
   const path = (line: Line) => {
@@ -267,10 +271,14 @@ export function TimeChart({
   const most = Math.max(1, ...(bars ?? []).map((value) => value ?? 0))
   const move = (clientX: number, box: DOMRect) => {
     const share = ((clientX - box.left) / box.width) * width
-    const i = Math.round(
-      ((share - left) / (width - left - 4)) * (times.length - 1),
+    const time = first + ((share - left) / (width - left - 4)) * span
+    setAt(
+      times.reduce(
+        (best, one, i) =>
+          Math.abs(one - time) < Math.abs(times[best] - time) ? i : best,
+        0,
+      ),
     )
-    setAt(Math.min(times.length - 1, Math.max(0, i)))
   }
   const read =
     at === undefined

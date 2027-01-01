@@ -284,7 +284,13 @@ async function satellites() {
     )
     for (const item of feed) {
       const id = Number(at(item, 'NORAD_CAT_ID'))
-      if (rows.has(id)) continue
+      const title = String(at(item, 'OBJECT_NAME'))
+      // 정거장 묶음에는 붙어 있는 모듈과 우주선, 부스러기까지 들어 있어 본체 둘만
+      if (
+        rows.has(id) ||
+        (name === 'stations' && !/^(ISS \(ZARYA|CSS \(TIANHE)/.test(title))
+      )
+        continue
       rows.set(id, [
         at(item, 'OBJECT_NAME'),
         at(item, 'EPOCH'),

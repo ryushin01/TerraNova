@@ -65,6 +65,7 @@ export const MESSAGES = {
 
   'search.label': ['도시 찾기', 'Find a city'],
   'search.placeholder': ['도시나 나라 찾기', 'Search a city or country'],
+  'search.short': ['찾기', 'Search'],
   'search.results': ['찾은 곳', 'Results'],
   'search.hint': [
     '한국어, 영어, 앞 글자만으로도 찾습니다. 이를테면:',

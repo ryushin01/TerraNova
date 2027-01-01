@@ -116,6 +116,7 @@
     font-size: 0.6875rem;
     font-weight: 500;
     letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
 
   & button {
@@ -258,6 +259,8 @@
     font-family: Geist, Paperlogy, sans-serif;
     font-size: 0.6875rem;
     font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   & small {
@@ -1200,6 +1203,7 @@
   & [data-agree] {
     font-family: inherit;
     text-align: right;
+    white-space: normal;
   }
 
   & [data-agree='yes'] {

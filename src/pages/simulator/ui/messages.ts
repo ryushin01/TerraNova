@@ -23,6 +23,7 @@ export const MESSAGES = {
   'page.status': ['지구 상태', 'Earth Status'],
   'page.mission': ['미션', 'Missions'],
   'page.mobileNav': ['화면 이동', 'Jump to'],
+  'page.weather': ['날씨 지구본', 'Weather globe'],
   'page.language': ['언어', 'Language'],
   // 지구본
   'globe.left': ['왼쪽으로 돌리기', 'Rotate left'],

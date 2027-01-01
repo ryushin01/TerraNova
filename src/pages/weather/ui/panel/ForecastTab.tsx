@@ -17,7 +17,12 @@ import {
 import type { Day } from '../../model/forecast'
 import type { Comparison, nearestStation } from '../../model/live'
 import { MODEL_NAMES } from '../../model/live'
-import { sunAltitude, sunTimes, visiblePasses } from '../../model/sky'
+import {
+  satelliteName,
+  sunAltitude,
+  sunTimes,
+  visiblePasses,
+} from '../../model/sky'
 import { set, useWeather } from '../../model/store'
 import type { Place } from '../../model/store'
 import {
@@ -126,7 +131,7 @@ function Days({
                   {day.rain >= 0.2 && (
                     <small>
                       {rain.from(day.rain).toFixed(rain.digits)}
-                      {units === 'us' ? 'in' : 'mm'}
+                      {units === 'us' ? ' in' : ' mm'}
                     </small>
                   )}
                 </span>
@@ -248,7 +253,7 @@ function Passes({
   point: PointForecast
   zone?: string
 }) {
-  const { t, locale } = useT()
+  const { t, pick, locale } = useT()
   const clock = useClock(zone)
   const { data: rows } = useQuery(orbitsQuery(source))
   const live = useWeather((s) => s.live)
@@ -288,7 +293,7 @@ function Passes({
               key={`${pass.name}${pass.start}`}
               data-bright={/ISS|TIANHE|CSS/.test(pass.name)}
             >
-              <b>{pass.name}</b>
+              <b>{pick(satelliteName(pass.name))}</b>
               <time>{clock.full(pass.start)}</time>
               <p>
                 {t('pass.way', {

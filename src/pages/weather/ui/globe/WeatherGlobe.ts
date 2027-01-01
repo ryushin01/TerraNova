@@ -61,6 +61,8 @@ export interface GlobeState {
   borders: boolean
   lights: boolean
   spin: boolean
+  /** 고른 자리가 있으면 그곳이 화면에서 벗어나지 않게 돌지 않음 */
+  held: boolean
   /** 가까이 갔을 때 큰길과 철도 */
   roads: boolean
   /** 예보한 구름양을 구름 무늬로 덮음 */
@@ -548,7 +550,7 @@ export class WeatherGlobe {
         const keep = Math.exp(-3.2 * seconds)
         this.speed.lon *= keep
         this.speed.lat *= keep
-        if (this.state.spin && now - this.touched > IDLE)
+        if (this.state.spin && !this.state.held && now - this.touched > IDLE)
           this.goal.lon += 1.6 * seconds
       }
       const ease = 1 - Math.exp(-11 * seconds)

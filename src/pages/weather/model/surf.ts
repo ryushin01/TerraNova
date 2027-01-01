@@ -50,16 +50,18 @@ export function stars(
 
 /** 바다가 펼쳐진 쪽(방위각). spots는 둘레에서 파도 자료가 있는 곳들 */
 export function shoreFacing(place: LatLon, spots: readonly LatLon[]) {
-  let [east, north] = [0, 0]
+  let [east, north, total] = [0, 0, 0]
   for (const spot of spots) {
     const x = (spot.lon - place.lon) * Math.cos(place.lat * DEG)
     const y = spot.lat - place.lat
     const away = Math.hypot(x, y) || 1
-    east += x / away
-    north += y / away
+    // 가까운 물일수록 크게 침
+    const weight = 1 / Math.max(0.2, away) ** 2
+    east += (x / away) * weight
+    north += (y / away) * weight
+    total += weight
   }
   // 사방이 바다면 어느 쪽이라 할 수 없음
-  if (!spots.length || Math.hypot(east, north) / spots.length < 0.25)
-    return undefined
+  if (!total || Math.hypot(east, north) / total < 0.25) return undefined
   return (Math.atan2(east, north) / DEG + 360) % 360
 }

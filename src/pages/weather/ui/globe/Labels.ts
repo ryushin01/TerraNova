@@ -101,7 +101,7 @@ export class Labels {
     const boxes: [number, number, number, number][] = []
     const next = new Set<string>()
     const ready = this.tags
-      .filter((tag) => tag.weight >= least - (tag.kind === 'country' ? 1.4 : 0))
+      .filter((tag) => tag.weight >= least - (tag.kind === 'country' ? 0.5 : 0))
       .map((tag) => ({ tag, at: globe.screenOf(tag) }))
       .filter(
         ({ at }) =>

@@ -89,8 +89,10 @@ const SEA = [
   'sea',
   'seadiff',
 ]
-/** 이만큼(칸, 0.5도) 안의 물을 그 자리의 바다로 봄 */
+/** 이만큼(칸, 0.5도) 안의 물로 바다가 어느 쪽인지 봄 */
 const REACH = 2
+/** 가장 가까운 물이 이보다 멀면 바닷가가 아님(40km쯤) */
+const SHORE = 0.72
 
 /** 압축을 푼 지점 파일에서 한 자리의 값을 꺼냄. 시각마다 앞 값과의 차이로 적혀 있음 */
 export function readPoint(
@@ -134,7 +136,7 @@ export function readPoint(
       if (away <= REACH) wet.push({ x, y, away, at })
     }
   wet.sort((a, b) => a.away - b.away)
-  const shore = wet.at(0)
+  const shore = (wet.at(0)?.away ?? Infinity) <= SHORE ? wet[0] : undefined
   const series: PointForecast['series'] = {}
   for (const [name, { offset: base, scale, steps }] of where) {
     const { x, y } = shore && SEA.includes(name) ? shore : cell
