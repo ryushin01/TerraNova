@@ -86,6 +86,14 @@ export const useWeather = create<WeatherState>()(() => ({
 
 export const set = useWeather.setState
 
+/**
+ * 창 안의 글과 그래프가 읽는 시각. 재생 중에는 매 프레임 다시 그리지 않게 예보 30분마다만 바뀜
+ */
+export const usePanelTime = () =>
+  useWeather((s) =>
+    s.playing ? Math.round(s.time / 1_800_000) * 1_800_000 : s.time,
+  )
+
 export function changeSettings(change: Partial<Settings>) {
   const settings = { ...useWeather.getState().settings, ...change }
   set({ settings })

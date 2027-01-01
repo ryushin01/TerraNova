@@ -1,7 +1,15 @@
 // 날씨 지구본: 화면 전체의 3D 지구 위에 찾기·층·시간 막대·자리의 날씨를 얹습니다.
 // 시뮬레이터와 다른 주소(/weather)라 따로 받습니다.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useLocale, useLocaleSync } from '@/shared/i18n'
 import { useDocumentTitle, usePrefersReducedMotion } from '@/shared/lib'
 import type { LatLon } from '@/shared/lib'
@@ -20,7 +28,6 @@ import {
   useWeather,
 } from '../model/store'
 import { coordinates } from '../model/units'
-import { FlatMap } from './FlatMap'
 import { Warp } from './warp/Warp'
 import { useLeave } from './useLeave'
 import { useClock } from './panel/clock'
@@ -34,9 +41,14 @@ import { TopBar } from './TopBar'
 import { useT } from './i18n'
 import { Icon } from './icons'
 import { Labels } from './globe/Labels'
-import { WeatherGlobe } from './globe/WeatherGlobe'
-import type { GlobeState } from './globe/WeatherGlobe'
+import type { GlobeState, WeatherGlobe } from './globe/WeatherGlobe'
 import css from './weather.module.css'
+
+// 3D 엔진(three.js)과 평면 지도는 글과 단추가 뜬 뒤에 받음
+const FlatMap = lazy(() =>
+  import('./FlatMap').then((module) => ({ default: module.FlatMap })),
+)
+const loadEngine = () => import('./globe/WeatherGlobe')
 
 const LOOK = ['제주', '도쿄', '레이캬비크', '카이로', '시드니']
 
@@ -107,10 +119,12 @@ export function WeatherPage() {
     Promise.all([
       loadSource(),
       loadPlaces(),
+      // 엔진 코드를 못 받으면 3D 없이 글로
+      loadEngine().catch(() => undefined),
       // 해안선이 없어도 지구본은 쓸 수 있음
       loadLines('lines').catch(() => undefined),
     ])
-      .then(([found, names, lines]) => {
+      .then(([found, names, engine, lines]) => {
         if (gone || !root.current || !canvas.current) return
         const { meta } = found
         set({
@@ -129,7 +143,8 @@ export function WeatherPage() {
         setCoast(lines)
         setPhase('ready')
         try {
-          globe.current = new WeatherGlobe(
+          if (!engine) throw new Error('3D 코드를 받지 못함')
+          globe.current = new engine.WeatherGlobe(
             root.current,
             canvas.current,
             meta,
@@ -401,14 +416,16 @@ export function WeatherPage() {
         </div>
       </div>
       {flat && source && (
-        <FlatMap
-          source={source}
-          places={places}
-          lines={coast}
-          start={currentGlobe}
-          onPick={pickPlace}
-          onLocate={locate}
-        />
+        <Suspense>
+          <FlatMap
+            source={source}
+            places={places}
+            lines={coast}
+            start={currentGlobe}
+            onPick={pickPlace}
+            onLocate={locate}
+          />
+        </Suspense>
       )}
       <TopBar
         onPhoto={() => void photo()}

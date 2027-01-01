@@ -23,7 +23,7 @@ import {
   sunTimes,
   visiblePasses,
 } from '../../model/sky'
-import { set, useWeather } from '../../model/store'
+import { set, usePanelTime, useWeather } from '../../model/store'
 import type { Place } from '../../model/store'
 import {
   compass,
@@ -61,7 +61,7 @@ export const dayMarks = (
 function Hours({ point, zone }: { point: PointForecast; zone?: string }) {
   const { t } = useT()
   const units = useWeather((s) => s.settings.units)
-  const time = useWeather((s) => s.time)
+  const time = usePanelTime()
   const clock = useClock(zone)
   const times = [
     time,
@@ -348,7 +348,7 @@ export function ForecastTab({
 }) {
   const { t, locale } = useT()
   const units = useWeather((s) => s.settings.units)
-  const time = useWeather((s) => s.time)
+  const time = usePanelTime()
   const clock = useClock(place.zone)
   const now = sampleAt(point, time)
   const feels = feelsLike(now.t, now.dew, now.wind)

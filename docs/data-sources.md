@@ -116,6 +116,48 @@ node scripts/fetch-today.ts   # public/data/today.json
 
 전투기·함선 길이(F-15 19.4m, F-16 15.1m, T-50 13.1m, E-3 46.6m, KC-46 50.5m, B-2 날개폭 52.4m, MH-60 19.8m, 니미츠급 333m, 아이오와급 270m, 타이콘데로가급 173m, 알레이 버크급 155m 등)와 속도는 공개된 대표값입니다. 대형 항공기(A380급·747 화물기급·An-225급)는 실루엣 계열로만 나타냅니다. 모형은 모두 이 저장소에서 코드로 만들었고 외부 3D 에셋·상표·도장·로고는 쓰지 않았습니다. 훈련 장면의 공역·경로·편성은 가상입니다.
 
+## 날씨 지구본
+
+날씨 지구본(`/weather`)의 자료입니다. 모두 비밀값 없이 받는 무료 공개 자료이고, 방문자 브라우저는 사이트 안 파일만 읽습니다. 위쪽 표는 배포할 때마다(하루 두 번) 새로 만들어 `public/weather/data/`에 두며 저장소에는 넣지 않습니다.
+
+| 자료                                                 | 출처                                                                                                                             | 라이선스                                                                |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 열흘 예보(기온·비·눈·바람·기압·구름·파도·상층)       | [ECMWF IFS 공개 예보](https://www.ecmwf.int/en/forecasts/datasets/open-data) 0.25°, 0시·12시(UTC) 계산                           | CC BY 4.0. "Contains modified ECMWF IFS open data (CC BY 4.0), © ECMWF" |
+| 안개(시정)·대류 억제·너울                            | [NOAA GFS·GFS-Wave](https://registry.opendata.aws/noaa-gfs-bdp-pds/) 0.25°                                                       | 퍼블릭 도메인                                                           |
+| 바닷물 온도와 평년과의 차이                          | [NOAA OISST v2.1](https://www.ncei.noaa.gov/products/optimum-interpolation-sst) 하루 분석                                        | 퍼블릭 도메인                                                           |
+| 위성 구름(지난 24시간, 3시간마다)                    | [NOAA GMGSI](https://registry.opendata.aws/noaa-gmgsi/) 적외선(GOES·Meteosat·히마와리)                                           | 퍼블릭 도메인                                                           |
+| 위성 사진(어제)                                      | [NASA GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api) VIIRS NOAA-21 | 공개(NASA EOSDIS 표기)                                                  |
+| 세 모델 비교(7일), 지난 45일의 최고·최저(도시 624곳) | [Open-Meteo](https://open-meteo.com/) (ECMWF, NOAA GFS, DWD ICON)                                                                | CC BY 4.0, 비상업 무료                                                  |
+| 공항 관측                                            | [NOAA 항공기상센터](https://aviationweather.gov/) METAR                                                                          | 퍼블릭 도메인                                                           |
+| 태풍과 경로                                          | [GDACS](https://www.gdacs.org/) (JTWC·NHC)                                                                                       | 출처 표기                                                               |
+| 지진, 경계가 올라간 화산                             | [USGS 지진](https://earthquake.usgs.gov/earthquakes/feed/)·[화산](https://volcanoes.usgs.gov/hans-public/api/volcano/)           | 퍼블릭 도메인                                                           |
+| 산불                                                 | [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/) VIIRS NOAA-20, 24시간                                                        | 공개                                                                    |
+| 오로라                                               | [NOAA SWPC OVATION](https://www.swpc.noaa.gov/products/aurora-30-minute-forecast)                                                | 퍼블릭 도메인                                                           |
+| 위성 궤도(밝은 위성·정거장·스타링크)                 | [CelesTrak](https://celestrak.org/)                                                                                              | 출처 표기                                                               |
+
+한 번 만들어 저장소에 둔 것(`public/weather/`)입니다.
+
+| 파일                          | 출처와 만든 방법                                                                                                                                                                     | 라이선스                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| `places.json`                 | [GeoNames](https://www.geonames.org/) cities15000(인구 10만 이상, 우리나라는 모두), 한국어 이름은 Natural Earth 것을 먼저(`scripts/weather/places.py`)                               | CC BY 4.0, 퍼블릭 도메인 |
+| `lines.bin`, `roads.bin`      | [Natural Earth](https://www.naturalearthdata.com/) 50m 해안·국경·호수·주 경계, 10m 큰길·철도(`scripts/weather/places.py`)                                                            | 퍼블릭 도메인            |
+| `normals/`                    | [NASA POWER](https://registry.opendata.aws/nasa-power/) MERRA-2 하루 최고·최저 기온 1991~2020년에서 달마다 평균·10%·90%·1%·99%(`scripts/weather/normals.py`, 받을 양 약 5GB)         | 공개(NASA POWER 표기)    |
+| `tides.json`                  | [TICON-4](https://www.seanoe.org/data/00980/109129/) 검조소 조석 상수(Hart-Davis, Dettmering, Seitz 2025, DGFI-TUM, doi:10.17882/109129)에서 분조 12가지(`scripts/weather/tides.py`) | CC BY 4.0                |
+| `tides-model.json`            | [EOT20](https://www.seanoe.org/data/00683/79489/) 세계 조석 모형(Hart-Davis 외 2021, DGFI-TUM, doi:10.17882/79489)에서 해안 곁 칸만(`scripts/weather/tides.py`)                      | CC BY 4.0                |
+| `sample/`                     | 위 예보를 줄인 지난 표본. 새 예보가 없을 때와 시험에 씀(`scripts/weather/sample.py`)                                                                                                 | 위와 같음                |
+| `src/pages/weather/ui/fonts/` | [Geist·Geist Mono](https://github.com/vercel/geist-font), [Sora](https://github.com/sora-xor/sora-font)                                                                              | SIL OFL 1.1              |
+
+다시 만들기(파이썬 3.12 이상):
+
+```bash
+pip install -r scripts/weather/requirements.txt
+python scripts/weather/forecast.py public/weather/data   # 예보, 약 1.2GB를 받아 200MB로
+node scripts/weather/live.ts public/weather/data          # 지금 자료, 모델 비교
+python scripts/weather/sample.py public/weather/data public/weather/sample
+```
+
+색 막대의 범위와 배치는 참고한 화면을 잰 값입니다([대조표](WEATHER-REFERENCE.md)).
+
 ## 3D 모형(glTF)
 
 `models/` 폴더에 glTF 모형을 넣으면 코드 모형 대신 쓰입니다([DEVELOPMENT.md "3D 모형 바꾸기"](DEVELOPMENT.md#3d-모형-바꾸기)). 넣은 모형의 저작자·라이선스·원본 주소는 [`models/README.md`](../models/README.md)의 출처 표에 적고, 여기에도 한 줄씩 옮깁니다. 지금 넣은 모형은 없습니다.

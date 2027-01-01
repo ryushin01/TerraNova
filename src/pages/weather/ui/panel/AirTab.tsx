@@ -2,7 +2,7 @@
 
 import { valueAt } from '../../model/data'
 import type { PointForecast } from '../../model/data'
-import { useWeather } from '../../model/store'
+import { usePanelTime, useWeather } from '../../model/store'
 import { compass, degrees, windFrom, withUnit } from '../../model/units'
 import { useT } from '../i18n'
 import type { MessageKey } from '../i18n'
@@ -11,7 +11,7 @@ import css from './panel.module.css'
 export function AirTab({ point }: { point: PointForecast }) {
   const { t, locale } = useT()
   const units = useWeather((s) => s.settings.units)
-  const time = useWeather((s) => s.time)
+  const time = usePanelTime()
   const now = (name: string) => valueAt(point, name, time)
   const speed = (value: number) => withUnit(value, 'speed', units)
   const [u, v] = [now('gu'), now('gv')]

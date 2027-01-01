@@ -4,9 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # 오늘의 지구 자료(USGS 지진·NOAA 지자기 Kp)를 매일 새로 받아 다시 배포 (한국 시각 오전 6시)
+  # 오늘의 지구 자료(USGS 지진·NOAA 지자기 Kp)와 날씨 지구본의 새 예보를 하루 두 번 받아 다시 배포.
+  # ECMWF의 12시·0시(UTC) 계산이 열흘 치 모두 올라온 뒤인 한국 시각 오전 6시와 오후 6시
   schedule:
     - cron: '0 21 * * *'
+    - cron: '0 9 * * *'
 
 permissions:
   contents: read
@@ -36,6 +38,31 @@ jobs:
       - run: node scripts/fetch-today.ts
       # 같은 자료로 코드에 넣는 오프라인 스냅숏도 갱신(번들에 들어가므로 빌드 전에). 받지 못하면 그대로 둠
       - run: node scripts/fetch-today.ts src/pages/simulator/api/today-snapshot.json
+      # 날씨 지구본의 예보(ECMWF·NOAA 등의 무료 공개 자료, 비밀값 없음)를 public/weather/data/에 만듦.
+      # 앞 배포에서 만든 것을 되살려 두어, 새 예보가 아직 없으면 그대로 쓰고 받지 못해도 지난 예보로 배포함.
+      # 그것도 없으면 저장소의 표본(public/weather/sample/)이 안내와 함께 나옴
+      - uses: actions/cache/restore@v6
+        with:
+          path: public/weather/data
+          key: weather-${{ github.run_id }}
+          restore-keys: weather-
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - id: weather
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          pip install --quiet --requirement scripts/weather/requirements.txt
+          python scripts/weather/forecast.py "$RUNNER_TEMP/weather" "$RUNNER_TEMP/grib" public/weather/data
+          node scripts/weather/live.ts public/weather/data
+      - if: steps.weather.outcome == 'failure'
+        run: echo "::warning::새 예보를 만들지 못해 지난 예보로 배포합니다"
+      - uses: actions/cache/save@v6
+        if: steps.weather.outcome == 'success'
+        with:
+          path: public/weather/data
+          key: weather-${{ github.run_id }}
       # 저장소 이름 하위 경로(https://ryushin01.github.io/TerraNova/)에 맞춰 빌드, Storybook은 /storybook/
       # 경로는 저장소 이름에서 계산하므로 이름을 바꿔도 고칠 필요가 없음
       # 없는 주소에 내주는 404.html(SPA 셸)도 빌드가 만듦

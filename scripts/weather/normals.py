@@ -1,5 +1,5 @@
 """
-평년값을 한 번 만듭니다: python scripts/weather/normals.py <출력 폴더>
+평년값을 한 번 만듭니다: python scripts/weather/normals.py <출력 폴더> <받은 것을 둘 폴더>
 
 NASA POWER(MERRA-2 재분석, 제한 없이 쓰는 공개 자료)의 하루 최고·최저 기온(0.5도, 1991~2020년)에서 달마다 '흔한 범위'를 셉니다.
 받을 양이 약 5GB라 배포 때는 돌리지 않고, 결과(public/weather/normals/)를 저장소에 둡니다. 땅이 든 칸만 만듭니다.
@@ -20,7 +20,7 @@ import h5py
 import numcodecs
 import numpy as np
 
-OUT = Path(sys.argv[1])
+OUT, KEEP = Path(sys.argv[1]), Path(sys.argv[2])
 ROOT = "https://nasa-power.s3.us-west-2.amazonaws.com/merra2/temporal/power_merra2_daily_temporal_lst.zarr"
 # 땅과 바다는 바닷물 온도 자료의 빈 칸으로 가름
 SEA = "https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr/202007/oisst-avhrr-v02r01.20200701.nc"
@@ -43,6 +43,10 @@ def get(url):
 def block(job):
     """위도·경도 한 조각의 달별 백분위수 [값 8][달 12][15][15]"""
     y, x = job
+    kept = KEEP / f"{y}-{x}.npy"
+    # 몇 시간 걸리는 일이라 끊겨도 이어 받게 조각마다 남김
+    if kept.exists():
+        return y, x, np.load(kept)
     result = []
     for name, marks in (("T2M_MAX", (10, 90, 99)), ("T2M_MIN", (10, 90, 1))):
         parts = []
@@ -52,11 +56,13 @@ def block(job):
         days = np.concatenate(parts)
         rows = np.stack([[days[MONTH == m].mean(axis=0), *np.percentile(days[MONTH == m], marks, axis=0)] for m in range(1, 13)], axis=1)
         result.append(rows)
+    np.save(kept, np.concatenate(result))
     print(y, x, flush=True)
-    return y, x, np.concatenate(result)
+    return y, x, np.load(kept)
 
 
 if __name__ == "__main__":
+    KEEP.mkdir(parents=True, exist_ok=True)
     with h5py.File(io.BytesIO(get(SEA))) as file:
         sea = np.roll(file["sst"][0, 0][::-1], 720, axis=1) > -900
     land = ~sea.reshape(360, 2, 720, 2).all(axis=(1, 3))

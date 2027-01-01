@@ -1,5 +1,6 @@
 """
-날씨 모드의 예보 자료를 만듭니다: python scripts/weather/forecast.py <출력 폴더> [받은 자료를 둘 폴더]
+날씨 모드의 예보 자료를 만듭니다: python scripts/weather/forecast.py <출력 폴더> [받은 자료를 둘 폴더] [다 만든 뒤 옮길 폴더]
+옮길 폴더를 주면 끝까지 만든 뒤에만 바꿔치기하므로, 도중에 실패해도 그 폴더의 지난 예보가 그대로 남습니다.
 
 ECMWF IFS 공개 예보(0.25도, CC BY 4.0)를 항목마다 필요한 부분만 받아 두 가지로 씁니다.
 - f/<층>/<시각>.webp : 지구에 입히는 그림. 밝기(0~255)가 값이며 범위는 meta.json에 적음
@@ -14,6 +15,7 @@ import gzip
 import io
 import json
 import re
+import shutil
 import sys
 import threading
 import urllib.error
@@ -29,6 +31,7 @@ from PIL import Image
 
 OUT = Path(sys.argv[1])
 CACHE = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+FINAL = Path(sys.argv[3]) if len(sys.argv) > 3 else OUT
 # 같은 자료의 거울. 앞의 것이 막히면 다음 것으로
 MIRRORS = [
     "https://storage.googleapis.com/ecmwf-open-data",
@@ -449,7 +452,7 @@ def tiles():
 def already():
     """같은 계산으로 만든 것이 이미 있으면(배포가 잦은 날) 다시 받지 않음"""
     try:
-        meta = json.loads((OUT / "meta.json").read_text())
+        meta = json.loads((FINAL / "meta.json").read_text())
     except (OSError, ValueError):
         return False
     return meta.get("run") == f"{RUN:%Y-%m-%dT%H:%M:%SZ}" and {"sea", "clouds"} <= meta.keys() and "fog" in meta["layers"]
@@ -484,4 +487,11 @@ if __name__ == "__main__":
         "credit": "Contains modified ECMWF IFS open data (CC BY 4.0), © ECMWF",
     }
     (OUT / "meta.json").write_text(json.dumps(meta, separators=(",", ":")))
+    if FINAL != OUT:
+        # 지금 자료(live.ts)는 남기고 예보만 바꿈
+        FINAL.mkdir(parents=True, exist_ok=True)
+        for made in OUT.iterdir():
+            old = FINAL / made.name
+            shutil.rmtree(old) if old.is_dir() else old.unlink(missing_ok=True)
+            shutil.move(made, old)
     print("끝", meta["run"])

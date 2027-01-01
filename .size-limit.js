@@ -21,6 +21,9 @@ function firstScreenScripts() {
   )
 }
 
+/** 날씨 지구본 화면의 코드(three.js와 3D 엔진은 글과 단추가 뜬 뒤에 따로 받음) */
+const weatherScripts = () => [`${OUT}/assets/weather-*.js`]
+
 export default [
   {
     name: '첫 화면 JS',
@@ -30,8 +33,19 @@ export default [
   },
   {
     name: '3D 묶음 (GlobeCanvas)',
-    path: `${OUT}/assets/GlobeCanvas-*.js`,
+    // three.js는 날씨 지구본과 나눠 쓰면서 따로 떨어져 나왔으므로 함께 잼
+    path: [
+      `${OUT}/assets/GlobeCanvas-*.js`,
+      `${OUT}/assets/three.core-*.js`,
+      `${OUT}/assets/three.module-*.js`,
+    ],
     gzip: true,
     limit: '276 kB',
+  },
+  {
+    name: '날씨 지구본 (화면)',
+    path: weatherScripts(),
+    gzip: true,
+    limit: '60 kB',
   },
 ]

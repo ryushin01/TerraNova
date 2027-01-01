@@ -168,6 +168,8 @@ export class WeatherGlobe {
   private last = 0
   private touched = performance.now()
   private flowKey = ''
+  /** 지금 줄이 흐른 시간(초) */
+  private blown = 0
   private dragging = false
   private away = 0
   private disposed = false
@@ -273,12 +275,18 @@ export class WeatherGlobe {
     this.fit()
     // 우주에서 돌아왔으면 멀리서 다가오며 시작
     if (arriving) this.distance = FAR * 2.4
+    this.set(state)
     this.raf = requestAnimationFrame(this.tick)
   }
 
   set(state: GlobeState) {
     this.state = state
-    if (state.photo && state.photo !== this.photoUrl) {
+    // 큰 사진이라 그 층을 골랐을 때만 받음
+    if (
+      state.layer === 'photo' &&
+      state.photo &&
+      state.photo !== this.photoUrl
+    ) {
       this.photoUrl = state.photo
       void loadBitmap(state.photo)
         .then((image) => {
@@ -550,7 +558,12 @@ export class WeatherGlobe {
         const keep = Math.exp(-3.2 * seconds)
         this.speed.lon *= keep
         this.speed.lat *= keep
-        if (this.state.spin && !this.state.held && now - this.touched > IDLE)
+        if (
+          this.state.spin &&
+          !this.state.held &&
+          !this.live.still &&
+          now - this.touched > IDLE
+        )
           this.goal.lon += 1.6 * seconds
       }
       const ease = 1 - Math.exp(-11 * seconds)
@@ -697,8 +710,14 @@ export class WeatherGlobe {
     const to = this.fieldOf(pair.to, pair.info)
     if (!from || !to) return
     const focus = this.focus()
-    if (this.flowKey !== source) {
-      this.flowKey = source ?? ''
+    // 움직임 줄이기: 줄이 다 자랄 만큼만 흘리고 멈춤. 층이나 시각을 바꾸면 다시 그림
+    const key = this.live.still
+      ? `${source}${this.state.time}${this.distance.toFixed(1)}`
+      : (source ?? '')
+    if (this.live.still && this.flowKey === key && this.blown > 2) return
+    this.blown = this.flowKey === key ? this.blown + seconds : 0
+    if (this.flowKey !== key) {
+      this.flowKey = key
       this.flow.reset(focus)
     }
     // 높은 하늘의 바람은 빨라서 눈에 비슷하게 흐르도록 늦춤

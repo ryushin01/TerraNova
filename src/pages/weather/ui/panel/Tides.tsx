@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { dayKey } from '../../model/forecast'
 import { tideTurns } from '../../model/tides'
-import { useWeather } from '../../model/store'
+import { usePanelTime, useWeather } from '../../model/store'
 import { measure } from '../../model/units'
 import { useT } from '../i18n'
 import { TimeChart } from './cards'
@@ -36,7 +36,7 @@ export function TideNote({
 }) {
   const { t } = useT()
   const clock = useClock(zone)
-  const time = useWeather((s) => s.time)
+  const time = usePanelTime()
   const turns = useTurns(tide, time, 30)
   if (turns.length < 2) return null
   const [next, then] = turns
@@ -62,7 +62,7 @@ export function Tides({ tide, zone }: { tide: Tide; zone?: string }) {
   const { t } = useT()
   const clock = useClock(zone)
   const units = useWeather((s) => s.settings.units)
-  const time = useWeather((s) => s.time)
+  const time = usePanelTime()
   const { from, label } = measure('tide', units)
   const show = (height: number) =>
     `${height < 0 ? '−' : '+'}${Math.abs(from(height)).toFixed(2)} ${label}`

@@ -4,7 +4,7 @@ import type { Source } from '../../api/load'
 import { valueAt } from '../../model/data'
 import type { PointForecast } from '../../model/data'
 import { dayKey } from '../../model/forecast'
-import { useWeather } from '../../model/store'
+import { usePanelTime, useWeather } from '../../model/store'
 import { breaker, shoreFacing, stars, windSide } from '../../model/surf'
 import {
   compass,
@@ -80,7 +80,7 @@ export function SeaTab({
 }) {
   const { t, locale } = useT()
   const units = useWeather((s) => s.settings.units)
-  const time = useWeather((s) => s.time)
+  const time = usePanelTime()
   const clock = useClock(place.zone)
   const sea = valueAt(point, 'sea', time)
   const gap = valueAt(point, 'seadiff', time)

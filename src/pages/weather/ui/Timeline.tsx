@@ -80,6 +80,23 @@ export function Timeline({ meta }: { meta: Meta }) {
     const at = clamp((clientX - box.left) / box.width, 0, 1)
     set({ time: start + at * (end - start), playing: false })
   }
+  // 눈금은 재생 중에도 그대로라 다시 만들지 않음
+  const ticks = useMemo(() => {
+    const at = (when: number) =>
+      `${clamp((when - start) / (end - start), 0, 1) * 100}%`
+    return (
+      <>
+        {meta.steps.map((step) => (
+          <i key={step} style={{ left: at(start + step * HOUR) }} />
+        ))}
+        {days.map((day) => (
+          <span key={day} data-first={day < start} style={{ left: at(day) }}>
+            {dayName(day, locale)}
+          </span>
+        ))}
+      </>
+    )
+  }, [meta, days, start, end, locale])
   return (
     <section className={css.time} aria-label={t('time.slider')} data-ui>
       <button
@@ -185,21 +202,7 @@ export function Timeline({ meta }: { meta: Meta }) {
             set({ time: clamp(next, start, end), playing: false })
           }}
         >
-          {meta.steps.map((step) => (
-            <i
-              key={step}
-              style={{ left: `${share(start + step * HOUR) * 100}%` }}
-            />
-          ))}
-          {days.map((day) => (
-            <span
-              key={day}
-              data-first={day < start}
-              style={{ left: `${share(day) * 100}%` }}
-            >
-              {dayName(day, locale)}
-            </span>
-          ))}
+          {ticks}
           {now > start && now < end && (
             <em style={{ left: `${share(now) * 100}%` }} />
           )}

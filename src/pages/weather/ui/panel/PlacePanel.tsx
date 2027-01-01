@@ -13,7 +13,7 @@ import {
 } from '../../model/forecast'
 import { comparisonAt, nearestStation } from '../../model/live'
 import type { Place } from '../../model/store'
-import { set, useWeather } from '../../model/store'
+import { set, usePanelTime, useWeather } from '../../model/store'
 import { compass, coordinates, degrees, withUnit } from '../../model/units'
 import { useT } from '../i18n'
 import { useSheet } from '../useSheet'
@@ -46,7 +46,7 @@ export function PlacePanel({
 }) {
   const { t, pick, locale } = useT()
   const units = useWeather((s) => s.settings.units)
-  const time = useWeather((s) => s.time)
+  const time = usePanelTime()
   const [tab, setTab] = useState<TabId>('forecast')
   const tabs = useRef<HTMLDivElement>(null)
   const {
