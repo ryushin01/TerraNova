@@ -27,8 +27,8 @@ import type { Texture } from 'three'
 import { latLonToVector3, vector3ToLatLon } from '@/shared/lib'
 import type { LatLon } from '@/shared/lib'
 import { TEXTURES } from '@/shared/config'
-import { between, hoursAt } from '../../model/data'
-import type { FrameInfo, Meta } from '../../model/data'
+import { between, framesFor, hoursAt } from '../../model/data'
+import type { FrameInfo, Meta, ModelFrames } from '../../model/data'
 import { layerById, stopsOf } from '../../model/layers'
 import type { Layer } from '../../model/layers'
 import { sunUnder } from '../../model/sky'
@@ -147,6 +147,8 @@ export class WeatherGlobe {
   private readonly renderer: WebGLRenderer
   private readonly scene = new Scene()
   private readonly frames: Frames
+  /** 고른 다른 예보 모델과 그 그림 */
+  private other?: { chosen: ModelFrames; frames: Frames }
   private readonly earth: Mesh<SphereGeometry, ShaderMaterial>
   private readonly air: Mesh<SphereGeometry, ShaderMaterial>
   private readonly flow: FlowLines
@@ -430,6 +432,7 @@ export class WeatherGlobe {
     this.resize.disconnect()
     this.stopListening()
     this.frames.dispose()
+    this.other?.frames.dispose()
     this.flow.dispose()
     this.live.dispose()
     this.cover.dispose()
@@ -632,6 +635,16 @@ export class WeatherGlobe {
     return { lat: this.lat * DEG, lon: this.lon * DEG, reach }
   }
 
+  /** 예보 모델을 바꿈. undefined면 ECMWF */
+  setModel(chosen: ModelFrames | undefined) {
+    if (this.other?.chosen === chosen) return
+    this.other?.frames.dispose()
+    this.other = chosen && {
+      chosen,
+      frames: new Frames(chosen.base, () => {}),
+    }
+  }
+
   private rampOf(layer: Layer) {
     let texture = this.ramps.get(layer.id)
     if (!texture) {
@@ -643,14 +656,24 @@ export class WeatherGlobe {
 
   /** 층의 지금 시각 앞뒤 두 장. 아직 못 받았으면 undefined */
   private pair(source: string) {
-    if (!Object.hasOwn(this.meta.layers, source)) return undefined
-    const info: FrameInfo = this.meta.layers[source]
-    const moment = between(info.steps, hoursAt(this.meta, this.state.time))
-    const from = this.frames.get(source, moment.from)
-    const to = this.frames.get(source, moment.to)
+    const hours = hoursAt(this.meta, this.state.time)
+    const { model, info } = framesFor(
+      this.meta,
+      this.other?.chosen,
+      source,
+      hours,
+    )
+    if (!info) return undefined
+    const frames =
+      this.other && model === this.other.chosen.id
+        ? this.other.frames
+        : this.frames
+    const moment = between(info.steps, hours)
+    const from = frames.get(source, moment.from)
+    const to = frames.get(source, moment.to)
     // 재생이 끊기지 않게 다음 한 장을 미리 받음
     const next = info.steps.at(info.steps.indexOf(moment.to) + 1)
-    if (next !== undefined) this.frames.get(source, next)
+    if (next !== undefined) frames.get(source, next)
     const any = from ?? to
     if (!any) return undefined
     return { info, from: from ?? any, to: to ?? any, share: moment.share }

@@ -14,10 +14,12 @@ Pages 배포가 하루 두 번 돌립니다(.github/workflows/pages.yml). 방문
 import gzip
 import io
 import json
+import os
 import re
 import shutil
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +27,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import eccodes
-import h5py
 import numpy as np
 from PIL import Image
 
@@ -87,7 +88,9 @@ def latest_run(now):
     raise SystemExit("쓸 수 있는 예보를 찾지 못했습니다")
 
 
-RUN = latest_run(datetime.now(timezone.utc))
+# 나뉜 프로세스(models.py)가 저마다 다시 찾거나 도중에 새 계산으로 바뀌지 않게, 처음 정한 때를 환경으로 물려줌
+RUN = datetime.fromisoformat(os.environ["WEATHER_RUN"]) if "WEATHER_RUN" in os.environ else latest_run(datetime.now(timezone.utc))
+os.environ["WEATHER_RUN"] = RUN.isoformat()
 BASE = f"{RUN:%Y%m%d}/{RUN:%H}z/ifs/0p25"
 STAMP = f"{RUN:%Y%m%d%H%M%S}"
 # eccodes의 해독은 한 번에 하나씩
@@ -130,11 +133,11 @@ def fields(stream, step, wanted):
 
 
 def fetch(url, start=None, length=None, timeout=90):
-    """거울이 없는 곳(NOAA)에서 받음. 잠깐 끊기면 세 번까지"""
+    """거울이 없는 곳(NOAA)에서 받음. 잠깐 끊기면 쉬어 가며 여섯 번까지"""
     headers = dict(AGENT)
     if start is not None:
         headers["Range"] = f"bytes={start}-{start + length - 1}"
-    for attempt in range(3):
+    for attempt in range(6):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as response:
                 body = response.read()
@@ -143,8 +146,9 @@ def fetch(url, start=None, length=None, timeout=90):
         except urllib.error.HTTPError:
             raise
         except OSError:
-            if attempt == 2:
+            if attempt == 5:
                 raise
+            time.sleep(2**attempt)
     raise OSError(f"{url}: 길이가 다름")
 
 
@@ -381,6 +385,8 @@ def sea_surface():
                 body = fetch(f"{root}/{day:%Y%m}/oisst-avhrr-v02r01.{day:%Y%m%d}{tail}.nc")
             except urllib.error.HTTPError:
                 continue
+            import h5py  # 위성 구름·바닷물 온도에만 씀. 모델 그림(models.py)은 없어도 됨
+
             with h5py.File(io.BytesIO(body)) as file:
                 for layer, name, low, high in (("sea", "sst", -2, 34), ("seadiff", "anom", -6, 6)):
                     raw = file[name][0, 0].astype(np.float32)
@@ -408,6 +414,8 @@ def satellite_clouds():
         found = re.search(r"<Key>([^<]+\.nc)</Key>", fetch(f"{store}/?list-type=2&prefix=GMGSI_LW/{when:%Y/%m/%d/%H}/").decode())
         if not found:
             continue
+        import h5py
+
         with h5py.File(io.BytesIO(fetch(f"{store}/{found[1]}"))) as file:
             light = np.ma.filled(np.ma.masked_invalid(file["data"][0].astype(np.float32)), 0)
             lats, lons = file["lat"][:, 0], file["lon"][0]

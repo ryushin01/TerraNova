@@ -2,8 +2,13 @@
 
 import { http } from '@/shared/api'
 import type { LatLon } from '@/shared/lib'
-import { parseMeta, pointCell, readPoint } from '../model/data'
-import type { Meta, PointForecast } from '../model/data'
+import {
+  parseMeta,
+  parseModelFrames,
+  pointCell,
+  readPoint,
+} from '../model/data'
+import type { Meta, Model, ModelFrames, PointForecast } from '../model/data'
 import { parsePlaces } from '../model/places'
 
 export const ROOT = `${import.meta.env.BASE_URL}weather/`
@@ -27,6 +32,21 @@ export async function loadSource(): Promise<Source> {
     if (meta) return { meta, base, sample: folder === 'sample' }
   }
   throw new Error('예보 자료를 받지 못했습니다')
+}
+
+/** 고른 모델의 층 목록. 받지 못하면 오류 */
+export async function loadModel(
+  source: Source,
+  id: Model,
+  signal?: AbortSignal,
+): Promise<ModelFrames> {
+  const base = `${source.base}${id}/`
+  const layers = parseModelFrames(
+    await http.get(`${base}meta.json`, { signal }).json(),
+    source.meta.run,
+  )
+  if (!layers) throw new Error(`${id} 자료의 모양이나 시각이 맞지 않음`)
+  return { id, base, layers }
 }
 
 export const loadPlaces = async () =>

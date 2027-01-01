@@ -1,0 +1,28 @@
+name: 모델 그림 시험
+on:
+  push:
+    branches: [feat/weather-models]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [gfs, icon]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: pip install --quiet --requirement scripts/weather/requirements.txt
+      - run: |
+          time python scripts/weather/models.py ${{ matrix.model }} "$RUNNER_TEMP/w" out
+          du -sh out/${{ matrix.model }} && du -sh out/${{ matrix.model }}/f/* | sort -rh | head -30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.model }}
+          path: out
+          retention-days: 2
