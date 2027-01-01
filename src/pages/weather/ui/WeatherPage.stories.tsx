@@ -3,7 +3,15 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import {
+  expect,
+  fireEvent,
+  fn,
+  spyOn,
+  userEvent,
+  waitFor,
+  within,
+} from 'storybook/test'
 import { queryClient } from '@/shared/api'
 import { useLocale } from '@/shared/i18n'
 import { set } from '../model/store'
@@ -207,5 +215,281 @@ export const TimeAndMenus: Story = {
     globe.focus()
     await userEvent.keyboard('{ArrowLeft}{ArrowDown}+-{Enter}')
     await canvas.findByRole('complementary', {}, SLOW)
+  },
+}
+
+/** 손가락(또는 마우스) 하나의 길: 누르고, 지나고, 뗌 */
+async function drag(
+  element: Element,
+  [start, ...rest]: [number, number][],
+  id = 1,
+) {
+  const at = ([clientX, clientY]: [number, number]) => ({
+    clientX,
+    clientY,
+    pointerId: id,
+    bubbles: true,
+  })
+  await fireEvent.pointerDown(element, at(start))
+  for (const point of rest) await fireEvent.pointerMove(element, at(point))
+  await fireEvent.pointerUp(element, at(rest.at(-1) ?? start))
+}
+
+/** 두 손가락을 벌리거나 모음 */
+async function pinch(element: Element, from: number, to: number) {
+  const at = (id: number, gap: number) => ({
+    clientX: 400 + (id - 2.5) * gap,
+    clientY: 300,
+    pointerId: id,
+    bubbles: true,
+  })
+  for (const id of [2, 3]) await fireEvent.pointerDown(element, at(id, from))
+  for (const id of [2, 3]) await fireEvent.pointerMove(element, at(id, to))
+  for (const id of [2, 3]) await fireEvent.pointerUp(element, at(id, to))
+}
+
+/** 만든 포인터는 브라우저가 붙잡아 주지 않으므로 붙잡은 것으로 침 */
+function holdPointers() {
+  spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {})
+  spyOn(Element.prototype, 'hasPointerCapture').mockReturnValue(true)
+}
+
+export const Gestures: Story = {
+  play: async ({ canvasElement }) => {
+    holdPointers()
+    const canvas = await ready(canvasElement)
+    const globe = canvas.getByRole('group', { name: /^날씨 지구본/ })
+    const box = globe.getBoundingClientRect()
+    const middle: [number, number] = [
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    ]
+    await drag(globe, [
+      middle,
+      [middle[0] - 40, middle[1] + 10],
+      [middle[0] - 90, middle[1] + 20],
+    ])
+    await pinch(globe, 100, 160)
+    // 끝까지 물러나면 알림
+    for (let i = 0; i < 12; i++) await fireEvent.wheel(globe, { deltaY: 400 })
+    await canvas.findByText('여기가 가장 멀리서 본 지구입니다.')
+    for (let i = 0; i < 6; i++) await fireEvent.wheel(globe, { deltaY: -300 })
+    // 끌지 않고 누르면 그 자리의 창
+    await waitFor(async () => {
+      await drag(globe, [middle])
+      await expect(canvas.getByRole('complementary')).toBeInTheDocument()
+    }, SLOW)
+    await userEvent.keyboard('{Escape}')
+
+    const slider = canvas.getByRole('slider', { name: '예보 시각' })
+    const line = slider.getBoundingClientRect()
+    await drag(slider, [
+      [line.left + line.width * 0.5, line.top + 5],
+      [line.left + line.width * 0.6, line.top + 5],
+    ])
+    await expect(Number(slider.getAttribute('aria-valuenow'))).toBeGreaterThan(
+      48,
+    )
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: '평면 격자 지도' }),
+    )
+    await canvas.findByText('칸을 누르거나 도시를 찾아 보세요', {}, SLOW)
+    const map = canvas.getByRole('group', { name: /^앞으로 24시간/ })
+    await drag(map, [middle, [middle[0] + 60, middle[1]]])
+    await pinch(map, 80, 140)
+    await fireEvent.wheel(map, { deltaY: -200 })
+    await drag(map, [middle])
+    await canvas.findByRole('complementary', {}, SLOW)
+  },
+}
+
+export const PhoneSheets: Story = {
+  play: async ({ canvasElement }) => {
+    holdPointers()
+    // 휴대폰처럼 좁을 때의 갈래(시간 줄 밀기, 탭 줄 붙이기)
+    spyOn(window, 'innerWidth', 'get').mockReturnValue(390)
+    const canvas = await ready(canvasElement)
+    const slider = canvas.getByRole('slider', { name: '예보 시각' })
+    const before = Number(slider.getAttribute('aria-valuenow'))
+    await drag(slider, [
+      [300, 5],
+      [200, 5],
+      [150, 5],
+    ])
+    await expect(Number(slider.getAttribute('aria-valuenow'))).toBeGreaterThan(
+      before,
+    )
+    await drag(slider, [[200, 5]])
+
+    const panel = await visit(canvas, '부산')
+    await panel.findByRole('tab', { name: '공기' }, SLOW)
+    const grip = panel.getByLabelText('창 크게')
+    await fireEvent.click(grip)
+    await panel.findByLabelText('창 작게')
+    await userEvent.click(panel.getByRole('tab', { name: '공기' }))
+    await userEvent.keyboard('{ArrowLeft}{ArrowRight}')
+    const tall = window.innerHeight
+    // 끌어내리면 닫힘
+    await drag(grip, [
+      [195, tall * 0.1],
+      [195, tall * 0.5],
+      [195, tall * 0.95],
+    ])
+    await waitFor(() =>
+      expect(canvas.queryByRole('complementary')).not.toBeInTheDocument(),
+    )
+  },
+}
+
+export const Helpers: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement)
+    // 사진: 실제로 내려받지는 않음
+    const click = spyOn(
+      HTMLAnchorElement.prototype,
+      'click',
+    ).mockImplementation(() => {})
+    await userEvent.click(
+      canvas.getByRole('button', { name: '화면을 사진으로 저장' }),
+    )
+    await canvas.findByText('사진을 저장했습니다', {}, SLOW)
+    await expect(click).toHaveBeenCalled()
+
+    // 공유: 되면 알리고, 막히면 주소창에서 복사하라고 알림
+    const write = spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    const copy = async () => {
+      await userEvent.click(
+        canvas.getByRole('button', { name: '이 화면 공유' }),
+      )
+      await userEvent.click(canvas.getByRole('button', { name: '주소 복사' }))
+    }
+    await copy()
+    await canvas.findByText('주소를 복사했습니다')
+    write.mockRejectedValue(new Error('막힘'))
+    await copy()
+    await canvas.findByText(/^주소를 복사하지 못했습니다/)
+
+    // 내 위치: 알 수 없으면 알리고, 알면 그 자리를 엶
+    const locate = spyOn(
+      navigator.geolocation,
+      'getCurrentPosition',
+    ).mockImplementation((_, failed) =>
+      failed?.({
+        code: 1,
+        message: '',
+        PERMISSION_DENIED: 1,
+        POSITION_UNAVAILABLE: 2,
+        TIMEOUT: 3,
+      }),
+    )
+    const here = canvas.getAllByRole('button', { name: '내 위치' })[0]
+    await userEvent.click(here)
+    await canvas.findByText(/^위치를 알 수 없습니다/)
+    const coords = {
+      latitude: 35.18,
+      longitude: 129.08,
+      accuracy: 10,
+      altitude: null,
+      altitudeAccuracy: null,
+      heading: null,
+      speed: null,
+    }
+    locate.mockImplementation((found) =>
+      found({
+        coords: { ...coords, toJSON: () => coords },
+        timestamp: 0,
+        toJSON: () => coords,
+      }),
+    )
+    await userEvent.click(here)
+    const panel = within(
+      await canvas.findByRole('complementary', { name: '부산' }, SLOW),
+    )
+
+    // 목소리로 듣기
+    const speak = spyOn(window.speechSynthesis, 'speak').mockImplementation(
+      fn(),
+    )
+    await userEvent.click(
+      await panel.findByRole('button', { name: /^예보 듣기/ }, SLOW),
+    )
+    await expect(speak.mock.calls[0][0].text).toContain('부산')
+    await userEvent.click(panel.getByRole('button', { name: /^그만 듣기/ }))
+
+    // 그래프는 화살표로도, 가리켜서도 읽힘
+    const graph = panel.getAllByRole('slider').at(-1)
+    if (!graph) throw new Error('그래프가 없음')
+    graph.focus()
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowLeft}')
+    await expect(graph).toHaveAttribute('aria-valuenow', '1')
+    const box = graph.getBoundingClientRect()
+    await fireEvent.pointerMove(graph, {
+      clientX: box.left + box.width * 0.9,
+      bubbles: true,
+    })
+    await expect(Number(graph.getAttribute('aria-valuenow'))).toBeGreaterThan(5)
+    await fireEvent.change(panel.getByRole('slider', { name: '밤의 시각' }), {
+      target: { value: '900' },
+    })
+    await userEvent.click(panel.getByRole('button', { name: '맑다면' }))
+    await userEvent.click(panel.getAllByTitle(/지도 보기$/)[3])
+    await userEvent.keyboard('{Escape}')
+
+    // 도시 찾기를 키보드로
+    const field = canvas.getByRole('combobox', { name: '도시 찾기' })
+    await userEvent.click(field)
+    await userEvent.click(canvas.getByRole('button', { name: '런던' }))
+    await canvas.findByRole('complementary', { name: '런던' })
+    await userEvent.click(field)
+    await userEvent.type(field, '산{ArrowDown}{ArrowDown}{ArrowUp}{Enter}')
+    await canvas.findByRole('complementary')
+    await userEvent.click(field)
+    await userEvent.type(field, '없는곳이름{Escape}{Escape}')
+    await expect(field).toHaveValue('')
+
+    // 온도 단위와 아래 층 줄
+    await userEvent.click(canvas.getByRole('button', { name: '°F' }))
+    await userEvent.click(canvas.getByRole('radio', { name: '비' }))
+    await userEvent.keyboard('{ArrowRight}')
+    await expect(canvas.getByRole('radio', { name: '비' })).not.toBeChecked()
+  },
+}
+
+export const OwnTracks: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: '층 고르기' }))
+    const panel = within(canvas.getByRole('region', { name: '층 고르기' }))
+    await userEvent.click(panel.getByRole('tab', { name: '날씨' }))
+    await fireEvent.change(panel.getByRole('slider'), {
+      target: { value: '40' },
+    })
+    await userEvent.click(panel.getByRole('switch', { name: /^바람의 흐름/ }))
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    const tab = panel.getByRole('tab', { name: '날씨' })
+    tab.focus()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect(panel.getByRole('tab', { name: '지금' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await userEvent.click(panel.getByRole('switch', { name: /^위성 구름/ }))
+    await userEvent.upload(
+      panel.getByLabelText('층 올리기 →'),
+      new File(
+        [
+          '<gpx><trk><trkseg><trkpt lat="35" lon="128"/><trkpt lat="37" lon="131"/><trkpt lat="40" lon="140"/></trkseg></trk></gpx>',
+        ],
+        '뱃길.gpx',
+      ),
+    )
+    // 내 층을 지우면 목록에서도 사라짐
+    await userEvent.click(await panel.findByRole('button', { name: /^뱃길/ }))
+    await waitFor(() =>
+      expect(
+        panel.queryByRole('button', { name: /^뱃길/ }),
+      ).not.toBeInTheDocument(),
+    )
   },
 }

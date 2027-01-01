@@ -313,6 +313,7 @@ export function LayerPanel({
         aria-label={t(sheet.tall ? 'sheet.small' : 'sheet.tall')}
         {...sheet.grip}
       />
+      <h2 className="sr-only">{t('layers.open')}</h2>
       <header>
         <ul className={css.chosen}>
           {chosen.map((item) => (

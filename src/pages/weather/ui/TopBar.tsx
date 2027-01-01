@@ -290,13 +290,11 @@ export function TopBar({
   search,
   onPhoto,
   onSay,
-  onLeave,
   places,
 }: {
   search: ReactNode
   onPhoto: () => void
   onSay: (text: string) => void
-  onLeave: () => void
   places: readonly { name: string; go: () => void }[]
 }) {
   const { t } = useT()
@@ -387,18 +385,6 @@ export function TopBar({
                     <b>{t('nav.simulator')}</b>
                     <small>{t('explore.simulatorNote')}</small>
                   </a>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      close()
-                      onLeave()
-                    }}
-                  >
-                    <b>{t('explore.cosmos')}</b>
-                    <small>{t('explore.cosmosNote')}</small>
-                  </button>
                 </li>
               </ul>
               <section className={css.goto}>
