@@ -119,9 +119,14 @@ export const PlaceForecast: Story = {
     const canvas = await ready(canvasElement)
     const panel = await visit(canvas, '부산')
     await panel.findByRole('tab', { name: '예보' }, SLOW)
-    await expect(
-      await panel.findByRole('heading', { name: '평년과 견주면' }, SLOW),
-    ).toBeVisible()
+    // 창이 나타나는 움직임이 끝나야 보이는 것으로 셈
+    await waitFor(
+      () =>
+        expect(
+          panel.getByRole('heading', { name: '평년과 견주면' }),
+        ).toBeVisible(),
+      SLOW,
+    )
     await userEvent.click(panel.getByRole('button', { name: '한 해' }))
     for (const name of ['체감', '강수', '바람', '기압', '습도', '구름'])
       await userEvent.click(panel.getByRole('button', { name }))

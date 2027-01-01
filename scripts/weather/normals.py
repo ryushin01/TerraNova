@@ -66,6 +66,8 @@ if __name__ == "__main__":
     with h5py.File(io.BytesIO(get(SEA))) as file:
         sea = np.roll(file["sst"][0, 0][::-1], 720, axis=1) > -900
     land = ~sea.reshape(360, 2, 720, 2).all(axis=(1, 3))
+    # 바닷가 도시는 칸의 가운데가 물이어도 평년이 있어야 하므로 한 칸 넓힘
+    land = np.any([np.roll(land, (y, x), (0, 1)) for y in (-1, 0, 1) for x in (-1, 0, 1)], axis=0)
     # 우리 칸(0.5도, 북서쪽부터)의 가운데에 가장 가까운 원본 줄·칸
     rows = np.round((90 - np.arange(360) * 0.5 + 90) * 2).astype(int)
     columns = np.round(np.arange(720) * 0.5 / 0.625).astype(int) % 576

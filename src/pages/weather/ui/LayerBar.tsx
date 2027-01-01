@@ -94,7 +94,13 @@ export function LayerBar({
         <button
           type="button"
           className={css.square}
-          aria-label={t(open ? 'layers.close' : 'layers.open')}
+          aria-label={[
+            t(open ? 'layers.close' : 'layers.open'),
+            // 보이는 수(켜 둔 층)도 이름에 들어가야 함
+            more > 0 && more,
+          ]
+            .filter(Boolean)
+            .join(' ')}
           aria-expanded={open}
           onClick={() => onOpen(!open)}
         >

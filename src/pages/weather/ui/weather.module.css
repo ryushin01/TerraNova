@@ -1320,13 +1320,14 @@
 .flatKinds {
   display: flex;
   flex: 1;
+  gap: 0.25rem;
 
   & button {
     flex: 1;
     height: 2.875rem;
     border-radius: 1rem;
     color: #9db2d2;
-    font-weight: 500;
+    font-size: 0.8438rem;
 
     &:hover {
       color: #fff;
@@ -1854,7 +1855,7 @@
     }
 
     & header {
-      padding-top: 1.25rem;
+      padding-top: 1.4375rem;
     }
   }
 
