@@ -5,6 +5,7 @@
 의존성 묶음을 올렸습니다(Dependabot #95·#96을 ryushin01 커밋으로 다시 만듦). 화면과 기능은 그대로입니다.
 
 - 의존성: Steiger 0.11.1, `@feature-sliced/steiger-plugin` 0.10.0, Storybook 11.1.2, `@vitejs/plugin-react` 6.4.0, Stylelint 18.3.0, Vite 8.4.6, TanStack Query 5.109.0·Router 1.172.1·Start 1.170.3, ArkType 3.0.11, three.js·`@types/three` 0.188.0, Zustand 5.1.1
+- 성능 예산: three.js 0.188로 3D 묶음(gzip)이 274.99 kB가 되어 273 kB에서 276 kB(+1.1%)로 올림. 이름 공간 가져오기가 없어 덜어낼 것이 없음
 
 ## 1.15.2 - 2027-01-01
 

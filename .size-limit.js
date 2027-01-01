@@ -32,6 +32,6 @@ export default [
     name: '3D 묶음 (GlobeCanvas)',
     path: `${OUT}/assets/GlobeCanvas-*.js`,
     gzip: true,
-    limit: '273 kB',
+    limit: '276 kB',
   },
 ]
