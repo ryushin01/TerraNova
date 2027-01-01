@@ -37,6 +37,7 @@ export const MESSAGES = {
   'nav.units': ['온도 단위', 'Temperature unit'],
   'nav.sources': ['자료 출처', 'Data sources'],
   'nav.code': ['만든 과정', 'How it’s made'],
+  'nav.leave': ['물러나면 지구를 떠납니다 ✦', 'Scroll out to leave Earth ✦'],
   'photo.saved': ['사진을 저장했습니다', 'Photo saved'],
   'photo.failed': ['사진을 만들지 못했습니다', 'Couldn’t make the photo'],
   'share.copy': ['주소 복사', 'Copy link'],
@@ -58,6 +59,8 @@ export const MESSAGES = {
     '지진·해일·화산을 일으키고 막기',
     'Raise and stop earthquakes, tsunamis, volcanoes',
   ],
+  'explore.cosmos': ['우주 지도', 'Map of the universe'],
+  'explore.cosmosNote': ['별에서 우주의 끝까지', 'From the stars to the edge'],
   'explore.places': ['가 볼 곳', 'Places to look'],
 
   'search.label': ['도시 찾기', 'Find a city'],
@@ -223,9 +226,12 @@ export const MESSAGES = {
   'flat.index': ['24시간 세기, 10이 가장 셈', 'next 24 h, index out of 10'],
   'flat.degrees': ['24시간 기온 변화', 'temperature change, 24 h'],
 
-  'globe.edge': [
-    '여기가 가장 멀리서 본 지구입니다.',
-    'This is as far as you can go from Earth.',
+  'leave.to': ['광속 이동 → 우주 지도', 'WARP → MAP OF THE UNIVERSE'],
+  'leave.back': ['광속 이동 → 지구', 'WARP → EARTH'],
+  'leave.more': ['더 물러나면 지구를 떠납니다', 'Keep going to leave Earth'],
+  'leave.stay': [
+    '지금은 우주 지도에 닿을 수 없어 지구에 머뭅니다.',
+    'The map of the universe can’t be reached right now, so we’re staying on Earth.',
   ],
 
   'place.close': ['닫기', 'Close'],

@@ -74,8 +74,7 @@ interface Callbacks {
   /** 누른 자리(지구 밖이면 없음)와 화면 점 */
   onTap: (place: LatLon | undefined, x: number, y: number) => void
   /** 끝까지 물러남. share는 떠나기까지 남은 만큼(1이면 떠남) */
-  /** 끝까지 물러난 뒤에도 더 물러날 때. 우주로 나가는 화면을 이을 자리 */
-  onEdge: () => void
+  onLeave: (share: number) => void
   onMove: () => void
   /** 길을 보일 만큼 다가감. 처음 한 번만 부름 */
   onNear: () => void
@@ -186,6 +185,7 @@ export class WeatherGlobe {
     lines: ArrayBuffer | undefined,
     state: GlobeState,
     callbacks: Callbacks,
+    arriving = false,
   ) {
     this.root = root
     this.meta = meta
@@ -274,6 +274,8 @@ export class WeatherGlobe {
     this.resize = new ResizeObserver(() => this.fit())
     this.resize.observe(root)
     this.fit()
+    // 우주에서 돌아왔으면 멀리서 다가오며 시작
+    if (arriving) this.distance = FAR * 2.4
     this.set(state)
     this.raf = requestAnimationFrame(this.tick)
   }
@@ -324,6 +326,12 @@ export class WeatherGlobe {
     this.goal = { ...to }
   }
 
+  /** 떠나지 못하면 보기 좋은 거리로 되돌아옴 */
+  comeBack() {
+    this.away = 0
+    this.goal.distance = 4.16
+  }
+
   /** 다가갔을 때만 받는 큰길·철도 */
   addRoads(lines: ArrayBuffer) {
     if (this.disposed) return
@@ -356,9 +364,7 @@ export class WeatherGlobe {
     this.goal.distance = Math.max(NEAR, Math.min(FAR, height + 1))
     if (this.goal.distance > LEAVE && by > 0) this.away += by
     if (by < 0) this.away = 0
-    if (this.away < 1.2) return
-    this.away = 0
-    this.callbacks.onEdge()
+    this.callbacks.onLeave(Math.min(1, this.away / 1.2))
   }
 
   /** 화면 점 → 지구 위의 자리. 지구 밖이면 undefined */

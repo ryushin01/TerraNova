@@ -1536,6 +1536,10 @@
       background: #1a2c4a;
     }
   }
+
+  & button {
+    margin-left: auto;
+  }
 }
 
 /* ── 알림 ── */
@@ -1577,6 +1581,30 @@
   background: #0b1322;
   font-size: 0.8438rem;
   translate: -50%;
+}
+
+.leaving {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 25;
+  display: grid;
+  gap: 0.625rem;
+  justify-items: center;
+  width: 14rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: rgb(6 12 24 / 78%);
+  font-size: 0.8438rem;
+  pointer-events: none;
+  translate: -50% -50%;
+
+  & i {
+    justify-self: start;
+    height: 3px;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #3d9be9, #d5ecff);
+  }
 }
 
 .notice[data-quiet='true'] {

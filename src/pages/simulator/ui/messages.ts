@@ -25,6 +25,8 @@ export const MESSAGES = {
   'page.mobileNav': ['화면 이동', 'Jump to'],
   'page.weather': ['날씨 지구본', 'Weather globe'],
   'page.weatherShort': ['날씨', 'Weather'],
+  'page.cosmos': ['우주 지도', 'Map of the universe'],
+  'page.cosmosShort': ['우주', 'Space'],
   'page.language': ['언어', 'Language'],
   // 지구본
   'globe.left': ['왼쪽으로 돌리기', 'Rotate left'],

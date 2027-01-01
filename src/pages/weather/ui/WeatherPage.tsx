@@ -28,6 +28,8 @@ import {
   useWeather,
 } from '../model/store'
 import { coordinates } from '../model/units'
+import { Warp } from './warp/Warp'
+import { useLeave } from './useLeave'
 import { useClock } from './panel/clock'
 import { useLive } from './useLive'
 import type { LiveItem } from './useLive'
@@ -73,6 +75,7 @@ export function WeatherPage() {
   const [noWebgl, setNoWebgl] = useState(false)
   const [panel, setPanel] = useState(false)
   const [say, setSay] = useState('')
+  const [leaving, setLeaving] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const place = useWeather((s) => s.place)
   const flat = useWeather((s) => s.flat)
@@ -109,6 +112,7 @@ export function WeatherPage() {
     let gone = false
     restoreSettings()
     restoreSaved()
+    const arriving = window.location.search.includes('from=cosmos')
     const shared = fromLink(window.location.search)
     // 공유받은 자리는 도시 이름까지 찾은 뒤에 엶
     sharedPlace.current = shared.place
@@ -153,7 +157,7 @@ export function WeatherPage() {
                 setItem(hit)
                 if (!hit && at) openPlaceRef.current(at)
               },
-              onEdge: () => setSay(edgeRef.current),
+              onLeave: setLeaving,
               onMove: () => {
                 labels.current?.update(
                   useWeather.getState().settings.names &&
@@ -169,6 +173,7 @@ export function WeatherPage() {
                   .then((roads) => globe.current?.addRoads(roads))
                   .catch(() => {}),
             },
+            arriving,
           )
         } catch {
           setNoWebgl(true)
@@ -241,10 +246,6 @@ export function WeatherPage() {
 
   // 지도를 눌렀을 때: 가까운 도시가 있으면 그 이름을 씀
   const openPlaceRef = useRef(openPlace)
-  const edgeRef = useRef('')
-  useEffect(() => {
-    edgeRef.current = t('globe.edge')
-  }, [t])
   useEffect(() => {
     openPlaceRef.current = (at) => {
       const near = places && nearestCity(places.cities, at)
@@ -369,6 +370,16 @@ export function WeatherPage() {
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
     setSay(t('photo.saved'))
   }
+  const stay = useCallback(() => {
+    setLeaving(0)
+    setSay(t('leave.stay'))
+    globe.current?.comeBack()
+  }, [t])
+  const { phase: trip, leave } = useLeave(stay)
+  // 끝까지 굴려 나가면 떠남
+  useEffect(() => {
+    if (leaving >= 1) void leave()
+  }, [leaving, leave])
 
   // 예보를 받은 뒤에도 지구가 그려질 때까지는 기다리는 까닭을 보임
   const waiting =
@@ -427,6 +438,7 @@ export function WeatherPage() {
       <TopBar
         onPhoto={() => void photo()}
         onSay={setSay}
+        onLeave={() => void leave()}
         places={look.map((city) => ({
           name: pick(city.name),
           go: () => visit(city),
@@ -456,6 +468,9 @@ export function WeatherPage() {
             <a href="https://github.com/ryushin01/TerraNova/blob/main/docs/data-sources.md">
               {t('nav.sources')}
             </a>
+            <button type="button" onClick={() => void leave()}>
+              {t('nav.leave')}
+            </button>
           </nav>
         </div>
       )}
@@ -553,6 +568,18 @@ export function WeatherPage() {
       <p role="status" className={say ? css.toast : 'sr-only'}>
         {say}
       </p>
+      {leaving > 0 && leaving < 1 && (
+        <p className={css.leaving} aria-hidden="true">
+          <i style={{ width: `${leaving * 100}%` }} />
+          {t('leave.more')}
+        </p>
+      )}
+      {trip && (
+        <Warp
+          phase={trip}
+          label={t(trip === 'leave' ? 'leave.to' : 'leave.back')}
+        />
+      )}
     </main>
   )
 }

@@ -272,7 +272,7 @@ export const Gestures: Story = {
     await pinch(globe, 100, 160)
     // 끝까지 물러나면 알림
     for (let i = 0; i < 12; i++) await fireEvent.wheel(globe, { deltaY: 400 })
-    await canvas.findByText('여기가 가장 멀리서 본 지구입니다.')
+    await canvas.findByText('지금은 우주 지도에 닿을 수 없어 지구에 머뭅니다.')
     for (let i = 0; i < 6; i++) await fireEvent.wheel(globe, { deltaY: -300 })
     // 끌지 않고 누르면 그 자리의 창
     await waitFor(async () => {

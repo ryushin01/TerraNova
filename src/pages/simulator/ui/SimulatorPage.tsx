@@ -9,6 +9,7 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocale, useLocaleSync } from '@/shared/i18n'
 import { cn, finishEarlyInput, useDocumentTitle } from '@/shared/lib'
+import { COSMOS_PATH } from '@/shared/config'
 import { PageTransition } from '@/shared/ui'
 import { useT } from './i18n'
 import { floodCurveQuery } from '../api/loadFloodCurve'
@@ -60,7 +61,7 @@ function LanguageSwitch() {
           aria-pressed={locale === value}
           onClick={() => setLocale(value)}
           className={cn(
-            'min-h-9 rounded-xs border px-2.5 font-display text-xs font-semibold tracking-[0.04em]',
+            'min-h-9 max-sm:min-h-7 rounded-xs border px-2.5 font-display text-xs font-semibold tracking-[0.04em]',
             locale === value
               ? 'border-accent bg-accent/15 text-ice'
               : 'border-line-strong text-muted hover:text-ice',
@@ -155,11 +156,20 @@ export function SimulatorPage() {
             <a
               href={`${import.meta.env.BASE_URL}weather`}
               aria-label={t('page.weather')}
-              className="inline-flex min-h-9 items-center rounded-xs border border-line-strong px-2.5 text-xs font-semibold text-muted hover:text-ice"
+              className="inline-flex min-h-9 max-sm:min-h-7 items-center rounded-xs border border-line-strong px-2.5 text-xs font-semibold text-muted hover:text-ice"
             >
               {/* 휴대폰 머리말은 자리가 좁아 짧은 이름만 보임(한 줄이 넘치면 지구가 아래로 밀림) */}
               <span className="sm:hidden">{t('page.weatherShort')}</span>
               <span className="max-sm:hidden">{t('page.weather')}</span>
+            </a>
+            {/* 형제 프로젝트 Original Universe의 우주 지도(같은 GitHub Pages 아래). 도착하면 지구 가까이에서 시작함 */}
+            <a
+              href={COSMOS_PATH}
+              aria-label={t('page.cosmos')}
+              className="inline-flex min-h-9 max-sm:min-h-7 items-center rounded-xs border border-line-strong px-2.5 text-xs font-semibold text-muted hover:text-ice"
+            >
+              <span className="sm:hidden">{t('page.cosmosShort')}</span>
+              <span className="max-sm:hidden">{t('page.cosmos')}</span>
             </a>
             <LanguageSwitch />
           </div>

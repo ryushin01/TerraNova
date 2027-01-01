@@ -224,3 +224,29 @@ test('시뮬레이터에서 날씨 지구본으로, 다시 시뮬레이터로 �
   await page.getByRole('link', { name: '재해 시뮬레이터' }).first().click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/TerraNova/)
 })
+
+test('우주 지도로 떠나고, 닿지 않으면 머물며, 우주에서 돌아오면 주소를 정리한다', async ({
+  page,
+}) => {
+  const COSMOS = '**/Original_Universe/cosmos/**'
+  let reachable = false
+  await page.route(COSMOS, (route) =>
+    route.fulfill({
+      status: reachable ? 200 : 404,
+      contentType: 'text/html',
+      body: '<title>우주 지도</title>',
+    }),
+  )
+  await open(page, '?from=cosmos')
+  expect(new URL(page.url()).search).not.toContain('from')
+
+  const leave = page.getByRole('button', { name: /지구를 떠납니다/ })
+  await leave.click()
+  await expect(
+    page.getByText('지금은 우주 지도에 닿을 수 없어 지구에 머뭅니다.'),
+  ).toBeVisible()
+
+  reachable = true
+  await leave.click()
+  await page.waitForURL(/\/Original_Universe\/cosmos\/\?from=earth$/)
+})
