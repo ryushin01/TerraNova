@@ -194,7 +194,7 @@ Lighthouse 13.6(Lighthouse CI와 같은 gzip 압축 정적 서버, 소프트웨�
 
 ## 1.8.2 — 예산과 LCP 경고
 
-- 코드 묶음 예산(`pnpm size`, size-limit, gzip): 첫 화면 JS(사전 렌더링한 `index.html`이 바로 받는 entry + modulepreload) 210.2 kB → 상한 211 kB, 3D 묶음 `GlobeCanvas` 272.4 kB → 상한 273 kB. size-limit의 gzip은 `gzip -9`보다 약 1 kB 크게 잽니다(209.2 kB·271.0 kB).
+- 코드 묶음 예산(`pnpm size`, size-limit, gzip): 첫 화면 JS(사전 렌더링한 `index.html`이 바로 받는 entry + modulepreload) 210.2 kB → 상한 211 kB, 3D 묶음 `GlobeCanvas` 272.4 kB → 상한 276 kB. size-limit의 gzip은 `gzip -9`보다 약 1 kB 크게 잽니다(209.2 kB·271.0 kB).
 - Lighthouse 기준(`lighthouserc.cjs`)은 바꾸지 않았습니다.
 - **LCP 경고(CI 모바일 시뮬레이션 4.3~4.8초)의 원인:** CI에서 관측한 LCP는 0.5~0.7초이고 첫 그리기(FCP)와 같습니다(LCP 요소는 정지 이미지 `earth-800`). Lighthouse의 시뮬레이션(Lantern)은 LCP 전에 요청된 스크립트의 실행을 4배 CPU 감속으로 다시 계산하는데, 첫 화면 JS(`index-*.js` 약 400KB, 실행 약 0.86초 → 시뮬레이션 약 4초)가 끝나는 시점이 시뮬레이션 LCP와 거의 같았습니다.
 - 정지 이미지 우선 구조 안에서 시도한 것(같은 CI 기계에서 변경 전후를 번갈아 5번씩, 중앙값):
