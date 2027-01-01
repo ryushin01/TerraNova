@@ -1822,6 +1822,10 @@
     }
   }
 
+  .notice[data-quiet='true'] {
+    bottom: 15.5rem;
+  }
+
   .flatSay {
     inset: auto 8px calc(max(8px, env(safe-area-inset-bottom)) + 15.1875rem);
     width: auto;

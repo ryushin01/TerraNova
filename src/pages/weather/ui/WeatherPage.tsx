@@ -381,6 +381,9 @@ export function WeatherPage() {
     if (leaving >= 1) void leave()
   }, [leaving, leave])
 
+  // 예보를 받은 뒤에도 지구가 그려질 때까지는 기다리는 까닭을 보임
+  const waiting =
+    !noWebgl && (phase === 'loading' || (phase === 'ready' && !drawn && !flat))
   return (
     <main
       ref={page}
@@ -499,16 +502,16 @@ export function WeatherPage() {
           <Icon name="layers" />
         </button>
       )}
-      {(phase !== 'ready' || noWebgl) && (
+      {(waiting || phase !== 'ready' || noWebgl) && (
         <div
           className={css.notice}
-          data-quiet={phase === 'loading'}
-          role={phase === 'loading' ? 'status' : 'alert'}
+          data-quiet={waiting}
+          role={waiting ? 'status' : 'alert'}
           data-ui
         >
           <p>
             {t(
-              phase === 'loading'
+              waiting
                 ? 'page.loading'
                 : phase === 'failed'
                   ? 'page.failed'
