@@ -14,7 +14,7 @@ import {
 } from 'storybook/test'
 import { queryClient } from '@/shared/api'
 import { useLocale } from '@/shared/i18n'
-import { set } from '../model/store'
+import { changeSettings, set } from '../model/store'
 import { WeatherPage } from './WeatherPage'
 
 const meta = {
@@ -491,5 +491,58 @@ export const OwnTracks: Story = {
         panel.queryByRole('button', { name: /^뱃길/ }),
       ).not.toBeInTheDocument(),
     )
+  },
+}
+
+export const EnglishImperial: Story = {
+  play: async ({ canvasElement }) => {
+    useLocale.setState({ locale: 'en' })
+    const canvas = within(canvasElement)
+    await canvas.findByRole('slider', { name: 'Forecast time' }, SLOW)
+    await userEvent.click(canvas.getByRole('button', { name: '°F' }))
+    const field = canvas.getByRole('combobox', { name: 'Find a city' })
+    // 표본에 든 곳 가운데 더운 곳과 추운 곳
+    for (const city of ['Sydney', 'Reykjav', 'Cape Town']) {
+      await userEvent.click(field)
+      await userEvent.type(field, `${city}{Enter}`)
+      const panel = within(
+        await canvas.findByRole(
+          'complementary',
+          { name: new RegExp(`^${city}`) },
+          SLOW,
+        ),
+      )
+      await panel.findByRole('tab', { name: 'Forecast' }, SLOW)
+      await userEvent.click(
+        panel.getByRole('button', { name: /^Hear the forecast/ }),
+      )
+      for (const tab of ['Sea', 'Models', 'Air', 'Forecast']) {
+        const button = panel.queryByRole('tab', { name: tab })
+        if (button) await userEvent.click(button)
+      }
+      for (const name of ['Precipitation', 'Wind', 'Feels like']) {
+        const graph = panel.queryByRole('button', { name })
+        if (graph) await userEvent.click(graph)
+      }
+      await userEvent.keyboard('{Escape}')
+    }
+    // 위에 겹치기와 눈에 보이는 위성, 구름 덮기, 낮과 밤의 모양
+    set({
+      overlay: 'rain',
+      live: ['quakes', 'satellites', 'fires', 'aurora', 'cyclones', 'clouds'],
+    })
+    changeSettings({ cover: true, flowAll: true, lights: true, shade: 'real' })
+    await new Promise((done) => setTimeout(done, 1500))
+    for (const [style, layer] of [
+      ['natural', 'wind'],
+      ['dark', 'none'],
+      ['dots', 'pressure'],
+    ] as const) {
+      changeSettings({ style, borders: style !== 'dark', units: 'uk' })
+      set({ layer })
+      await new Promise((done) => setTimeout(done, 400))
+    }
+    await expect(canvas.getByRole('radio', { name: 'Pressure' })).toBeChecked()
+    await expect(canvas.queryByRole('alert')).not.toBeInTheDocument()
   },
 }

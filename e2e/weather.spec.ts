@@ -111,9 +111,9 @@ test('휴대폰: 자리 창은 손잡이를 끌거나 눌러 높이를 바꾸고
   const panel = page.getByRole('complementary', { name: '부산' })
   await expect(panel.getByRole('tab', { name: '예보' })).toBeVisible(SLOW)
   const height = async () => (await panel.boundingBox())?.height ?? 0
-  const before = await height()
   await panel.getByRole('button', { name: '창 크게' }).click()
-  await expect.poll(height).toBeGreaterThan(before + 200)
+  // 다 커진 뒤(화면의 90%)에 손잡이를 잡음. 움직이는 동안 재면 자리가 어긋남
+  await expect.poll(height).toBeGreaterThan(844 * 0.89)
   const grip = await panel
     .getByRole('button', { name: '창 작게' })
     .boundingBox()
