@@ -38,7 +38,9 @@
 
   position: fixed;
   inset: 0;
-  overflow: hidden;
+
+  /* hidden은 초점이 옮겨 갈 때 브라우저가 속을 밀 수 있어, 아예 밀리지 않는 clip으로 */
+  overflow: clip;
   background: #02040a;
   color: var(--text);
   font-family: Geist, Paperlogy, sans-serif;
