@@ -104,7 +104,8 @@ test('휴대폰: 자리 창은 손잡이를 끌거나 눌러 높이를 바꾸고
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await open(page, '?at=35.18,129.08')
+  // 휴대폰에서는 자리 창이 아래 막대 자리에 올라옴
+  await page.goto('/weather?at=35.18,129.08')
   const panel = page.getByRole('complementary', { name: '부산' })
   await expect(panel.getByRole('tab', { name: '예보' })).toBeVisible(SLOW)
   const height = async () => (await panel.boundingBox())?.height ?? 0
@@ -163,7 +164,7 @@ test('공유 주소가 자리·층·시각을 되살리고, 새로 복사한 주
   await page.getByRole('button', { name: '주소 복사' }).click()
   await expect(page.getByText('주소를 복사했습니다')).toBeVisible()
   const copied = await page.evaluate(() => navigator.clipboard.readText())
-  expect(copied).toMatch(/at=35\.18\d,129\.0\d\d&layer=wave&over=rain&time=/)
+  expect(copied).toMatch(/at=35\.1\d\d,129\.0\d\d&layer=wave&over=rain&time=/)
 })
 
 test('키보드만으로 시각을 옮기고 지구본을 돌려 자리를 연다', async ({

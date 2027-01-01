@@ -165,6 +165,7 @@ export class WeatherGlobe {
   private photoUrl?: string
   private state: GlobeState
   private raf = 0
+  private readonly born = performance.now()
   private last = 0
   private touched = performance.now()
   private flowKey = ''
@@ -336,6 +337,16 @@ export class WeatherGlobe {
     if (this.disposed) return
     this.roads = this.coast(lines)
     this.scene.add(this.roads)
+  }
+
+  /** 땅과 고른 층의 첫 그림까지 입혀져 보여 줄 만한지. 그림이 끊겨도 4초 뒤에는 보임 */
+  get ready() {
+    const { uniforms } = this.earth.material
+    return (
+      performance.now() - this.born > 4000 ||
+      (uniforms.uLand.value !== this.empty &&
+        (uniforms.uOn.value === 1 || !layerById(this.state.layer).source))
+    )
   }
 
   turn(lat: number, lon: number) {

@@ -1,7 +1,6 @@
 // 찾기 칸: 도시를 한국어·영어·앞 글자로 찾습니다(APG 콤보박스).
 
 import { useId, useState } from 'react'
-import { useMediaQuery } from '@/shared/lib'
 import type { City } from '../model/places'
 import { useWeather } from '../model/store'
 import type { Place } from '../model/store'
@@ -28,7 +27,6 @@ export function SearchBox({
 }) {
   const { t, pick } = useT()
   const saved = useWeather((s) => s.saved)
-  const narrow = useMediaQuery('(width <= 480px)')
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -71,9 +69,6 @@ export function SearchBox({
           aria-controls={`${id}-list`}
           aria-activedescendant={results.length ? `${id}-${active}` : undefined}
           aria-autocomplete="list"
-          placeholder={t(
-            narrow && !open ? 'search.short' : 'search.placeholder',
-          )}
           value={query}
           onFocus={() => setOpen(true)}
           onChange={(event) => {
@@ -96,6 +91,14 @@ export function SearchBox({
             }
           }}
         />
+        {!query && (
+          <>
+            <span aria-hidden="true">{t('search.placeholder')}</span>
+            <span data-short aria-hidden="true">
+              {t('search.short')}
+            </span>
+          </>
+        )}
         <button
           type="button"
           aria-label={t('search.locate')}

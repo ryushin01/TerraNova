@@ -119,10 +119,7 @@ export const MESSAGES = {
   'time.play': ['예보 재생', 'Play forecast'],
   'time.pause': ['멈춤', 'Pause'],
   'time.now': ['지금', 'Now'],
-  'time.speed': [
-    '재생 빠르기 {n}배. 누르면 바뀜',
-    'Forecast speed, {n} times. Change it',
-  ],
+  'time.speed': ['{n}×, 재생 빠르기 바꾸기', '{n}×, change the forecast speed'],
   'time.slider': ['예보 시각', 'Forecast time'],
   'time.step': ['예보 {n}시간 뒤', '+{n} h'],
   'time.exact': ['모델이 계산한 시각', 'model step'],

@@ -122,7 +122,7 @@ function Days({
             <li key={day.key}>
               <button
                 type="button"
-                aria-label={`${name}, ${pick(day.condition.name)}, ${degrees(day.low, units)}–${degrees(day.high, units)}. ${t('day.go', { d: name })}`}
+                title={t('day.go', { d: name })}
                 onClick={() => set({ time: day.noon, playing: false })}
               >
                 <span>{name}</span>

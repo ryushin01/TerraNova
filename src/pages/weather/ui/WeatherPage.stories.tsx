@@ -180,7 +180,7 @@ export const TimeAndMenus: Story = {
     await userEvent.keyboard('{ArrowRight}{PageUp}')
     await expect(slider).toHaveAttribute('aria-valuenow', '27')
     await userEvent.click(canvas.getByRole('button', { name: '예보 재생' }))
-    await userEvent.click(canvas.getByRole('button', { name: /^재생 빠르기/ }))
+    await userEvent.click(canvas.getByRole('button', { name: /재생 빠르기/ }))
     await waitFor(
       () => expect(slider).not.toHaveAttribute('aria-valuenow', '27'),
       SLOW,

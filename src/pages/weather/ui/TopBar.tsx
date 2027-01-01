@@ -303,7 +303,11 @@ export function TopBar({
   const units = useWeather((s) => s.settings.units)
   return (
     <header className={css.top} data-ui>
-      <a href={import.meta.env.BASE_URL} className={css.brand}>
+      <a
+        href={import.meta.env.BASE_URL}
+        className={css.brand}
+        aria-label="TerraNova"
+      >
         <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
           <circle
             cx="18"

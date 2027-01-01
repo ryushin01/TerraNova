@@ -165,7 +165,7 @@ export function WeatherPage() {
                 )
                 movePin()
                 moveLive()
-                setDrawn(true)
+                setDrawn(globe.current?.ready ?? false)
                 setCloud(globe.current?.live.shown)
               },
               onNear: () =>
@@ -403,7 +403,12 @@ export function WeatherPage() {
           <i className={css.shade} data-gone={drawn} aria-hidden="true" />
         )}
         <canvas ref={canvas} data-drawn={drawn} aria-hidden="true" />
-        <div ref={labelLayer} className={css.labels} aria-hidden="true" />
+        <div
+          ref={labelLayer}
+          className={css.labels}
+          data-drawn={drawn}
+          aria-hidden="true"
+        />
         <div ref={liveLayer} className={css.liveTags} aria-hidden="true" />
         <div ref={pin} className={css.pin} aria-hidden="true">
           {place && (
