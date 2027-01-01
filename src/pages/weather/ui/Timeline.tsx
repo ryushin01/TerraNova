@@ -1,0 +1,186 @@
+// 아래쪽 시간 막대: 열흘 예보를 재생하고, 끌거나 키보드로 시각을 고릅니다.
+
+import { useEffect, useMemo, useRef } from 'react'
+import { numberLocale } from '@/shared/i18n'
+import { between, endOf, hoursAt, startOf } from '../model/data'
+import type { Meta } from '../model/data'
+import { SPEEDS, set, useWeather } from '../model/store'
+import { useT } from './i18n'
+import { Icon } from './icons'
+import css from './weather.module.css'
+
+const HOUR = 3_600_000
+/** 1배일 때 1초에 지나가는 예보 시간 */
+const PACE = 3
+
+const clamp = (value: number, low: number, high: number) =>
+  Math.min(high, Math.max(low, value))
+
+export function Timeline({ meta }: { meta: Meta }) {
+  const { t, locale } = useT()
+  const time = useWeather((s) => s.time)
+  const playing = useWeather((s) => s.playing)
+  const speed = useWeather((s) => s.speed)
+  const line = useRef<HTMLDivElement>(null)
+  const start = startOf(meta)
+  const end = endOf(meta)
+  const language = numberLocale(locale)
+
+  useEffect(() => {
+    if (!playing) return
+    let last = performance.now()
+    let frame = requestAnimationFrame(function run(now) {
+      frame = requestAnimationFrame(run)
+      const passed = Math.min(0.1, (now - last) / 1000) * speed * PACE * HOUR
+      last = now
+      const next = useWeather.getState().time + passed
+      // 끝까지 가면 처음으로 돌아가 이어 재생
+      set({ time: next > end ? start : next })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [playing, speed, start, end])
+
+  // 하루의 시작(보는 사람의 시간대)마다 굵은 줄과 요일
+  const days = useMemo(() => {
+    const list: number[] = []
+    const day = new Date(start)
+    day.setHours(0, 0, 0, 0)
+    for (; day.getTime() <= end; day.setDate(day.getDate() + 1))
+      list.push(day.getTime())
+    return list
+  }, [start, end])
+  const share = (at: number) => clamp((at - start) / (end - start), 0, 1)
+  const label = new Date(time).toLocaleString(language, {
+    weekday: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+  const zone = new Intl.DateTimeFormat(language, {
+    timeZoneName: 'shortOffset',
+  })
+    .formatToParts(new Date(time))
+    .find((part) => part.type === 'timeZoneName')?.value
+  const hours = hoursAt(meta, time)
+  const { share: mixed } = between(meta.steps, hours)
+  const run = new Date(start).toLocaleString(language, {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+  })
+  const now = Date.now()
+
+  const move = (clientX: number) => {
+    const box = line.current?.getBoundingClientRect()
+    if (!box) return
+    const at = clamp((clientX - box.left) / box.width, 0, 1)
+    set({ time: start + at * (end - start), playing: false })
+  }
+  return (
+    <section className={css.time} aria-label={t('time.slider')} data-ui>
+      <button
+        type="button"
+        className={css.play}
+        aria-label={t(playing ? 'time.pause' : 'time.play')}
+        onClick={() => set({ playing: !playing })}
+      >
+        <Icon name={playing ? 'pause' : 'play'} size={18} />
+      </button>
+      <p className={css.when}>
+        <b>
+          {label} <span>{zone}</span>
+        </b>
+        <small>
+          ECMWF IFS · {t('time.step', { n: Math.round(hours) })} ·{' '}
+          {t(mixed === 0 || mixed === 1 ? 'time.exact' : 'time.blend')} ·{' '}
+          {t('time.run', { d: `${run} UTC` })}
+        </small>
+      </p>
+      <div className={css.pace}>
+        <button
+          type="button"
+          onClick={() =>
+            set({ time: clamp(Date.now(), start, end), playing: false })
+          }
+        >
+          {t('time.now')}
+        </button>
+        <button
+          type="button"
+          aria-label={t('time.speed', { n: speed })}
+          onClick={() =>
+            set({ speed: SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] })
+          }
+        >
+          {speed}×
+        </button>
+      </div>
+      <div
+        ref={line}
+        role="slider"
+        tabIndex={0}
+        className={css.line}
+        aria-label={t('time.slider')}
+        aria-valuemin={0}
+        aria-valuemax={Math.round((end - start) / HOUR)}
+        aria-valuenow={Math.round(hours)}
+        aria-valuetext={label}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId)
+          move(event.clientX)
+        }}
+        onPointerMove={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId))
+            move(event.clientX)
+        }}
+        onKeyDown={(event) => {
+          const step = {
+            ArrowRight: 3,
+            ArrowUp: 3,
+            ArrowLeft: -3,
+            ArrowDown: -3,
+            PageUp: 24,
+            PageDown: -24,
+          }[event.key]
+          const next =
+            event.key === 'Home'
+              ? start
+              : event.key === 'End'
+                ? end
+                : step === undefined
+                  ? undefined
+                  : time + step * HOUR
+          if (next === undefined) return
+          event.preventDefault()
+          set({ time: clamp(next, start, end), playing: false })
+        }}
+      >
+        {meta.steps.map((step) => (
+          <i
+            key={step}
+            style={{ left: `${share(start + step * HOUR) * 100}%` }}
+          />
+        ))}
+        {days.map((day) => (
+          <span
+            key={day}
+            data-first={day < start}
+            style={{ left: `${share(day) * 100}%` }}
+          >
+            {new Date(day).toLocaleDateString(language, {
+              weekday: 'short',
+              day: 'numeric',
+            })}
+          </span>
+        ))}
+        {now > start && now < end && (
+          <em style={{ left: `${share(now) * 100}%` }} />
+        )}
+        <b style={{ left: `${share(time) * 100}%` }} />
+      </div>
+    </section>
+  )
+}

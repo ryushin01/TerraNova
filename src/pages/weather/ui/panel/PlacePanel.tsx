@@ -1,0 +1,237 @@
+// 누르거나 찾은 자리의 날씨 창: 머리, 지금 날씨, 관측, 네 가지 탭.
+
+import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import type { Source } from '../../api/load'
+import { modelsQuery, pointQuery, stationsQuery } from '../../api/queries'
+import {
+  conditionAt,
+  daily,
+  dayKey,
+  feelsLike,
+  sampleAt,
+} from '../../model/forecast'
+import { comparisonAt, nearestStation } from '../../model/live'
+import type { Place } from '../../model/store'
+import { set, useWeather } from '../../model/store'
+import { compass, degrees, withUnit } from '../../model/units'
+import { useT } from '../i18n'
+import { Icon } from '../icons'
+import { AirTab } from './AirTab'
+import { ForecastTab } from './ForecastTab'
+import { ModelsTab } from './ModelsTab'
+import { SeaTab } from './SeaTab'
+import { Speak } from './Speak'
+import { useClock } from './clock'
+import css from './panel.module.css'
+
+const TABS = ['forecast', 'sea', 'models', 'air'] as const
+type TabId = (typeof TABS)[number]
+
+/** 위도·경도를 사람이 읽는 말로 */
+const coordinates = ({ lat, lon }: { lat: number; lon: number }) => {
+  const east = ((((lon + 180) % 360) + 360) % 360) - 180
+  return `${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'} ${Math.abs(east).toFixed(2)}°${east < 0 ? 'W' : 'E'}`
+}
+
+export function PlacePanel({
+  source,
+  place,
+  countryName,
+  saved,
+  onSave,
+}: {
+  source: Source
+  place: Place
+  countryName: (code: string) => string
+  saved: boolean
+  onSave: () => void
+}) {
+  const { t, pick, locale } = useT()
+  const units = useWeather((s) => s.settings.units)
+  const time = useWeather((s) => s.time)
+  const [tab, setTab] = useState<TabId>('forecast')
+  const tabs = useRef<HTMLDivElement>(null)
+  const {
+    data: point,
+    isError,
+    isPending,
+  } = useQuery(pointQuery(source, place))
+  const { data: stations } = useQuery(stationsQuery(source))
+  const { data: models } = useQuery(modelsQuery(source))
+  const clock = useClock(place.zone)
+  const near = stations && nearestStation(stations, place)
+  const comparison = models ? comparisonAt(models, place) : undefined
+  // 바다 자료가 있는 자리에서만 바다 탭을 보임
+  const sea = Boolean(point?.series.wave?.value.some(Number.isFinite))
+  const shownTabs = TABS.filter((id) => id !== 'sea' || sea)
+  const current = shownTabs.includes(tab) ? tab : 'forecast'
+
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') set({ place: undefined })
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [])
+
+  const named = place.name && (place.away ?? 0) < 12
+  const title =
+    place.name && (place.away ?? 0) < 60 ? pick(place.name) : coordinates(place)
+  const where = [
+    place.name &&
+      !named &&
+      t('place.near', {
+        name: pick(place.name),
+        n: Math.round(place.away ?? 0),
+      }),
+    place.country && countryName(place.country),
+    place.zone,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const now = point && sampleAt(point, time)
+  const days = point ? daily(point, time, place.zone) : []
+  const today =
+    days.find((day) => day.key === dayKey(time, place.zone)) ?? days[0]
+  const feels = now && feelsLike(now.t, now.dew, now.wind)
+  return (
+    <aside className={css.panel} aria-label={title} data-ui>
+      <span className={css.grip} aria-hidden="true" />
+      <header>
+        <div>
+          <h2>{title}</h2>
+          <p>{where}</p>
+        </div>
+        <button
+          type="button"
+          aria-pressed={saved}
+          aria-label={t(saved ? 'place.saved' : 'place.save')}
+          onClick={onSave}
+        >
+          <Icon name="star" fill={saved} />
+        </button>
+        <button
+          type="button"
+          aria-label={t('place.close')}
+          onClick={() => set({ place: undefined })}
+        >
+          <Icon name="close" />
+        </button>
+      </header>
+      <div className={css.body} tabIndex={0} role="group" aria-label={title}>
+        {isPending && <p role="status">{t('place.loading')}</p>}
+        {isError && <p role="alert">{t('place.failed')}</p>}
+        {point && now && feels && (
+          <>
+            <Speak
+              place={title}
+              now={now}
+              feels={feels.value}
+              sky={conditionAt(point, time).name}
+              days={days}
+              point={point}
+            />
+            <section className={css.now}>
+              <strong>{degrees(now.t, units)}</strong>
+              <div>
+                <p>
+                  {pick(conditionAt(point, time).name)}
+                  <small>
+                    {t('place.feels', { t: degrees(feels.value, units) })}
+                  </small>
+                </p>
+                <p className={css.limits}>
+                  <span>
+                    {t('place.high', { t: degrees(today.high, units) })}
+                  </span>
+                  <span>
+                    {t('place.low', { t: degrees(today.low, units) })}
+                  </span>
+                </p>
+              </div>
+              <small>{t('place.valid', { d: clock.full(time) })}</small>
+            </section>
+            {near && (
+              <p className={css.observed}>
+                <b>{t('place.observed')}</b>
+                <span>{degrees(near.station.t, units)}</span>
+                {near.station.wind !== null && (
+                  <span>
+                    {withUnit(near.station.wind, 'speed', units)}{' '}
+                    {near.station.from !== null &&
+                      compass(near.station.from, locale)}
+                  </span>
+                )}
+                {near.station.pressure !== null && (
+                  <span>{near.station.pressure} hPa</span>
+                )}
+                <small>
+                  {near.station.id} · {near.away.toFixed(1)}km ·{' '}
+                  {clock.full(near.station.time)}
+                </small>
+              </p>
+            )}
+            <div
+              ref={tabs}
+              role="tablist"
+              aria-label={t('place.tabs')}
+              className={css.tabs}
+            >
+              {shownTabs.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`place-tab-${id}`}
+                  aria-controls="place-tabpanel"
+                  aria-selected={id === current}
+                  tabIndex={id === current ? 0 : -1}
+                  onClick={() => setTab(id)}
+                  onKeyDown={(event) => {
+                    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+                    if (!step) return
+                    const at =
+                      (shownTabs.indexOf(current) + step + shownTabs.length) %
+                      shownTabs.length
+                    setTab(shownTabs[at])
+                    tabs.current?.querySelectorAll('button')[at].focus()
+                  }}
+                >
+                  {t(`tab.${id}`)}
+                </button>
+              ))}
+            </div>
+            <div
+              id="place-tabpanel"
+              role="tabpanel"
+              aria-labelledby={`place-tab-${current}`}
+              className={css.cards}
+            >
+              {current === 'forecast' && (
+                <ForecastTab
+                  source={source}
+                  point={point}
+                  place={place}
+                  days={days}
+                  station={near}
+                  comparison={comparison}
+                />
+              )}
+              {current === 'sea' && <SeaTab point={point} zone={place.zone} />}
+              {current === 'models' && (
+                <ModelsTab comparison={comparison} zone={place.zone} />
+              )}
+              {current === 'air' && <AirTab point={point} />}
+            </div>
+            <footer>
+              <p>{source.meta.credit}</p>
+              <p>{t('credit.models')}</p>
+              <p>{t('credit.observed')}</p>
+            </footer>
+          </>
+        )}
+      </div>
+    </aside>
+  )
+}

@@ -1,0 +1,458 @@
+// 날씨 지구본: 화면 전체의 3D 지구 위에 찾기·층·시간 막대·자리의 날씨를 얹습니다.
+// 시뮬레이터와 다른 주소(/weather)라 따로 받습니다.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocale, useLocaleSync } from '@/shared/i18n'
+import { useDocumentTitle } from '@/shared/lib'
+import type { LatLon } from '@/shared/lib'
+import { loadLines, loadPlaces, loadSource } from '../api/load'
+import type { Source } from '../api/load'
+import { endOf, startOf } from '../model/data'
+import { nearestCity, searchCities } from '../model/places'
+import type { City, Places } from '../model/places'
+import {
+  restoreSaved,
+  restoreSettings,
+  set,
+  toggleSaved,
+  useWeather,
+} from '../model/store'
+import { FlatMap } from './FlatMap'
+import { Warp } from './warp/Warp'
+import { useLeave } from './useLeave'
+import { useLive } from './useLive'
+import type { LiveItem } from './useLive'
+import { PlacePanel } from './panel/PlacePanel'
+import { LayerBar, LayerPanel } from './LayerBar'
+import { SearchBox } from './SearchBox'
+import { Timeline } from './Timeline'
+import { TopBar } from './TopBar'
+import { useT } from './i18n'
+import { Icon } from './icons'
+import { Labels } from './globe/Labels'
+import { WeatherGlobe } from './globe/WeatherGlobe'
+import type { GlobeState } from './globe/WeatherGlobe'
+import css from './weather.module.css'
+
+const LOOK = ['제주', '도쿄', '레이캬비크', '카이로', '시드니']
+
+const stateOf = (photo?: string): GlobeState => {
+  const { time, layer, overlay, settings } = useWeather.getState()
+  return { time, layer, overlay, photo, ...settings }
+}
+
+export function WeatherPage() {
+  useLocaleSync()
+  const { t, pick, locale } = useT()
+  useDocumentTitle(t('page.document'))
+  const root = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const labelLayer = useRef<HTMLDivElement>(null)
+  const pin = useRef<HTMLDivElement>(null)
+  const globe = useRef<WeatherGlobe>(undefined)
+  const labels = useRef<Labels>(undefined)
+  const [source, setSource] = useState<Source>()
+  const [places, setPlaces] = useState<Places>()
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [noWebgl, setNoWebgl] = useState(false)
+  const [panel, setPanel] = useState(false)
+  const [say, setSay] = useState('')
+  const [leaving, setLeaving] = useState(0)
+  const [attempt, setAttempt] = useState(0)
+  const place = useWeather((s) => s.place)
+  const flat = useWeather((s) => s.flat)
+  const [coast, setCoast] = useState<ArrayBuffer>()
+  const liveLayer = useRef<HTMLDivElement>(null)
+  const [item, setItem] = useState<LiveItem>()
+  const currentGlobe = useCallback(() => globe.current, [])
+  const live = useLive(source, currentGlobe)
+  // 매 프레임 도는 엔진이 늘 최신 자료를 읽도록
+  const liveRef = useRef(live)
+  useEffect(() => {
+    liveRef.current = live
+  })
+  const saved = useWeather((s) => s.saved)
+
+  const openPlace = useCallback((at: LatLon, city?: City) => {
+    set({
+      place: {
+        lat: at.lat,
+        lon: at.lon,
+        name: city?.name,
+        country: city?.country,
+        zone: city?.zone,
+      },
+    })
+  }, [])
+
+  useEffect(() => {
+    let gone = false
+    restoreSettings()
+    restoreSaved()
+    const arriving = window.location.search.includes('from=cosmos')
+    Promise.all([
+      loadSource(),
+      loadPlaces(),
+      // 해안선이 없어도 지구본은 쓸 수 있음
+      loadLines().catch(() => undefined),
+    ])
+      .then(([found, names, lines]) => {
+        if (gone || !root.current || !canvas.current) return
+        const { meta } = found
+        set({
+          meta,
+          time: Math.min(endOf(meta), Math.max(startOf(meta), Date.now())),
+        })
+        setSource(found)
+        if (names) setPlaces(names)
+        setCoast(lines)
+        setPhase('ready')
+        try {
+          globe.current = new WeatherGlobe(
+            root.current,
+            canvas.current,
+            meta,
+            found.base,
+            lines,
+            stateOf(`${found.base}photo.jpg`),
+            {
+              onTap: (at, x, y) => {
+                const hit = nearestLive(x, y)
+                setItem(hit)
+                if (!hit && at) openPlaceRef.current(at)
+              },
+              onLeave: setLeaving,
+              onMove: () => {
+                labels.current?.update(
+                  useWeather.getState().settings.names &&
+                    !useWeather.getState().flat,
+                )
+                movePin()
+                moveLive()
+              },
+            },
+            arriving,
+          )
+        } catch {
+          setNoWebgl(true)
+          return
+        }
+        if (names && labelLayer.current)
+          labels.current = new Labels(
+            labelLayer.current,
+            names,
+            () => globe.current,
+            () => useLocale.getState().locale,
+          )
+      })
+      .catch(() => {
+        if (!gone) setPhase('failed')
+      })
+    /** 누른 곳에서 16px 안의 지진·태풍·위성 */
+    const nearestLive = (x: number, y: number) => {
+      const { items, satellites } = liveRef.current
+      let best: { one: LiveItem; gap: number } | undefined
+      for (const one of [...items, ...satellites(useWeather.getState().time)]) {
+        const at = globe.current?.screenOf(one, one.radius)
+        if (!at) continue
+        const gap = Math.hypot(at[0] - x, at[1] - y)
+        if (gap < (best?.gap ?? 16)) best = { one, gap }
+      }
+      return best?.one
+    }
+    // 태풍과 우주 정거장의 이름표. 몇 개뿐이라 매번 다시 놓음
+    const moveLive = () => {
+      const layer = liveLayer.current
+      if (!layer || !globe.current) return
+      const { items, satellites } = liveRef.current
+      const tagged = [
+        ...items,
+        ...satellites(useWeather.getState().time),
+      ].filter((one) => one.tag)
+      while (layer.childElementCount > tagged.length) layer.lastChild?.remove()
+      tagged.forEach((one, i) => {
+        const element =
+          layer.children.item(i) ??
+          layer.appendChild(document.createElement('span'))
+        if (!(element instanceof HTMLElement)) return
+        if (element.textContent !== one.tag) element.textContent = one.tag ?? ''
+        element.dataset.kind = one.radius ? 'station' : 'storm'
+        const at = globe.current?.screenOf(one, one.radius)
+        element.style.opacity = at ? '1' : '0'
+        if (at)
+          element.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px)`
+      })
+    }
+    const movePin = () => {
+      const now = useWeather.getState().place
+      if (!pin.current) return
+      const at = now && globe.current?.screenOf(now)
+      pin.current.style.opacity = at ? '1' : '0'
+      if (at)
+        pin.current.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px)`
+    }
+    return () => {
+      gone = true
+      globe.current?.dispose()
+      globe.current = undefined
+      labels.current = undefined
+    }
+  }, [attempt])
+
+  // 지도를 눌렀을 때: 가까운 도시가 있으면 그 이름을 씀
+  const openPlaceRef = useRef(openPlace)
+  useEffect(() => {
+    openPlaceRef.current = (at) => {
+      const near = places && nearestCity(places.cities, at)
+      if (near && near.away < 12) openPlace(near.city, near.city)
+      else
+        set({
+          place: {
+            ...at,
+            name: near && near.away < 400 ? near.city.name : undefined,
+            country: near && near.away < 400 ? near.city.country : undefined,
+            zone: near?.city.zone,
+            away: near?.away,
+          },
+        })
+    }
+  }, [places, openPlace])
+
+  // 상태가 바뀔 때마다 엔진에 알림
+  useEffect(
+    () =>
+      useWeather.subscribe(() =>
+        globe.current?.set(stateOf(source && `${source.base}photo.jpg`)),
+      ),
+    [source],
+  )
+  useEffect(() => labels.current?.clear(), [locale])
+  useEffect(() => {
+    // 좁은 화면에서는 창이 아래에서 올라오므로 옆으로 비키지 않음
+    globe.current?.setShift(place && window.innerWidth > 900 ? 0.15 : 0)
+  }, [place])
+  useEffect(() => {
+    if (!say) return
+    const timer = setTimeout(() => setSay(''), 4000)
+    return () => clearTimeout(timer)
+  }, [say])
+
+  // 지구본의 키보드 조작은 DOM 이벤트로(초점이 지구본에 있을 때만)
+  useEffect(() => {
+    const element = root.current
+    if (!element) return
+    const key = (event: KeyboardEvent) => {
+      if (event.target !== element) return
+      const turn = {
+        ArrowLeft: [0, -8],
+        ArrowRight: [0, 8],
+        ArrowUp: [6, 0],
+        ArrowDown: [-6, 0],
+      }[event.key]
+      const now = globe.current
+      if (!now) return
+      if (turn) now.turn(turn[0], turn[1])
+      else if (event.key === '+' || event.key === '=') now.zoom(-0.3)
+      else if (event.key === '-' || event.key === '_') now.zoom(0.3)
+      else if (event.key === 'Enter')
+        openPlaceRef.current({ lat: now.lat, lon: now.lon })
+      else return
+      event.preventDefault()
+    }
+    element.addEventListener('keydown', key)
+    return () => element.removeEventListener('keydown', key)
+  }, [])
+
+  const pickPlace = useCallback((at: LatLon) => openPlaceRef.current(at), [])
+  const find = useCallback(
+    (query: string) => (places ? searchCities(places.cities, query) : []),
+    [places],
+  )
+  const countryName = useCallback(
+    (code: string) => {
+      const country = places?.countries.find((one) => one.code === code)
+      return country ? pick(country.name) : ''
+    },
+    [places, pick],
+  )
+  const visit = (city: City) => {
+    openPlace(city, city)
+    globe.current?.flyTo(city)
+  }
+  const look = useMemo(
+    () =>
+      places
+        ? LOOK.flatMap((name) => searchCities(places.cities, name, 1))
+        : [],
+    [places],
+  )
+  const locate = () =>
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const at = { lat: coords.latitude, lon: coords.longitude }
+        openPlaceRef.current(at)
+        globe.current?.flyTo(at)
+      },
+      () => setSay(t('search.locateFailed')),
+      { timeout: 10_000, maximumAge: 600_000 },
+    )
+  const photo = async () => {
+    const blob = await globe.current?.photo()
+    if (!blob) return setSay(t('photo.failed'))
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `terranova-weather-${new Date().toISOString().slice(0, 10)}.png`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+    setSay(t('photo.saved'))
+  }
+  const stay = useCallback(() => {
+    setLeaving(0)
+    setSay(t('leave.stay'))
+    globe.current?.comeBack()
+  }, [t])
+  const { phase: trip, leave } = useLeave(stay)
+  // 끝까지 굴려 나가면 떠남
+  useEffect(() => {
+    if (leaving >= 1) void leave()
+  }, [leaving, leave])
+
+  return (
+    <main className={css.page} data-place={Boolean(place)}>
+      <h1 className="sr-only">{t('page.title')}</h1>
+      <div
+        ref={root}
+        className={css.globe}
+        role="group"
+        aria-roledescription={t('page.globeRole')}
+        aria-label={t('page.globe')}
+        tabIndex={0}
+      >
+        <canvas ref={canvas} aria-hidden="true" />
+        <div ref={labelLayer} className={css.labels} aria-hidden="true" />
+        <div ref={liveLayer} className={css.liveTags} aria-hidden="true" />
+        <div ref={pin} className={css.pin} aria-hidden="true" />
+      </div>
+      {flat && source && (
+        <FlatMap
+          source={source}
+          places={places}
+          lines={coast}
+          start={currentGlobe}
+          onPick={pickPlace}
+        />
+      )}
+      <TopBar
+        onPhoto={() => void photo()}
+        onSay={setSay}
+        onLeave={() => void leave()}
+        places={look.map((city) => ({
+          name: pick(city.name),
+          go: () => visit(city),
+        }))}
+        search={
+          <SearchBox
+            find={find}
+            countryName={countryName}
+            onPick={visit}
+            onLocate={locate}
+          />
+        }
+      />
+      {panel && !flat && <LayerPanel onClose={() => setPanel(false)} />}
+      {source && (
+        <div className={css.bottom} data-ui>
+          {!flat && <LayerBar open={panel} onOpen={setPanel} />}
+          <Timeline meta={source.meta} />
+          <nav className={css.foot} aria-label={t('nav.explore')}>
+            <a href={import.meta.env.BASE_URL}>{t('nav.simulator')}</a>
+            <a href="https://github.com/ryushin01/TerraNova/blob/main/docs/data-sources.md">
+              {t('nav.sources')}
+            </a>
+            <button type="button" onClick={() => void leave()}>
+              {t('nav.leave')}
+            </button>
+          </nav>
+        </div>
+      )}
+      {source && place && (
+        <PlacePanel
+          // 자리가 바뀌면 창 안의 재생·펼침을 처음으로
+          key={`${place.lat},${place.lon}`}
+          source={source}
+          place={place}
+          countryName={countryName}
+          saved={saved.some(
+            (one) => one.lat === place.lat && one.lon === place.lon,
+          )}
+          onSave={() => toggleSaved(place)}
+        />
+      )}
+      {(phase !== 'ready' || noWebgl) && (
+        <div
+          className={css.notice}
+          role={phase === 'loading' ? 'status' : 'alert'}
+          data-ui
+        >
+          <p>
+            {t(
+              phase === 'loading'
+                ? 'page.loading'
+                : phase === 'failed'
+                  ? 'page.failed'
+                  : 'page.noWebgl',
+            )}
+          </p>
+          {phase === 'failed' && (
+            <button
+              type="button"
+              onClick={() => {
+                setPhase('loading')
+                setAttempt(attempt + 1)
+              }}
+            >
+              {t('page.retry')}
+            </button>
+          )}
+        </div>
+      )}
+      {item ? (
+        <section className={css.item} aria-label={item.title} data-ui>
+          <div>
+            <h2>{item.title}</h2>
+            <p>{item.note}</p>
+          </div>
+          <button
+            type="button"
+            className={css.bare}
+            aria-label={t('place.close')}
+            onClick={() => setItem(undefined)}
+          >
+            <Icon name="close" size={17} />
+          </button>
+        </section>
+      ) : (
+        (live.calm || live.failed) && (
+          <p role="status" className={css.item}>
+            {t(live.failed ? 'live.failed' : 'live.calm')}
+          </p>
+        )
+      )}
+      <p role="status" className={say ? css.toast : 'sr-only'}>
+        {say}
+      </p>
+      {leaving > 0 && leaving < 1 && (
+        <p className={css.leaving} aria-hidden="true">
+          <i style={{ width: `${leaving * 100}%` }} />
+          {t('leave.more')}
+        </p>
+      )}
+      {trip && (
+        <Warp
+          phase={trip}
+          label={t(trip === 'leave' ? 'leave.to' : 'leave.back')}
+        />
+      )}
+    </main>
+  )
+}

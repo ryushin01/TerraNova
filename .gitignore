@@ -17,3 +17,4 @@ test-results
 .env*
 lhci-report
 .lighthouseci
+public/weather/data/
