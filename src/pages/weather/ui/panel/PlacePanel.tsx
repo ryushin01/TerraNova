@@ -63,7 +63,7 @@ export function PlacePanel({
   const sea = Boolean(point?.series.wave?.value.some(Number.isFinite))
   const shownTabs = TABS.filter((id) => id !== 'sea' || sea)
   const tide = useTide(place, Boolean(point?.sea))
-  const sheet = useSheet(() => set({ place: undefined }))
+  const sheet = useSheet(() => set({ place: undefined }), 47)
   const current = shownTabs.includes(tab) ? tab : 'forecast'
 
   useEffect(() => {
@@ -198,7 +198,14 @@ export function PlacePanel({
                   aria-controls="place-tabpanel"
                   aria-selected={id === current}
                   tabIndex={id === current ? 0 : -1}
-                  onClick={() => setTab(id)}
+                  onClick={() => {
+                    setTab(id)
+                    // 낮은 창(휴대폰)에서는 고른 탭의 내용이 바로 보이게 탭 줄을 위로 붙임
+                    const row = tabs.current
+                    const body = row?.parentElement
+                    if (body && window.innerWidth <= 900)
+                      body.scrollTop = row.offsetTop - body.offsetTop
+                  }}
                   onKeyDown={(event) => {
                     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
                     if (!step) return

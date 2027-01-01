@@ -361,6 +361,16 @@ def work(step, before):
     return {**before, "rain": rain_sum, "snow": snow_sum, "step": step}
 
 
+def ashore(grid, reach=3):
+    """바닷물 자료는 바닷가 칸이 비어 있음. 물에서 뭍 쪽으로 몇 칸(한 칸 0.25도) 이웃의 평균을 채워 바닷가 자리도 읽게 함"""
+    for _ in range(reach):
+        near = np.stack([np.roll(grid, (y, x), (0, 1)) for y in (-1, 0, 1) for x in (-1, 0, 1)])
+        known = np.isfinite(near)
+        mean = np.nansum(near, axis=0) / np.maximum(known.sum(axis=0), 1)
+        grid = np.where(np.isnan(grid) & known.any(axis=0), mean, grid)
+    return grid
+
+
 def sea_surface():
     """바닷물 겉 온도와 평년(1991~2020)과의 차이. 하루치 분석이라 이틀쯤 늦음. 그 날짜를 돌려줌"""
     root = "https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr"
@@ -378,7 +388,7 @@ def sea_surface():
                     # 원본은 남쪽·경도 0도에서 시작하고 칸 가운데의 값이라, 반 칸 밀린 것은 화면에서 티가 나지 않음
                     grid = np.roll(grid[::-1], 720, axis=1)
                     image(layer, 0, np.vstack([grid, grid[-1:]]), low, high)
-                    point(layer, 10, 0, np.vstack([grid, grid[-1:]]))
+                    point(layer, 10, 0, ashore(np.vstack([grid, grid[-1:]])))
             return f"{day:%Y-%m-%d}"
     raise OSError("바닷물 온도 자료가 없음")
 

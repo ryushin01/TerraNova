@@ -132,7 +132,7 @@ void main() {
   gl_FragColor = vec4(color, 1.0);
 }`
 
-/** 대기: 낮 쪽은 푸르고 밤으로 넘어가는 곳은 붉은 테두리 */
+/** 대기: 낮 쪽은 푸르고 밤으로 넘어가는 곳은 붉은 테두리. 그리는 것은 뒷면이지만 밤낮은 눈 쪽 앞면의 자리로 셈함(원본과 대조) */
 export const AIR_FRAGMENT = /* glsl */ `
 precision highp float;
 varying vec3 vNormal;
@@ -141,8 +141,9 @@ uniform vec3 uSun;
 uniform float uEdge;
 void main() {
   vec3 n = normalize(vNormal);
-  float facing = abs(dot(n, normalize(vEye)));
-  float day = smoothstep(-0.25, 0.3, dot(n, uSun));
+  vec3 eye = normalize(vEye);
+  float facing = abs(dot(n, eye));
+  float day = smoothstep(-0.1, 0.3, dot(n - 2.0 * dot(n, eye) * eye, uSun));
   float deep = clamp(facing / uEdge, 0.0, 1.0);
   vec3 outer = mix(vec3(0.15, 0.065, 0.05), vec3(0.25, 0.47, 0.82), day);
   vec3 inner = mix(vec3(0.055, 0.03, 0.03), vec3(0.13, 0.235, 0.39), day);
@@ -170,7 +171,7 @@ void main() {
   gl_FragColor = vec4(vec3(0.94, 0.965, 1.0) * mix(0.62, 1.0, day), strength * 0.88);
 }`
 
-/** 해안선·국경·주 경계·길. 지구 뒤쪽은 버리고, 주 경계와 길은 다가가야 보임 */
+/** 해안선·국경·주 경계·길. 지구 뒤쪽은 버리고, 주 경계와 길은 다가가야 보이며 해안선·국경은 다가갈수록 희고 또렷해짐 */
 export const LINE_VERTEX = /* glsl */ `
 attribute float aKind;
 uniform float uBorders, uNear;
@@ -186,10 +187,15 @@ export const LINE_FRAGMENT = /* glsl */ `
 precision highp float;
 varying float vShow;
 varying float vKind;
+uniform float uClose;
 void main() {
   if (vShow < 0.01) discard;
   vec3 tint = vKind > 4.5 ? vec3(0.78, 0.72, 0.95) : vKind > 3.5 ? vec3(1.0, 0.88, 0.66) : vec3(0.72, 0.84, 1.0);
   float alpha = vKind > 3.5 ? 0.3 : vKind > 2.5 ? 0.2 : vKind > 0.5 && vKind < 1.5 ? 0.34 : 0.62;
+  if (vKind < 2.5) {
+    tint = mix(tint, vec3(1.0), uClose);
+    alpha = mix(alpha, 0.95, uClose);
+  }
   gl_FragColor = vec4(tint, vShow * alpha);
 }`
 

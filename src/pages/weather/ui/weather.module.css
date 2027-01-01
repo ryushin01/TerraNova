@@ -95,13 +95,13 @@
   }
 }
 
-/* 지구를 그리기 전의 원: 3D 지구와 같은 자리, 같은 크기(거리 4.05, 시야각 26도) */
+/* 지구를 그리기 전의 원: 3D 지구와 같은 자리, 같은 크기(거리 4.16, 시야각 26도) */
 .shade {
   position: absolute;
   top: 49%;
   left: 50%;
-  width: 110.4dvh;
-  height: 110.4dvh;
+  width: 107.4dvh;
+  height: 107.4dvh;
   border-radius: 50%;
   background: radial-gradient(
     circle at 38% 42%,
@@ -267,7 +267,7 @@
 
 .item {
   position: absolute;
-  bottom: 262px;
+  bottom: 250px;
   left: 16px;
   z-index: 12;
   display: flex;
@@ -863,7 +863,7 @@
 .bottom {
   position: absolute;
   right: 16px;
-  bottom: 6px;
+  bottom: 0;
   left: 16px;
   z-index: 10;
   display: grid;
@@ -972,7 +972,7 @@
 .key {
   position: relative;
   height: 1.75rem;
-  margin: 0.375rem 0.375rem 0;
+  margin: 0.375rem 0 0;
   font-family: var(--mono);
   font-size: 0.6875rem;
   color: var(--muted);
@@ -1007,7 +1007,7 @@
 .panel {
   position: absolute;
   top: 86px;
-  bottom: 256px;
+  bottom: 244px;
   left: 16px;
   z-index: 20;
   display: flex;
@@ -1195,7 +1195,6 @@
     font-weight: 500;
     line-height: 1.35;
     text-align: left;
-    align-content: start;
 
     &:hover {
       background: rgb(150 190 255 / 12%);
@@ -1224,7 +1223,11 @@
 }
 
 .scenes button {
-  align-self: stretch;
+  /* 글 줄 수가 달라도 견본 띠가 옆 칸과 나란하게 위에서부터 쌓음 */
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
 }
 
 .layers i {
@@ -1293,7 +1296,7 @@
 
 .flatBar {
   position: absolute;
-  bottom: 156px;
+  bottom: 138px;
   left: 16px;
   z-index: 11;
   width: 25rem;
@@ -1374,7 +1377,7 @@
 .time {
   position: relative;
   width: 100%;
-  height: 7.125rem;
+  height: 6.625rem;
 }
 
 .page[data-place='true'] .time {
@@ -1448,7 +1451,7 @@
 .line {
   position: absolute;
   right: 1.875rem;
-  bottom: 0.4375rem;
+  bottom: 0;
   left: 1.875rem;
   height: 3rem;
   touch-action: none;
@@ -1504,14 +1507,14 @@
 .track {
   position: absolute;
   inset: auto 0 0;
-  height: 3.4375rem;
+  height: 3rem;
 }
 
 .foot {
   display: flex;
   gap: 0.375rem;
   width: 100%;
-  padding: 2px 4px 0;
+  padding: 0 4px;
 
   & a,
   & button {
@@ -1647,7 +1650,7 @@
   }
 
   .round[data-wide] {
-    width: 3rem;
+    width: 2.75rem;
     padding: 0;
   }
 
@@ -1696,6 +1699,13 @@
     }
   }
 
+  /* 원본의 좁은 화면 단추는 44×46 */
+  .round {
+    width: 2.75rem;
+    height: 2.875rem;
+    margin-top: 1px;
+  }
+
   .modes {
     padding: 0;
   }
@@ -1716,14 +1726,28 @@
   .bar {
     width: 100%;
     height: auto;
-    padding-bottom: 0.25rem;
+    padding: 0.5rem 0.625rem 0;
     margin: 0;
     border-bottom: 0;
     border-radius: 1.25rem 1.25rem 0 0;
     background: var(--glass);
   }
 
+  .actions {
+    gap: 0.3125rem;
+  }
+
+  .play {
+    top: 1.0625rem;
+    left: 0.625rem;
+  }
+
+  .pace {
+    top: 1.3125rem;
+  }
+
   .time {
+    height: 7.75rem;
     border-top: 0;
     border-radius: 0 0 1.25rem 1.25rem;
     background: var(--glass);
@@ -1731,6 +1755,7 @@
 
   /* 좁은 화면에서는 하루가 눌리지 않게 줄을 넓혀 두고 손잡이가 가운데에 머묾 */
   .track {
+    bottom: 0.5rem;
     overflow: hidden;
     border-radius: 0 0 1.25rem 1.25rem;
     mask-image: linear-gradient(90deg, transparent, #000 12% 88%, transparent);
@@ -1745,7 +1770,7 @@
   }
 
   .when {
-    top: 0.5rem;
+    top: 1.0625rem;
   }
 
   /* 자리 창이나 평면 지도가 아래를 쓸 때 */
@@ -1765,7 +1790,7 @@
   .float {
     position: absolute;
     right: 12px;
-    bottom: calc(54dvh + 12px);
+    bottom: calc(47dvh + 12px);
     z-index: 11;
     display: grid;
     place-items: center;
@@ -1785,7 +1810,7 @@
 
   .flatBar {
     right: 8px;
-    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 7.0625rem);
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 7.75rem);
     left: 8px;
     width: auto;
     border-bottom: 0;
@@ -1798,7 +1823,7 @@
   }
 
   .flatSay {
-    inset: auto 8px calc(max(8px, env(safe-area-inset-bottom)) + 14.5rem);
+    inset: auto 8px calc(max(8px, env(safe-area-inset-bottom)) + 15.1875rem);
     width: auto;
   }
 

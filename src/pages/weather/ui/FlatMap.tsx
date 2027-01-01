@@ -40,7 +40,7 @@ const mix = (from: string, to: string, share: number) =>
 const SHADES = Array.from({ length: 101 }, (_, i) => {
   const at = Math.min(9.999, i / 10)
   const full = mix(RAMP[Math.floor(at)], RAMP[Math.floor(at) + 1], at % 1)
-  const strength = Math.min(0.92, 0.12 + at * 0.13)
+  const strength = Math.min(0.85, 0.1 + at * 0.095)
   return full.replace(')', ` / ${strength.toFixed(2)})`)
 })
 const COLD = ['#2b4fb8', '#3f86dc', '#6fbfe8', '#1b2a44']

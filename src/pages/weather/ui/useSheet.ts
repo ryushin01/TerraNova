@@ -4,17 +4,16 @@
 import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 
-/** 화면 높이에 대한 창의 높이(%) */
-const LOW = 54
+/** 화면 높이에 대한 창의 높이(%). 처음 높이는 창마다 다름(층 54, 자리 47) */
 const TALL = 90
 /** 여기보다 낮게 내려놓으면 닫음 */
 const SHUT = 34
 
-export function useSheet(onClose: () => void) {
+export function useSheet(onClose: () => void, low = 54) {
   const [tall, setTall] = useState(false)
   const [pull, setPull] = useState<number>()
   const press = useRef<{ y: number; moved: boolean }>(undefined)
-  const rest = tall ? TALL : LOW
+  const rest = tall ? TALL : low
   const heightAt = (y: number) =>
     Math.min(
       TALL,
@@ -41,7 +40,7 @@ export function useSheet(onClose: () => void) {
         if (from?.moved) {
           const at = heightAt(event.clientY)
           if (at < SHUT) onClose()
-          else setTall(at > (LOW + TALL) / 2)
+          else setTall(at > (low + TALL) / 2)
         }
         setPull(undefined)
         // 바로 뒤에 오는 누름(click)이 끌기였는지 알 수 있게 조금 늦게 지움

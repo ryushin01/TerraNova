@@ -85,6 +85,8 @@ for (const [name, viewport] of [
     for (const tab of ['예보', '바다', '모델 비교', '공기']) {
       await panel.getByRole('tab', { name: tab }).click()
       expect(await overflow(page), tab).toBeLessThanOrEqual(0)
+      // 탭 줄을 위로 붙일 때 창 안만 밀리고 윗줄은 그대로여야 함
+      expect((await box.boundingBox())?.y, tab).toBeGreaterThan(12)
       await expectAccessible(page, `자리 ${tab}`)
     }
     await page.keyboard.press('Escape')

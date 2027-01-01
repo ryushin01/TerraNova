@@ -133,8 +133,8 @@ export class WeatherGlobe {
   height = 1
   lat = 28
   lon = 127
-  distance = 4.05
-  private goal = { lat: 28, lon: 127, distance: 4.05 }
+  distance = 4.16
+  private goal = { lat: 28, lon: 127, distance: 4.16 }
   private speed = { lat: 0, lon: 0 }
   private journey?: {
     from: { lat: number; lon: number; distance: number }
@@ -329,7 +329,7 @@ export class WeatherGlobe {
   /** 떠나지 못하면 보기 좋은 거리로 되돌아옴 */
   comeBack() {
     this.away = 0
-    this.goal.distance = 4.05
+    this.goal.distance = 4.16
   }
 
   /** 다가갔을 때만 받는 큰길·철도 */
@@ -517,6 +517,7 @@ export class WeatherGlobe {
         fragmentShader: LINE_FRAGMENT,
         uniforms: {
           uBorders: { value: 1 },
+          uClose: { value: 0 },
           uNear: { value: 0 },
         },
         transparent: true,
@@ -689,15 +690,18 @@ export class WeatherGlobe {
     }
     uniforms.uPhotoOn.value = layer.id === 'photo' && this.photoUrl ? 1 : 0
     uniforms.uStyle.value = ['dots', 'natural', 'dark'].indexOf(state.style)
-    uniforms.uDots.value = state.style === 'dots' ? 1 : 0
     uniforms.uShade.value = { real: 1, soft: 0.5, day: 0 }[state.shade]
     uniforms.uLights.value = state.lights ? 1 : 0
     // 지구 겉면까지 0.9배 안으로 들어오면 주 경계와 길이 차츰 나타남
     const near = Math.min(1, Math.max(0, (2.3 - this.distance) / 0.5))
+    const close = Math.min(1, Math.max(0, 3.2 - this.distance))
+    // 다가가면 점무늬는 옅게 해 해안선과 국경이 읽히게 함
+    uniforms.uDots.value = state.style === 'dots' ? 1 - close * 0.7 : 0
     for (const lines of [this.outlines, this.roads]) {
       if (!lines) continue
       lines.material.uniforms.uBorders.value = state.borders ? 1 : 0
       lines.material.uniforms.uNear.value = near
+      lines.material.uniforms.uClose.value = close
     }
     if (this.roads) this.roads.visible = state.roads && near > 0
     else if (near > 0 && state.roads && !this.asked) {
