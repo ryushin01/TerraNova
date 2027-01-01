@@ -1,5 +1,11 @@
 # 변경 기록
 
+## 1.15.3 - 2027-01-01
+
+의존성 묶음을 올렸습니다(Dependabot #95·#96을 ryushin01 커밋으로 다시 만듦). 화면과 기능은 그대로입니다.
+
+- 의존성: Steiger 0.11.1, `@feature-sliced/steiger-plugin` 0.10.0, Storybook 11.1.2, `@vitejs/plugin-react` 6.4.0, Stylelint 18.3.0, Vite 8.4.6, TanStack Query 5.109.0·Router 1.172.1·Start 1.170.3, ArkType 3.0.11, three.js·`@types/three` 0.188.0, Zustand 5.1.1
+
 ## 1.15.2 - 2027-01-01
 
 하위 의존성의 보안 경고를 마저 정리했습니다. 화면과 기능은 그대로입니다.
