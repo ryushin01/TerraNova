@@ -4,7 +4,7 @@ import { type } from 'arktype'
 import { create } from 'zustand'
 import type { LatLon } from '@/shared/lib'
 import { startOf } from './data'
-import type { Meta } from './data'
+import type { Meta, Model } from './data'
 import type { Live } from './layers'
 import type { OwnLayer } from './own'
 import type { UnitSystem } from './units'
@@ -43,6 +43,8 @@ interface WeatherState {
   time: number
   playing: boolean
   speed: (typeof SPEEDS)[number]
+  /** 지도에 입힐 예보 모델 */
+  model: Model
   layer: string
   overlay?: string
   live: readonly Live[]
@@ -76,6 +78,7 @@ export const useWeather = create<WeatherState>()(() => ({
   time: 0,
   playing: false,
   speed: 1,
+  model: 'ecmwf',
   layer: 'temp',
   live: [],
   own: [],

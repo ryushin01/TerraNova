@@ -13,9 +13,11 @@ import {
 import { useLocale, useLocaleSync } from '@/shared/i18n'
 import { useDocumentTitle, usePrefersReducedMotion } from '@/shared/lib'
 import type { LatLon } from '@/shared/lib'
+import { useQuery } from '@tanstack/react-query'
+import { modelFramesQuery } from '../api/queries'
 import { loadLines, loadPlaces, loadSource } from '../api/load'
 import type { Source } from '../api/load'
-import { endOf, startOf } from '../model/data'
+import { MODEL_NAMES, endOf, startOf } from '../model/data'
 import { fromLink } from '../model/link'
 import { nearestCity, searchCities } from '../model/places'
 import type { City, Places } from '../model/places'
@@ -92,6 +94,10 @@ export function WeatherPage() {
     liveRef.current = live
   })
   const saved = useWeather((s) => s.saved)
+  const model = useWeather((s) => s.model)
+  const { data: chosen, isError: noModel } = useQuery(
+    modelFramesQuery(source, model),
+  )
 
   const openPlace = useCallback((at: LatLon, city?: City) => {
     set({
@@ -126,6 +132,7 @@ export function WeatherPage() {
         set({
           meta,
           layer: shared.layer ?? useWeather.getState().layer,
+          model: shared.model ?? 'ecmwf',
           overlay: shared.overlay,
           live: shared.live ?? [],
           flat: shared.flat ?? false,
@@ -241,6 +248,18 @@ export function WeatherPage() {
 
   // 지도를 눌렀을 때: 가까운 도시가 있으면 그 이름을 씀
   const openPlaceRef = useRef(openPlace)
+  // 고른 예보 모델의 그림으로 바꿈. 받지 못하면 알리고 ECMWF로 되돌림
+  useEffect(() => {
+    globe.current?.setModel(model === 'ecmwf' ? undefined : chosen)
+  }, [chosen, model, phase])
+  useEffect(() => {
+    if (!noModel || model === 'ecmwf') return
+    const timer = setTimeout(() => {
+      setSay(t('layers.modelFailed', { name: MODEL_NAMES[model] }))
+      set({ model: 'ecmwf' })
+    })
+    return () => clearTimeout(timer)
+  }, [noModel, model, t])
   const edgeRef = useRef('')
   useEffect(() => {
     edgeRef.current = t('globe.edge')
@@ -450,7 +469,7 @@ export function WeatherPage() {
       {source && (
         <div className={css.bottom} data-ui>
           {!flat && <LayerBar open={panel} onOpen={setPanel} />}
-          <Timeline meta={source.meta} />
+          <Timeline meta={source.meta} chosen={chosen} />
           <nav className={css.foot} aria-label={t('nav.explore')}>
             <a href={import.meta.env.BASE_URL}>{t('nav.simulator')}</a>
             <a href="https://github.com/ryushin01/TerraNova/blob/main/docs/data-sources.md">

@@ -1,5 +1,6 @@
 // 왼쪽 아래의 층 막대(고르기 줄·색 막대)와, 층을 모두 펼친 창.
 
+import { MODELS } from '../model/data'
 import { useEffect, useRef, useState } from 'react'
 import type { Source } from '../api/load'
 import { LAYERS, OVERLAYS, SCENES, layerById, stopsOf } from '../model/layers'
@@ -203,6 +204,7 @@ function LayerList({ group }: { group: Layer['group'] }) {
 function Blend() {
   const { t, pick } = useT()
   const overlay = useWeather((s) => s.overlay)
+  const model = useWeather((s) => s.model)
   const settings = useWeather((s) => s.settings)
   const percent = Math.round(settings.strength * 100)
   return (
@@ -241,6 +243,20 @@ function Blend() {
           </li>
         ))}
       </ul>
+      <h3>{t('layers.model')}</h3>
+      <div role="group" aria-label={t('layers.model')} className={css.models}>
+        {MODELS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={id === model}
+            onClick={() => set({ model: id })}
+          >
+            <i data-model={id} />
+            {id.toUpperCase()}
+          </button>
+        ))}
+      </div>
       <Toggle
         label={t('layers.flow')}
         note={t('layers.flowNote')}

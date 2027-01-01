@@ -28,6 +28,52 @@ const metaSchema = type({
 export type Meta = typeof metaSchema.infer
 export type FrameInfo = typeof frameSchema.infer
 
+/** 지도에서 고를 수 있는 예보 모델. ECMWF가 처음 값이고, 나머지는 고른 때에만 받음 */
+export const MODELS = ['ecmwf', 'gfs', 'icon'] as const
+export type Model = (typeof MODELS)[number]
+export const MODEL_NAMES: Record<Model, string> = {
+  ecmwf: 'ECMWF IFS',
+  gfs: 'NOAA GFS',
+  icon: 'DWD ICON',
+}
+const modelSchema = type({
+  run: 'string.date.iso',
+  layers: { '[string]': frameSchema },
+})
+/** 고른 모델의 층 목록. 시각은 ECMWF와 같은 때에 시작한 계산이라 그대로 맞음 */
+export interface ModelFrames {
+  id: Model
+  base: string
+  layers: Record<string, FrameInfo>
+}
+export function parseModelFrames(value: unknown, run: string) {
+  const found = modelSchema(value)
+  // 계산을 시작한 때가 다르면(한쪽만 새로 받음) 시각이 어긋나므로 쓰지 않음
+  return found instanceof type.errors ||
+    Date.parse(found.run) !== Date.parse(run)
+    ? null
+    : found.layers
+}
+
+/** 그 층을 그 시각에 어느 모델의 그림으로 보일지: 고른 모델에 없거나(ICON의 안개 등) 끝난 뒤면 ECMWF 쪽 */
+export function framesFor(
+  meta: Meta,
+  chosen: ModelFrames | undefined,
+  layer: string,
+  hours: number,
+): { model: Model; info: FrameInfo | undefined } {
+  const info =
+    chosen && Object.hasOwn(chosen.layers, layer)
+      ? chosen.layers[layer]
+      : undefined
+  if (chosen && info && hours <= info.steps[info.steps.length - 1])
+    return { model: chosen.id, info }
+  return {
+    model: 'ecmwf',
+    info: Object.hasOwn(meta.layers, layer) ? meta.layers[layer] : undefined,
+  }
+}
+
 /** 받은 값이 기대한 모양이 아니면 null */
 export function parseMeta(value: unknown): Meta | null {
   const meta = metaSchema(value)

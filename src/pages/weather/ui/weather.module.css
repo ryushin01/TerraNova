@@ -361,6 +361,7 @@
 
 .degrees,
 .choices,
+.models,
 .tabs {
   display: flex;
   gap: 2px;
@@ -415,6 +416,7 @@
 }
 
 .choices button,
+.models button,
 .tabs button {
   height: 2.5rem;
   font-size: 0.8438rem;
@@ -1230,6 +1232,23 @@
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
+}
+
+.models i {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4375rem;
+  border-radius: 50%;
+  background: #7cc4ff;
+
+  &[data-model='gfs'] {
+    background: #ffb86b;
+  }
+
+  &[data-model='icon'] {
+    background: #9df2c4;
+  }
 }
 
 .layers i {
