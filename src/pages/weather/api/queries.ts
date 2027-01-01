@@ -75,12 +75,19 @@ export const normalsQuery = (place: LatLon) => {
   })
 }
 
-/** 조석 상수. gauges는 검조소, model은 검조소가 없는 바닷가를 채우는 세계 모형 */
-export const tidesQuery = (name: 'tides' | 'tides-model') =>
-  queryOptions({
-    queryKey: ['weather', name],
-    queryFn: async ({ signal }) =>
-      parseTides(await http.get(`${ROOT}${name}.json`, { signal }).json()),
+/** 그 둘레의 조석 상수(검조소와 세계 모형). 바닷가가 아닌 칸은 파일이 없어 빈 값 */
+export const tidesQuery = (place: LatLon) => {
+  const { row, column } = pointCell(place)
+  return queryOptions({
+    queryKey: ['weather', 'tides', row, column],
+    queryFn: async ({ signal }) => {
+      const response = await http.get(`${ROOT}tides/${row}-${column}.json`, {
+        signal,
+        throwHttpErrors: false,
+      })
+      return response.ok ? parseTides(await response.json()) : null
+    },
     staleTime: Infinity,
     retry: 1,
   })
+}

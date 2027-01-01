@@ -132,31 +132,24 @@ export interface TideSource {
   away: number
 }
 
-/** 가까운 것: 검조소 25km → 모형 60km → 검조소 60km */
+/** 가까운 것: 검조소 25km → 모형(이름 없는 줄) 60km → 검조소 60km */
 export function tideSourceAt(
-  gauges: TideFile | null | undefined,
-  model: TideFile | null | undefined,
+  file: TideFile | null | undefined,
   place: LatLon,
 ): TideSource | undefined {
-  const nearest = (file: TideFile | null | undefined, most: number) => {
-    let best: { row: TideFile['gauges'][number]; away: number } | undefined
-    for (const row of file?.gauges ?? []) {
-      if (Math.abs(row[1] - place.lat) > 0.6) continue
-      const away = distanceKm(place, { lat: row[1], lon: row[2] })
-      if (away < (best?.away ?? most)) best = { row, away }
-    }
-    return best
+  if (!file) return undefined
+  const best: Record<
+    'gauge' | 'model',
+    { constants: Constants; gauge?: string; away: number } | undefined
+  > = { gauge: undefined, model: undefined }
+  for (const [name, lat, lon, constants] of file.gauges) {
+    if (Math.abs(lat - place.lat) > 0.6) continue
+    const kind = name ? 'gauge' : 'model'
+    const away = distanceKm(place, { lat, lon })
+    if (away < (best[kind]?.away ?? 60))
+      best[kind] = { constants, gauge: name || undefined, away }
   }
-  const gauge = nearest(gauges, 60)
-  const grid = nearest(model, 60)
-  if (gauges && gauge && (gauge.away < 25 || !grid))
-    return {
-      names: gauges.names,
-      constants: gauge.row[3],
-      gauge: gauge.row[0],
-      away: gauge.away,
-    }
-  if (model && grid)
-    return { names: model.names, constants: grid.row[3], away: grid.away }
-  return undefined
+  const { gauge, model } = best
+  const found = gauge && (gauge.away < 25 || !model) ? gauge : model
+  return found && { names: file.names, ...found }
 }

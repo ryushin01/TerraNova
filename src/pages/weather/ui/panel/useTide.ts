@@ -7,19 +7,15 @@ import { tidesQuery } from '../../api/queries'
 import { tideAt, tideSourceAt } from '../../model/tides'
 
 export function useTide(place: LatLon, coast: boolean) {
-  const { data: gauges } = useQuery({ ...tidesQuery('tides'), enabled: coast })
-  const { data: model } = useQuery({
-    ...tidesQuery('tides-model'),
-    enabled: coast,
-  })
+  const { data } = useQuery({ ...tidesQuery(place), enabled: coast })
   return useMemo(() => {
-    const source = coast ? tideSourceAt(gauges, model, place) : undefined
+    const source = coast ? tideSourceAt(data, place) : undefined
     return (
       source && {
         ...source,
         height: (time: number) => tideAt(source.names, source.constants, time),
       }
     )
-  }, [gauges, model, place, coast])
+  }, [data, place, coast])
 }
 export type Tide = NonNullable<ReturnType<typeof useTide>>

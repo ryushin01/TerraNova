@@ -110,7 +110,7 @@ export const Layers: Story = {
     for (const name of ['자연', '어둡게', '실제처럼', '미국'])
       await userEvent.click(panel.getByRole('button', { name }))
     await userEvent.click(panel.getByRole('switch', { name: /^구름 덮기/ }))
-    await userEvent.click(canvas.getByRole('button', { name: '층 닫기' }))
+    await userEvent.click(panel.getByRole('button', { name: '층 닫기' }))
   },
 }
 

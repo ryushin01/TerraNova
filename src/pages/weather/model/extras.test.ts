@@ -179,19 +179,44 @@ describe('물때', () => {
   it('모르는 분조가 섞인 파일은 쓰지 않는다', () => {
     expect(parseTides({ names: ['M2', 'X9'], gauges: [] })).toBeNull()
   })
+  it('보스턴의 만조·간조가 미국 해양대기청의 예측과 3분·10cm 안에서 맞는다', () => {
+    // TICON-4의 보스턴 상수. 예측은 NOAA CO-OPS 8443970, 2027-01-02(UTC), 평균 해수면 기준
+    const boston = [
+      1367, 110, 216, 146, 306, 79, 60, 145, 141, 206, 114, 188, 46, 204, 20,
+      171, 66, 87, 40, 56, 22, 26, 9, 70,
+    ]
+    const all = 'M2 S2 N2 K2 K1 O1 P1 Q1 NU2 2N2 M4 MS4'.split(' ')
+    const turns = tideTurns(
+      (time) => tideAt(all, boston, time),
+      Date.UTC(2027, 0, 2),
+      20,
+    )
+    const official: [string, number][] = [
+      ['05:25', -1.242],
+      ['11:49', 1.333],
+      ['18:13', -1.358],
+    ]
+    expect(turns).toHaveLength(official.length)
+    turns.forEach((turn, i) => {
+      const [at, height] = official[i]
+      const gap = turn.time - Date.parse(`2027-01-02T${at}:00Z`)
+      expect(Math.abs(gap) / 60_000).toBeLessThan(3)
+      expect(Math.abs(turn.height - height)).toBeLessThan(0.1)
+    })
+  })
   it('가까운 검조소, 모형, 먼 검조소의 차례로 고른다', () => {
     const place = { lat: 35, lon: 129 }
-    const file = (name: string, lat: number): TideFile => ({
+    const file = (...rows: [string, number][]): TideFile => ({
       names,
-      gauges: [[name, lat, 129, [1, 0]]],
+      gauges: rows.map(([name, lat]) => [name, lat, 129, [1, 0]]),
     })
-    expect(tideSourceAt(file('곁', 35.1), file('', 35.05), place)?.gauge).toBe(
+    expect(tideSourceAt(file(['곁', 35.1], ['', 35.05]), place)?.gauge).toBe(
       '곁',
     )
-    expect(
-      tideSourceAt(file('멂', 35.45), file('', 35.05), place)?.gauge,
-    ).toBeUndefined()
-    expect(tideSourceAt(file('멂', 35.45), null, place)?.gauge).toBe('멂')
-    expect(tideSourceAt(null, null, place)).toBeUndefined()
+    const model = tideSourceAt(file(['멂', 35.45], ['', 35.05]), place)
+    expect(model?.away).toBeLessThan(10)
+    expect(model?.gauge).toBeUndefined()
+    expect(tideSourceAt(file(['멂', 35.45]), place)?.gauge).toBe('멂')
+    expect(tideSourceAt(null, place)).toBeUndefined()
   })
 })
