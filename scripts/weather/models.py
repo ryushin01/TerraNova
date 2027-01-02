@@ -172,7 +172,7 @@ def vorticity(u, v):
     return (across - along) * 1e5
 
 
-def work(step, before, every, sea_end):
+def work(step, before, every, sea_steps):
     hour = Hour(step)
     low = lambda name: hour.get(BASE, name)  # noqa: E731
     up = lambda name: hour.get(UPPER, name)  # noqa: E731
@@ -210,7 +210,7 @@ def work(step, before, every, sea_end):
             levels = "dwd_icon_global_native_model_level"
             pair = [(hour.get(levels, f"wind_{way}_component_80m") + hour.get(levels, f"wind_{way}_component_120m")) / 2 for way in "uv"]
             vectors("wind100", step, *pair, 60)
-        if step <= sea_end:
+        if step in sea_steps:
             image("wave", step, hour.get(SEA, "wave_height"), 0, 16, 0.5)
             image("swell", step, hour.get(SEA, "swell_wave_height"), 0, 16, 0.5)
     hour.close()
@@ -220,29 +220,39 @@ def work(step, before, every, sea_end):
 def run(job):
     """한 시각을 만들고, 그 프로세스가 쓴 층 목록을 돌려줌"""
     forecast.LAYERS.clear()
-    work(*job)
+    try:
+        work(*job)
+    except Exception as error:
+        # 연결을 쥔 오류(HTTPError)는 프로세스 사이를 건너지 못하므로 글로 바꿈
+        raise RuntimeError(f"{MODEL} {job[0]}시간: {error!r}") from None
     return dict(forecast.LAYERS)
 
 
 if __name__ == "__main__":
     stamp = f"{forecast.RUN:%Y-%m-%dT%H:%M:%SZ}"
     try:
-        if json.loads((FINAL / "meta.json").read_text())["run"] == stamp:
+        kept = json.loads((FINAL / "meta.json").read_text())
+        # 지난번에 덜 올라온 채로 만들었으면 다시 만듦
+        if kept["run"] == stamp and kept["steps"][-1] >= LAST:
             print(MODEL, "이미 가장 새 예보입니다")
             raise SystemExit
     except (OSError, ValueError, KeyError):
         pass
     every = times(BASE)
-    sea_end = max(times(SEA))
+    # 아직 다 올라오지 않은 계산이면 있는 시각까지만. 그 뒤는 화면이 ECMWF 그림으로 이어 줌
+    steps = [step for step in STEPS if step in set(every)]
+    if not steps or steps[-1] < 72:
+        raise SystemExit(f"{MODEL} 자료가 아직 모자람: {steps[-1:]}시간까지")
+    sea_steps = set(times(SEA))
     # 푸는 일(omfiles·numpy)이 한 줄로만 돌아 프로세스를 나눔. 받기가 절반이라 코어보다 많이 띄움
-    jobs = [(step, before, every, sea_end) for before, step in zip([0, *STEPS], STEPS)]
+    jobs = [(step, before, every, sea_steps) for before, step in zip([0, *steps], steps)]
     with ProcessPoolExecutor(int(os.environ.get("WEATHER_JOBS", (os.cpu_count() or 4) * 2))) as pool:
         for layers in pool.map(run, jobs):
             for name, info in layers.items():
                 forecast.LAYERS.setdefault(name, {**info, "steps": []})["steps"] += info["steps"]
     for info in forecast.LAYERS.values():
         info["steps"].sort()
-    meta = {"run": stamp, "steps": STEPS, "layers": forecast.LAYERS, "name": NAME, "credit": CREDIT}
+    meta = {"run": stamp, "steps": steps, "layers": forecast.LAYERS, "name": NAME, "credit": CREDIT}
     (WORK / "meta.json").write_text(json.dumps(meta, separators=(",", ":")))
     shutil.rmtree(FINAL, ignore_errors=True)
     FINAL.parent.mkdir(parents=True, exist_ok=True)

@@ -12,7 +12,7 @@ import {
   parseQuakes,
   parseStations,
 } from '../model/live'
-import { pointCell } from '../model/data'
+import { forecastCell, pointCell } from '../model/data'
 import type { Model } from '../model/data'
 import { parseRecent, readNormals } from '../model/normals'
 import { parseTides } from '../model/tides'
@@ -42,7 +42,7 @@ export const modelFramesQuery = (source: Source | undefined, id: Model) =>
   })
 
 export const pointQuery = (source: Source, place: LatLon) => {
-  const { at } = pointCell(place)
+  const { at } = forecastCell(source.meta, place)
   return queryOptions({
     queryKey: ['weather', source.base, 'point', at.lat, at.lon],
     queryFn: ({ signal }) => loadPoint(source, place, signal),

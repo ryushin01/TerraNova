@@ -4,7 +4,7 @@
 
 ECMWF IFS 공개 예보(0.25도, CC BY 4.0)를 항목마다 필요한 부분만 받아 두 가지로 씁니다.
 - f/<층>/<시각>.webp : 지구에 입히는 그림. 밝기(0~255)가 값이며 범위는 meta.json에 적음
-- p/<줄>-<칸>.bin    : 5도 칸마다의 지점 예보(0.5도 간격, int16, 시간 차이로 줄여 gzip)
+- p/<줄>-<칸>.bin    : 5도 칸마다의 지점 예보(기온·비·바람 등은 0.25도, 바다와 높은 하늘은 0.5도 간격, int16, 시간 차이로 줄여 gzip)
 ECMWF가 공개하지 않는 안개(시정)·너울·대류 억제는 NOAA GFS에서, 바닷물 온도와 평년과의 차이는 NOAA OISST에서,
 위성 구름은 NOAA GMGSI에서 받습니다(모두 퍼블릭 도메인). 이 셋은 하나가
 막혀도 나머지로 만들고, 화면이 그 칸을 감춥니다.
@@ -261,12 +261,12 @@ points = {}
 early = {}
 
 
-def spots(wet):
-    """0.5도 칸마다 어느 0.25도 점을 대표로 쓸지. wet이면 물이 있는 점, 아니면 땅에 가장 가까운 점(바닷가 도시가 바다 기온을 읽지 않게)"""
+def spots(wet, gap):
+    """0.5도(gap 2)나 0.25도(gap 1) 칸마다 어느 0.25도 점을 대표로 쓸지. wet이면 물이 있는 점, 아니면 땅에 가장 가까운 점(바닷가 도시가 바다 기온을 읽지 않게)"""
     land = fields("oper", 0, [("lsm", 0)])["lsm", 0]
     wave = fields("wave", 0, [("swh", 0)])["swh", 0]
     score = np.where(np.isnan(wave), 0, 1.0) if wet else land
-    rows, columns = np.mgrid[0:720:2, 0:1440:2]
+    rows, columns = np.mgrid[0:720:gap, 0:1440:gap]
     best, chosen = score[rows, columns], [rows.copy(), columns.copy()]
     for down in (-1, 0, 1):
         for right in (-1, 0, 1):
@@ -279,16 +279,17 @@ def spots(wet):
     return tuple(chosen)
 
 
+FINE = {name for name, _ in POINT_ALL}
 WET = {name for name, _ in POINT_SIX if name != "cape"}
 chosen = {}
 
 
 def point(name, scale, step, values):
-    """0.5도 간격으로 추려 정수로. 빈 값은 GONE"""
-    wet = name in WET
-    if wet not in chosen:
-        chosen[wet] = spots(wet)
-    thin = values[chosen[wet]] * scale
+    """0.5도 간격으로(늘 보는 아홉 항목은 0.25도 그대로) 추려 정수로. 빈 값은 GONE"""
+    key = name in WET, 1 if name in FINE else 2
+    if key not in chosen:
+        chosen[key] = spots(*key)
+    thin = values[chosen[key]] * scale
     points[name, step] = np.where(np.isnan(thin), GONE, np.clip(np.nan_to_num(thin), -32000, 32000).round()).astype(np.int16)
 
 
@@ -458,13 +459,14 @@ def tiles():
         for column in range(72):
             part = []
             for stack in stacks:
-                block = stack[row * 10 : row * 10 + 10, column * 10 : column * 10 + 10].astype(np.int32)
+                side = stack.shape[0] // 36
+                block = stack[row * side : (row + 1) * side, column * side : (column + 1) * side].astype(np.int32)
                 part.append(np.diff(block, axis=-1, prepend=0).astype(np.int16).tobytes())
             body = gzip.compress(b"".join(part), 9, mtime=0)
             size += len(body)
             (OUT / "p" / f"{row}-{column}.bin").write_bytes(body)
     print("지점", round(size / 1e6, 1), "MB")
-    return [{"names": [list(p) for p in group], "steps": steps} for group, steps in groups]
+    return [{"names": [list(p) for p in group], "steps": steps, "side": 20 if group is POINT_ALL else 10} for group, steps in groups]
 
 
 def already():

@@ -5,7 +5,7 @@ import type { LatLon } from '@/shared/lib'
 import {
   parseMeta,
   parseModelFrames,
-  pointCell,
+  forecastCell,
   readPoint,
 } from '../model/data'
 import type { Meta, Model, ModelFrames, PointForecast } from '../model/data'
@@ -67,7 +67,7 @@ export async function loadPoint(
   place: LatLon,
   signal?: AbortSignal,
 ): Promise<PointForecast> {
-  const { row, column } = pointCell(place)
+  const { row, column } = forecastCell(source.meta, place)
   const body = await http
     .get(`${source.base}p/${row}-${column}.bin`, { signal })
     .arrayBuffer()

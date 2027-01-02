@@ -43,6 +43,12 @@ export function gather(
   return grid.map((value) => strength(kind, value))
 }
 
+/** 여러 모델이 저마다 센 값의 평균. 어느 하나만 크게 본 칸은 옅어짐 */
+export const average = (grids: readonly Float32Array[]): Float32Array =>
+  grids[0].map(
+    (_, i) => grids.reduce((sum, grid) => sum + grid[i], 0) / grids.length,
+  )
+
 /** 메르카토르: 위도(도) → 세로 자리(0 적도, ±1이 경도 180도와 같은 길이) */
 export const toY = (lat: number) =>
   Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI
