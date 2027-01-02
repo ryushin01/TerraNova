@@ -390,7 +390,7 @@ for (const [name, query, role, ready, size = { width: 1440, height: 900 }] of [
   }
   if (name === 'weather-alerts') {
     await page.waitForTimeout(8000)
-    await page.mouse.click(700, 250)
+    await page.mouse.click(740, 135)
   }
   await shot(page, name, 8000)
   await context.close()
