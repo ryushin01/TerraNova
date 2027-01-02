@@ -29,6 +29,8 @@ import {
 } from '../model/store'
 import { coordinates } from '../model/units'
 import { Warp } from './warp/Warp'
+import { COVER_FIRST } from './warp/frame'
+import warp from './warp/warp.module.css'
 import { useLeave } from './useLeave'
 import { useClock } from './panel/clock'
 import { useLive } from './useLive'
@@ -112,7 +114,6 @@ export function WeatherPage() {
     let gone = false
     restoreSettings()
     restoreSaved()
-    const arriving = window.location.search.includes('from=cosmos')
     const shared = fromLink(window.location.search)
     // 공유받은 자리는 도시 이름까지 찾은 뒤에 엶
     sharedPlace.current = shared.place
@@ -173,7 +174,6 @@ export function WeatherPage() {
                   .then((roads) => globe.current?.addRoads(roads))
                   .catch(() => {}),
             },
-            arriving,
           )
         } catch {
           setNoWebgl(true)
@@ -375,7 +375,14 @@ export function WeatherPage() {
     setSay(t('leave.stay'))
     globe.current?.comeBack()
   }, [t])
-  const { phase: trip, leave } = useLeave(stay)
+  const { phase: trip, leave } = useLeave(
+    stay,
+    drawn || noWebgl || flat || phase === 'failed',
+  )
+  // 덮개가 걷히는 순간부터 멀리서 다가옴(덮인 동안 다 와 버리지 않게)
+  useEffect(() => {
+    if (trip === 'arrive') globe.current?.approach()
+  }, [trip])
   // 끝까지 굴려 나가면 떠남
   useEffect(() => {
     if (leaving >= 1) void leave()
@@ -392,6 +399,8 @@ export function WeatherPage() {
       data-panel={panel}
       data-flat={flat}
     >
+      <script dangerouslySetInnerHTML={{ __html: COVER_FIRST }} />
+      <i className={warp.first} aria-hidden="true" />
       <h1 className="sr-only">{t('page.title')}</h1>
       <div
         ref={root}

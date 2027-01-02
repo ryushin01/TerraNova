@@ -185,7 +185,6 @@ export class WeatherGlobe {
     lines: ArrayBuffer | undefined,
     state: GlobeState,
     callbacks: Callbacks,
-    arriving = false,
   ) {
     this.root = root
     this.meta = meta
@@ -274,8 +273,6 @@ export class WeatherGlobe {
     this.resize = new ResizeObserver(() => this.fit())
     this.resize.observe(root)
     this.fit()
-    // 우주에서 돌아왔으면 멀리서 다가오며 시작
-    if (arriving) this.distance = FAR * 2.4
     this.set(state)
     this.raf = requestAnimationFrame(this.tick)
   }
@@ -324,6 +321,12 @@ export class WeatherGlobe {
       peak: Math.min(1.6, gap / 90),
     }
     this.goal = { ...to }
+  }
+
+  /** 우주에서 돌아왔을 때: 멀리서 지금 볼 자리로 다가옴 */
+  approach() {
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      this.distance = FAR * 2.4
   }
 
   /** 떠나지 못하면 보기 좋은 거리로 되돌아옴 */

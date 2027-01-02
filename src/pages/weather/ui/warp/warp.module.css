@@ -54,6 +54,35 @@
   animation: lift 200ms both;
 }
 
+/* 이미 덮인 채로 시작해 기다리는 동안 */
+.portal[data-phase='hold']::before,
+.portal[data-phase='hold'] canvas,
+.portal[data-phase='hold'] p {
+  animation: none;
+}
+
+/* 우주에서 막 넘어온 첫 화면. 코드가 뜨기 전부터 덮고, 떠난 화면의 마지막 그림이 있으면 그것을 씀 */
+.first {
+  display: none;
+}
+
+html[data-arriving] .first {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 83;
+  background:
+    var(--warp-frame, linear-gradient(transparent, transparent)) center / 100%
+      100%,
+    radial-gradient(
+      ellipse at center,
+      #1d4273 0%,
+      #16294a 9%,
+      #0f1626 30%,
+      #07080d 73%
+    );
+}
+
 @keyframes cover {
   from {
     opacity: 0;

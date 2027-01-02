@@ -90,7 +90,7 @@ function bake(tint: readonly number[]): HTMLCanvasElement {
 }
 
 /** 화면에 빛줄기를 그리기 시작하고, 걷기·멈춤을 돌려줌 */
-export function startField(canvas: HTMLCanvasElement) {
+export function startField(canvas: HTMLCanvasElement, ahead = 0) {
   const context = canvas.getContext('2d')
   const plates = TINTS.map(bake)
   const width = canvas.clientWidth || window.innerWidth
@@ -152,7 +152,7 @@ export function startField(canvas: HTMLCanvasElement) {
     }
   })
 
-  const began = performance.now()
+  const began = performance.now() - ahead * 1000
   let brake: number | undefined
   let frame = 0
 
