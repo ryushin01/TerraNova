@@ -14,3 +14,5 @@ src/app/styles/fonts/
 public/data/
 # 날씨 지구본의 도시·선·평년·조석 자료(scripts/weather/가 만드는 생성 파일)
 public/weather/
+# 시·군·구 경계를 줄인 생성 파일(특보 구역)
+scripts/weather/korea-areas.json

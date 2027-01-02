@@ -162,10 +162,12 @@ function AlertCard({
               <p>
                 {[alert.event, alert.place].filter(Boolean).join(' · ')}
                 <br />
-                {t('alert.when', {
-                  a: clock.full(alert.from),
-                  b: clock.full(alert.until),
-                })}{' '}
+                {alert.until
+                  ? t('alert.when', {
+                      a: clock.full(alert.from),
+                      b: clock.full(alert.until),
+                    })
+                  : t('alert.since', { a: clock.full(alert.from) })}{' '}
                 · {country(alert.country)}
               </p>
               {alert.note && (

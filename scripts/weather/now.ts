@@ -232,6 +232,7 @@ interface Alert {
   note: string
   place: string
   from: number
+  /** 풀릴 때를 알리지 않은 특보는 0 */
   until: number
   by: string
   rings: Ring[]
@@ -311,7 +312,7 @@ const JAPAN: Record<string, string> = {
   '37': 'High wave emergency warning',
   '38': 'Storm surge emergency warning',
 }
-async function japan(now: number): Promise<Alert[]> {
+async function japan(): Promise<Alert[]> {
   const root = 'https://www.jma.go.jp/bosai'
   const [offices, shapes]: unknown[] = await Promise.all(
     [
@@ -350,7 +351,7 @@ async function japan(now: number): Promise<Alert[]> {
           note: '',
           place: text(at(zone, 'properties', 'enName')),
           from: told,
-          until: now + 86_400,
+          until: 0,
           by: 'jp-jma',
           rings: shape,
         },
@@ -359,15 +360,148 @@ async function japan(now: number): Promise<Alert[]> {
   })
 }
 
+/** 기상청의 시·도 이름 → 통계청 번호의 앞 두 자리 */
+const PROVINCES: [RegExp, string[]][] = [
+  [/^서울/, ['11']],
+  [/^부산/, ['21']],
+  [/^대구/, ['22']],
+  [/^인천/, ['23']],
+  [/^전남광주/, ['24', '36']],
+  [/^광주/, ['24']],
+  [/^대전/, ['25']],
+  [/^울산/, ['26']],
+  [/^세종/, ['29']],
+  [/^경기/, ['31']],
+  [/^강원/, ['32']],
+  [/^(충청북도|충북)/, ['33']],
+  [/^(충청남도|충남)/, ['34']],
+  [/^(전라북도|전북)/, ['35']],
+  [/^(전라남도|전남)/, ['36']],
+  [/^(경상북도|경북)/, ['37']],
+  [/^(경상남도|경남)/, ['38']],
+  [/^제주/, ['39']],
+]
+const KOREAN: Record<string, string> = {
+  강풍: 'Strong wind',
+  호우: 'Heavy rain',
+  대설: 'Heavy snow',
+  한파: 'Cold wave',
+  폭염: 'Heat wave',
+  건조: 'Dry air',
+  태풍: 'Typhoon',
+  황사: 'Yellow dust',
+  폭풍해일: 'Storm surge',
+  지진해일: 'Tsunami',
+}
+/** 괄호 밖의 쉼표에서만 나눔 */
+function parts(line: string) {
+  const found = ['']
+  let depth = 0
+  for (const letter of line) {
+    if (letter === '(') depth++
+    if (letter === ')') depth--
+    if (letter === ',' && depth === 0) found.push('')
+    else found[found.length - 1] += letter
+  }
+  return found.map((part) => part.trim()).filter(Boolean)
+}
+
+/** 우리나라 기상청: "o 대설주의보 : 충청남도(서천, 보령도서), …"의 글을 시·군 구역으로 */
+async function korea(): Promise<Alert[]> {
+  const answer: unknown = await (
+    await fetch('https://terranova-relay.ryushin01.workers.dev/korea', {
+      // 중계 서버는 우리 사이트의 요청만 받음
+      headers: { ...HEADERS, origin: 'https://ryushin01.github.io' },
+      signal: AbortSignal.timeout(60_000),
+    })
+  ).json()
+  const item = at(answer, 'response', 'body', 'items', 'item', 0)
+  const told = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(
+    String(at(item, 'tmFc')),
+  )
+  if (!told) throw new Error('기상청 특보의 모양이 다름')
+  const [, year, month, day, hour, minute] = told
+  const from =
+    Date.parse(`${year}-${month}-${day}T${hour}:${minute}:00+09:00`) / SECOND
+  const areas: unknown = JSON.parse(
+    readFileSync(join(import.meta.dirname, 'korea-areas.json'), 'utf8'),
+  )
+  const towns = list(areas).map((town) => ({
+    province: text(at(town, 0)),
+    name: text(at(town, 1)),
+    // 평창군은 '평창산지', 군산시는 '군산어청도'처럼 적히므로 앞 이름으로 맞춤
+    stem: text(at(town, 1)).replace(/(?<=..)[시군구].*$/, ''),
+    shape: rings({
+      type: 'MultiPolygon',
+      coordinates: list(at(town, 2)).map((ring) => [ring]),
+    }),
+  }))
+  return text(at(item, 't6'))
+    .split(/\r?\n/)
+    .flatMap((line): Alert[] => {
+      const [, name, strength, rest] =
+        /^o\s*(\S+?)(주의보|경보)\s*:\s*(.+)$/.exec(line.trim()) ?? []
+      // 바다(풍랑)는 세계 자료에 구역이 모두 들어 있음
+      if (!name || !Object.hasOwn(KOREAN, name)) return []
+      const chosen = new Set<(typeof towns)[number]>()
+      for (const part of parts(rest)) {
+        const codes = PROVINCES.find(([word]) => word.test(part))?.[1]
+        if (!codes) {
+          if (part.startsWith('울릉'))
+            for (const town of towns) if (town.stem === '울릉') chosen.add(town)
+          continue
+        }
+        const all = towns.filter((town) => codes.includes(town.province))
+        const inside = /\((.*)\)$/.exec(part)?.[1]
+        const pieces = inside ? parts(inside) : []
+        const without = pieces.filter((piece) => /제외$/.test(piece))
+        const named = (piece: string) =>
+          all.filter(
+            (town) => town.stem.length > 1 && piece.startsWith(town.stem),
+          )
+        const some = pieces
+          .filter((piece) => !without.includes(piece))
+          .flatMap(named)
+        const left = new Set(without.flatMap(named))
+        for (const town of some.length ? some : all)
+          if (!left.has(town)) chosen.add(town)
+      }
+      if (!chosen.size) return []
+      const shape = [...chosen].flatMap((town) => town.shape)
+      return [
+        {
+          level: strength === '경보' ? 2 : 1,
+          event: `${KOREAN[name]} ${strength === '경보' ? 'warning' : 'advisory'}`,
+          note: line.trim().replace(/^o\s*/, '').slice(0, 700),
+          place: [...chosen]
+            .map((town) => town.name)
+            .join(', ')
+            .slice(0, 160),
+          from,
+          until: 0,
+          by: 'kr-kma',
+          rings: shape,
+        },
+      ]
+    })
+}
+
 async function alerts() {
   const now = Math.round(Date.now() / SECOND)
-  const results = await Promise.allSettled([world(now), japan(now)])
+  const results = await Promise.allSettled([world(now), japan(), korea()])
   for (const result of results)
     if (result.status === 'rejected')
       console.warn(`::warning::특보를 받지 못함: ${String(result.reason)}`)
-  const found = results.flatMap((result) =>
-    result.status === 'fulfilled' ? result.value : [],
-  )
+  const ours = results[2].status === 'fulfilled'
+  const found = results
+    .flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+    // 기상청에서 바로 받았으면 세계 자료의 우리 땅 특보(일부뿐)는 빼고 바다만 둠
+    .filter(
+      ({ by, event }) =>
+        !ours ||
+        !by.startsWith('kr-kma-') ||
+        (/wave|surge|tsunami/i.test(event) && !/cold|heat/i.test(event)),
+    )
   if (!found.length) throw new Error('받은 특보가 없음')
   // 여러 특보가 같은 구역을 쓰므로 모양은 한 번만 담음
   const shapes: Ring[][] = []

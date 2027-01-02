@@ -26,7 +26,7 @@ BASE_PATH=/TerraNova/ pnpm build:all
 ## 날씨 지구본의 실시간 자료
 
 - `.github/workflows/live.yml`이 15분마다 비행기를, 한 시간마다 특보를 모아 릴리스 `live-data`(시험판으로 표시, 버전이 아님)의 파일을 갈아 끼웁니다. 사이트는 다시 배포하지 않습니다.
-- 중계 서버는 `https://terranova-relay.ryushin01.workers.dev`(`relay/`)입니다. 코드를 바꾸면 이 Mac에서 `cd relay && npx wrangler@4 deploy`로 올립니다. 비밀값은 `WINDY_KEY` 하나입니다.
+- 중계 서버는 `https://terranova-relay.ryushin01.workers.dev`(`relay/`)입니다. 코드를 바꾸면 이 Mac에서 `cd relay && npx wrangler@4 deploy`로 올립니다. 비밀값은 `WINDY_KEY`(웹캠)와 `KMA_KEY`(기상청 특보)입니다.
 
 ## 날씨 지구본의 예보
 

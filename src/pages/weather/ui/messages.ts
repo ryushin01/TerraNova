@@ -184,6 +184,7 @@ export const MESSAGES = {
   'alert.title': ['이곳의 기상 특보 {n}건', 'Weather warnings here: {n}'],
   'alert.name': ['{h} 특보 · {l}', '{h} · {l}'],
   'alert.when': ['{a} ~ {b}', '{a} to {b}'],
+  'alert.since': ['{a}부터 풀릴 때까지', 'From {a} until lifted'],
   'alert.read': ['원문 읽기', 'Read the warning'],
   'alert.forecast': ['이 자리의 예보 보기', 'See the forecast here'],
   'cam.alt': ['{name} 웹캠의 지금 모습', 'The view now from {name}'],

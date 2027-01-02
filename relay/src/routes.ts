@@ -2,6 +2,7 @@
 
 export interface Env {
   WINDY_KEY?: string
+  KMA_KEY?: string
 }
 export interface Upstream {
   url: string
@@ -30,6 +31,21 @@ export function upstream(url: URL, env: Env): Upstream | undefined {
       return { url: `${LIVE}planes.json`, seconds: 180 }
     case 'alerts':
       return { url: `${LIVE}alerts.json`, seconds: 600 }
+    // 우리나라 기상청의 특보 현황(글). 모으는 작업(scripts/weather/now.ts)이 한 시간마다 읽음
+    case 'korea':
+      return env.KMA_KEY
+        ? {
+            url: `https://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus?${new URLSearchParams(
+              {
+                serviceKey: env.KMA_KEY,
+                dataType: 'JSON',
+                numOfRows: '1',
+                pageNo: '1',
+              },
+            )}`,
+            seconds: 300,
+          }
+        : undefined
     case 'route':
       return /^[A-Z0-9]{3,8}$/.test(name)
         ? {

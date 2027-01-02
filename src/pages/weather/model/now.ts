@@ -222,6 +222,7 @@ export interface Alert {
   note: string
   place: string
   from: number
+  /** 풀릴 때를 알리지 않은 특보는 0 */
   until: number
   /** 낸 나라(ISO 두 글자) */
   country: string

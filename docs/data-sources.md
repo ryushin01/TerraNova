@@ -139,17 +139,17 @@ node scripts/fetch-today.ts   # public/data/today.json
 
 "지금" 탭의 층을 켜거나, 가까이 다가가거나, 받아 둔 도시에서 먼 자리를 고를 때만 브라우저가 받습니다. 받지 못하면 그 층만 비고 나머지는 그대로입니다.
 
-| 자료                          | 받는 곳                                                                                                                                                 | 새로움  | 이용 조건                    |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------- |
-| 비행기                        | [OpenSky Network](https://opensky-network.org/), 기종은 [tar1090-db](https://github.com/wiedehopf/tar1090-db), 노선은 [adsbdb](https://www.adsbdb.com/) | 15분쯤  | 비상업 이용, 출처 표기       |
-| 기상 특보                     | [세계기상기구 SWIC](https://severeweather.wmo.int/)가 모은 각 나라 기상청, [일본 기상청](https://www.jma.go.jp/bosai/)                                  | 1시간   | 낸 기관 표기                 |
-| 번개                          | [NOAA nowCOAST](https://nowcoast.noaa.gov/), [EUMETSAT](https://view.eumetsat.int/) LI                                                                  | 5~15분  | 퍼블릭 도메인, EUMETSAT 표기 |
-| 비 레이더                     | [RainViewer](https://www.rainviewer.com/api.html)                                                                                                       | 10분    | 개인·비상업 이용, 출처 표기  |
-| 웹캠                          | [Windy Webcams](https://api.windy.com/webcams)                                                                                                          | 몇 분   | 출처와 링크 표기             |
-| 길·철도                       | [OpenFreeMap](https://openfreemap.org/)의 OpenStreetMap                                                                                                 | 주마다  | ODbL, © OpenStreetMap 표기   |
-| 먼 자리의 모델 비교·지난 45일 | [Open-Meteo](https://open-meteo.com/)                                                                                                                   | 누를 때 | CC BY 4.0, 비상업 이용       |
+| 자료                          | 받는 곳                                                                                                                                                                                                                                                                          | 새로움  | 이용 조건                    |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------- |
+| 비행기                        | [OpenSky Network](https://opensky-network.org/), 기종은 [tar1090-db](https://github.com/wiedehopf/tar1090-db), 노선은 [adsbdb](https://www.adsbdb.com/)                                                                                                                          | 15분쯤  | 비상업 이용, 출처 표기       |
+| 기상 특보                     | [세계기상기구 SWIC](https://severeweather.wmo.int/)가 모은 각 나라 기상청, 우리나라 땅은 [기상청 특보 현황](https://www.data.go.kr/data/15000415/openapi.do)(구역은 통계청 시·군·구 경계를 줄인 `scripts/weather/korea-areas.json`), [일본 기상청](https://www.jma.go.jp/bosai/) | 1시간   | 낸 기관 표기                 |
+| 번개                          | [NOAA nowCOAST](https://nowcoast.noaa.gov/), [EUMETSAT](https://view.eumetsat.int/) LI                                                                                                                                                                                           | 5~15분  | 퍼블릭 도메인, EUMETSAT 표기 |
+| 비 레이더                     | [RainViewer](https://www.rainviewer.com/api.html)                                                                                                                                                                                                                                | 10분    | 개인·비상업 이용, 출처 표기  |
+| 웹캠                          | [Windy Webcams](https://api.windy.com/webcams)                                                                                                                                                                                                                                   | 몇 분   | 출처와 링크 표기             |
+| 길·철도                       | [OpenFreeMap](https://openfreemap.org/)의 OpenStreetMap                                                                                                                                                                                                                          | 주마다  | ODbL, © OpenStreetMap 표기   |
+| 먼 자리의 모델 비교·지난 45일 | [Open-Meteo](https://open-meteo.com/)                                                                                                                                                                                                                                            | 누를 때 | CC BY 4.0, 비상업 이용       |
 
-비행기와 특보는 `.github/workflows/live.yml`이 `scripts/weather/now.ts`로 모아 릴리스 `live-data`에 올리고, 중계 서버 `relay/`(Cloudflare Worker)가 넘겨줍니다. 웹캠은 열쇠(`WINDY_KEY`, Worker 비밀값)가 필요해 중계 서버만 부릅니다.
+비행기와 특보는 `.github/workflows/live.yml`이 `scripts/weather/now.ts`로 모아 릴리스 `live-data`에 올리고, 중계 서버 `relay/`(Cloudflare Worker)가 넘겨줍니다. 웹캠은 열쇠(`WINDY_KEY`)가, 기상청 특보는 공공데이터포털 열쇠(`KMA_KEY`)가 필요해 중계 서버만 부릅니다(둘 다 Worker 비밀값).
 
 ### 저장소에 둔 것
 
