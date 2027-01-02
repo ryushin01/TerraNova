@@ -1,0 +1,14 @@
+name: 비행기 자료 시험
+on:
+  push:
+    branches: [feat/weather-live]
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          for u in "https://opensky-network.org/api/states/all?extended=1" "https://opendata.adsb.fi/api/v2/lat/37/lon/127/dist/250" "https://api.adsb.lol/v2/point/37/127/250"; do
+            curl -s -m 40 -A terranova -o out -w "%{http_code} %{size_download} %{time_total} $u\n" "$u" || echo "실패 $u"
+          done
