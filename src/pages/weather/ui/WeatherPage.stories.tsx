@@ -307,13 +307,17 @@ export const VoyagerMission: Story = {
     const mission = within(
       await canvas.findByRole('region', { name: '보이저의 길' }, SLOW),
     )
-    // 표본에는 발사장의 칸이 없어 받지 못했다고 알리고, 쏠 수 없음
-    await expect(
-      await mission.findByText(/예보를 받지 못했습니다|발사 창$/, {}, SLOW),
-    ).toBeVisible()
-    await expect(
-      mission.getByRole('slider', { name: /발사 시각/ }),
-    ).toBeVisible()
+    await mission.findByText('번개 가능성', {}, SLOW)
+    // 쏠 수 있는 때까지 시각을 옮김
+    const when = mission.getByRole('slider', { name: '발사 시각(현지)' })
+    const launch = () => mission.queryByRole('button', { name: '발사' })
+    for (let i = 1; i < 40 && !launch(); i++)
+      await fireEvent.change(when, { target: { value: String(i) } })
+    await userEvent.click(mission.getByRole('button', { name: '발사' }))
+    await mission.findByRole('button', { name: '하늘로 올라갑니다…' })
+    // 스토리북에는 우주 지도가 없어 지구에 머물고, 다시 쏠 수 있음
+    await canvas.findByText(/우주 지도에 닿을 수 없어/, {}, SLOW)
+    await waitFor(() => expect(launch()).toBeEnabled(), SLOW)
     await userEvent.click(
       mission.getByRole('button', { name: '미션 그만두기' }),
     )
@@ -338,10 +342,27 @@ export const AsteroidMission: Story = {
     // 표본에는 사하라의 칸이 없으므로 까닭을 알리고 다시 누를 수 있게 둠
     const go = await mission.findByRole('button', { name: '먼지의 길 보기' })
     await userEvent.click(go)
-    await expect(
-      await mission.findByText(/바람 자료를 받지 못했습니다/, {}, SLOW),
-    ).toBeVisible()
+    await mission.findByText(/바람 자료를 받지 못했습니다/, {}, SLOW)
     await expect(go).toBeEnabled()
+
+    // 이번에는 어느 칸을 물어도 서울 둘레의 바람으로 답함
+    const real = window.fetch.bind(window)
+    spyOn(window, 'fetch').mockImplementation((input, init) => {
+      const url = input instanceof Request ? input.url : String(input)
+      const asked = /p\/\d+-\d+\.bin/
+      return asked.test(url)
+        ? real(url.replace(asked, 'p/10-61.bin'))
+        : real(input, init)
+    })
+    await userEvent.click(go)
+    const result = within(await canvas.findByRole('dialog', {}, SLOW))
+    await expect(result.getByText('먼지가 갈 곳 맞히기')).toBeVisible()
+    await userEvent.click(
+      result.getByRole('button', { name: '지도에서 길 보기' }),
+    )
+    await expect(
+      mission.getByRole('button', { name: '우주 지도에서 새로 시작' }),
+    ).toBeVisible()
   },
 }
 

@@ -66,7 +66,14 @@ export function VoyagerPanel({
     const quick = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const points = rules.reduce((sum, rule) => sum + rule.points, 0)
     setTimeout(
-      () => onLeave(`&mission=voyager&run=launch.${Math.round(points)}`),
+      () => {
+        onLeave(`&mission=voyager&run=launch.${Math.round(points)}`)
+        // 우주 지도가 열리지 않아 지구에 머물면 다시 쏠 수 있게 되돌림(묻는 데 4초까지)
+        setTimeout(() => {
+          setRising(false)
+          onFall(false)
+        }, 5000)
+      },
       quick ? 300 : RISE,
     )
   }
