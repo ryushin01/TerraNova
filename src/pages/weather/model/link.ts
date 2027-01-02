@@ -1,6 +1,8 @@
 // 공유 주소: 보고 있는 자리·층·시각을 주소에 담고, 열 때 되살립니다. 값은 모두 다시 검사합니다.
 
 import type { LatLon } from '@/shared/lib'
+import { MODELS } from './data'
+import type { Model } from './data'
 import { LAYERS, LIVE, OVERLAYS } from './layers'
 import type { Live } from './layers'
 
@@ -8,6 +10,7 @@ export interface Shared {
   place?: LatLon
   layer?: string
   overlay?: string
+  model?: Model
   live?: readonly Live[]
   time?: number
   flat?: boolean
@@ -17,7 +20,7 @@ export function toLink(href: string, state: Shared): string {
   const url = new URL(href)
   url.search = ''
   url.hash = ''
-  const { place, layer, overlay, live, time, flat } = state
+  const { place, layer, overlay, model, live, time, flat } = state
   if (place)
     url.searchParams.set(
       'at',
@@ -25,6 +28,7 @@ export function toLink(href: string, state: Shared): string {
     )
   if (layer) url.searchParams.set('layer', layer)
   if (overlay) url.searchParams.set('over', overlay)
+  if (model && model !== 'ecmwf') url.searchParams.set('model', model)
   if (live?.length) url.searchParams.set('live', live.join('.'))
   // 분까지만: 2027-01-02T03:00Z
   if (time)
@@ -46,6 +50,8 @@ export function fromLink(search: string): Shared {
   if (layer) found.layer = layer.id
   const overlay = OVERLAYS.find((id) => id === query.get('over'))
   if (overlay) found.overlay = overlay
+  const model = MODELS.find((id) => id === query.get('model'))
+  if (model && model !== 'ecmwf') found.model = model
   const wanted = query.get('live')?.split('.') ?? []
   const live = LIVE.filter((id) => wanted.includes(id))
   if (live.length) found.live = live

@@ -43,9 +43,9 @@ if "clouds" in meta:
 (OUT / "meta.json").write_text(json.dumps(meta, separators=(",", ":")))
 
 for lat, lon in PLACES:
-    y = min(359, max(0, round((90 - lat) * 2)))
-    x = round((lon + 180) * 2) % 720
-    shutil.copy(SRC / "p" / f"{y // 10}-{x // 10}.bin", OUT / "p")
+    y = min(719, max(0, round((90 - lat) * 4)))
+    x = round((lon + 180) * 4) % 1440
+    shutil.copy(SRC / "p" / f"{y // 20}-{x // 20}.bin", OUT / "p")
 
 
 def near(text):

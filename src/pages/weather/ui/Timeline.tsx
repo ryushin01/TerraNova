@@ -2,8 +2,16 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import { numberLocale } from '@/shared/i18n'
-import { between, endOf, hoursAt, startOf } from '../model/data'
-import type { Meta } from '../model/data'
+import {
+  MODEL_NAMES,
+  between,
+  endOf,
+  framesFor,
+  hoursAt,
+  startOf,
+} from '../model/data'
+import type { Meta, ModelFrames } from '../model/data'
+import { layerById } from '../model/layers'
 import { SPEEDS, nowStep, set, useWeather } from '../model/store'
 import { useT } from './i18n'
 import { dayName } from './panel/clock'
@@ -17,7 +25,13 @@ const PACE = 3
 const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value))
 
-export function Timeline({ meta }: { meta: Meta }) {
+export function Timeline({
+  meta,
+  chosen,
+}: {
+  meta: Meta
+  chosen?: ModelFrames
+}) {
   const { t, locale } = useT()
   const time = useWeather((s) => s.time)
   const playing = useWeather((s) => s.playing)
@@ -62,6 +76,10 @@ export function Timeline({ meta }: { meta: Meta }) {
     .find((part) => part.type === 'timeZoneName')?.value
   const hours = hoursAt(meta, time)
   const { share: mixed } = between(meta.steps, hours)
+  // 고른 모델이 계산하지 않는 층이면 실제로 보이는 그림의 모델을 적음
+  const shown = useWeather((s) => layerById(s.layer).source)
+  const name =
+    MODEL_NAMES[framesFor(meta, chosen, shown ?? 'temp', hours).model]
   const run = new Date(start).toLocaleString(language, {
     month: 'numeric',
     day: 'numeric',
@@ -112,7 +130,7 @@ export function Timeline({ meta }: { meta: Meta }) {
           {label} <span>{zone}</span>
         </b>
         <small>
-          ECMWF IFS · {t('time.step', { n: Math.round(hours) })} ·{' '}
+          {name} · {t('time.step', { n: Math.round(hours) })} ·{' '}
           {t(mixed === 0 || mixed === 1 ? 'time.exact' : 'time.blend')} ·{' '}
           {t('time.run', { d: `${run} UTC` })}
         </small>

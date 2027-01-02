@@ -12,10 +12,11 @@ import {
   parseQuakes,
   parseStations,
 } from '../model/live'
-import { pointCell } from '../model/data'
+import { forecastCell, pointCell } from '../model/data'
+import type { Model } from '../model/data'
 import { parseRecent, readNormals } from '../model/normals'
 import { parseTides } from '../model/tides'
-import { ROOT, loadPoint, unpack } from './load'
+import { ROOT, loadModel, loadPoint, unpack } from './load'
 import type { Source } from './load'
 
 const file = <T>(source: Source, name: string, parse: (value: unknown) => T) =>
@@ -27,8 +28,21 @@ const file = <T>(source: Source, name: string, parse: (value: unknown) => T) =>
     retry: false,
   })
 
+/** 고른 예보 모델의 층 목록 */
+export const modelFramesQuery = (source: Source | undefined, id: Model) =>
+  queryOptions({
+    queryKey: ['weather', source?.base, 'model', id],
+    queryFn: ({ signal }) => {
+      if (!source) throw new Error('예보를 아직 받지 못함')
+      return loadModel(source, id, signal)
+    },
+    enabled: Boolean(source) && id !== 'ecmwf',
+    staleTime: Infinity,
+    retry: false,
+  })
+
 export const pointQuery = (source: Source, place: LatLon) => {
-  const { at } = pointCell(place)
+  const { at } = forecastCell(source.meta, place)
   return queryOptions({
     queryKey: ['weather', source.base, 'point', at.lat, at.lon],
     queryFn: ({ signal }) => loadPoint(source, place, signal),

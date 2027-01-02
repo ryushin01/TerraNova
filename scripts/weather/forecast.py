@@ -4,7 +4,7 @@
 
 ECMWF IFS 공개 예보(0.25도, CC BY 4.0)를 항목마다 필요한 부분만 받아 두 가지로 씁니다.
 - f/<층>/<시각>.webp : 지구에 입히는 그림. 밝기(0~255)가 값이며 범위는 meta.json에 적음
-- p/<줄>-<칸>.bin    : 5도 칸마다의 지점 예보(0.5도 간격, int16, 시간 차이로 줄여 gzip)
+- p/<줄>-<칸>.bin    : 5도 칸마다의 지점 예보(기온·비·바람 등은 0.25도, 바다와 높은 하늘은 0.5도 간격, int16, 시간 차이로 줄여 gzip)
 ECMWF가 공개하지 않는 안개(시정)·너울·대류 억제는 NOAA GFS에서, 바닷물 온도와 평년과의 차이는 NOAA OISST에서,
 위성 구름은 NOAA GMGSI에서 받습니다(모두 퍼블릭 도메인). 이 셋은 하나가
 막혀도 나머지로 만들고, 화면이 그 칸을 감춥니다.
@@ -14,10 +14,12 @@ Pages 배포가 하루 두 번 돌립니다(.github/workflows/pages.yml). 방문
 import gzip
 import io
 import json
+import os
 import re
 import shutil
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +27,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import eccodes
-import h5py
 import numpy as np
 from PIL import Image
 
@@ -87,7 +88,9 @@ def latest_run(now):
     raise SystemExit("쓸 수 있는 예보를 찾지 못했습니다")
 
 
-RUN = latest_run(datetime.now(timezone.utc))
+# 나뉜 프로세스(models.py)가 저마다 다시 찾거나 도중에 새 계산으로 바뀌지 않게, 처음 정한 때를 환경으로 물려줌
+RUN = datetime.fromisoformat(os.environ["WEATHER_RUN"]) if "WEATHER_RUN" in os.environ else latest_run(datetime.now(timezone.utc))
+os.environ["WEATHER_RUN"] = RUN.isoformat()
 BASE = f"{RUN:%Y%m%d}/{RUN:%H}z/ifs/0p25"
 STAMP = f"{RUN:%Y%m%d%H%M%S}"
 # eccodes의 해독은 한 번에 하나씩
@@ -130,11 +133,11 @@ def fields(stream, step, wanted):
 
 
 def fetch(url, start=None, length=None, timeout=90):
-    """거울이 없는 곳(NOAA)에서 받음. 잠깐 끊기면 세 번까지"""
+    """거울이 없는 곳(NOAA)에서 받음. 잠깐 끊기면 쉬어 가며 여섯 번까지"""
     headers = dict(AGENT)
     if start is not None:
         headers["Range"] = f"bytes={start}-{start + length - 1}"
-    for attempt in range(3):
+    for attempt in range(6):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as response:
                 body = response.read()
@@ -143,8 +146,9 @@ def fetch(url, start=None, length=None, timeout=90):
         except urllib.error.HTTPError:
             raise
         except OSError:
-            if attempt == 2:
+            if attempt == 5:
                 raise
+            time.sleep(2**attempt)
     raise OSError(f"{url}: 길이가 다름")
 
 
@@ -257,12 +261,12 @@ points = {}
 early = {}
 
 
-def spots(wet):
-    """0.5도 칸마다 어느 0.25도 점을 대표로 쓸지. wet이면 물이 있는 점, 아니면 땅에 가장 가까운 점(바닷가 도시가 바다 기온을 읽지 않게)"""
+def spots(wet, gap):
+    """0.5도(gap 2)나 0.25도(gap 1) 칸마다 어느 0.25도 점을 대표로 쓸지. wet이면 물이 있는 점, 아니면 땅에 가장 가까운 점(바닷가 도시가 바다 기온을 읽지 않게)"""
     land = fields("oper", 0, [("lsm", 0)])["lsm", 0]
     wave = fields("wave", 0, [("swh", 0)])["swh", 0]
     score = np.where(np.isnan(wave), 0, 1.0) if wet else land
-    rows, columns = np.mgrid[0:720:2, 0:1440:2]
+    rows, columns = np.mgrid[0:720:gap, 0:1440:gap]
     best, chosen = score[rows, columns], [rows.copy(), columns.copy()]
     for down in (-1, 0, 1):
         for right in (-1, 0, 1):
@@ -275,16 +279,17 @@ def spots(wet):
     return tuple(chosen)
 
 
+FINE = {name for name, _ in POINT_ALL}
 WET = {name for name, _ in POINT_SIX if name != "cape"}
 chosen = {}
 
 
 def point(name, scale, step, values):
-    """0.5도 간격으로 추려 정수로. 빈 값은 GONE"""
-    wet = name in WET
-    if wet not in chosen:
-        chosen[wet] = spots(wet)
-    thin = values[chosen[wet]] * scale
+    """0.5도 간격으로(늘 보는 아홉 항목은 0.25도 그대로) 추려 정수로. 빈 값은 GONE"""
+    key = name in WET, 1 if name in FINE else 2
+    if key not in chosen:
+        chosen[key] = spots(*key)
+    thin = values[chosen[key]] * scale
     points[name, step] = np.where(np.isnan(thin), GONE, np.clip(np.nan_to_num(thin), -32000, 32000).round()).astype(np.int16)
 
 
@@ -381,6 +386,8 @@ def sea_surface():
                 body = fetch(f"{root}/{day:%Y%m}/oisst-avhrr-v02r01.{day:%Y%m%d}{tail}.nc")
             except urllib.error.HTTPError:
                 continue
+            import h5py  # 위성 구름·바닷물 온도에만 씀. 모델 그림(models.py)은 없어도 됨
+
             with h5py.File(io.BytesIO(body)) as file:
                 for layer, name, low, high in (("sea", "sst", -2, 34), ("seadiff", "anom", -6, 6)):
                     raw = file[name][0, 0].astype(np.float32)
@@ -408,6 +415,8 @@ def satellite_clouds():
         found = re.search(r"<Key>([^<]+\.nc)</Key>", fetch(f"{store}/?list-type=2&prefix=GMGSI_LW/{when:%Y/%m/%d/%H}/").decode())
         if not found:
             continue
+        import h5py
+
         with h5py.File(io.BytesIO(fetch(f"{store}/{found[1]}"))) as file:
             light = np.ma.filled(np.ma.masked_invalid(file["data"][0].astype(np.float32)), 0)
             lats, lons = file["lat"][:, 0], file["lon"][0]
@@ -450,13 +459,14 @@ def tiles():
         for column in range(72):
             part = []
             for stack in stacks:
-                block = stack[row * 10 : row * 10 + 10, column * 10 : column * 10 + 10].astype(np.int32)
+                side = stack.shape[0] // 36
+                block = stack[row * side : (row + 1) * side, column * side : (column + 1) * side].astype(np.int32)
                 part.append(np.diff(block, axis=-1, prepend=0).astype(np.int16).tobytes())
             body = gzip.compress(b"".join(part), 9, mtime=0)
             size += len(body)
             (OUT / "p" / f"{row}-{column}.bin").write_bytes(body)
     print("지점", round(size / 1e6, 1), "MB")
-    return [{"names": [list(p) for p in group], "steps": steps} for group, steps in groups]
+    return [{"names": [list(p) for p in group], "steps": steps, "side": 20 if group is POINT_ALL else 10} for group, steps in groups]
 
 
 def already():

@@ -107,6 +107,11 @@ export const MESSAGES = {
     '어느 층 위에나 흐르는 줄',
     'The wind streaks over any layer',
   ],
+  'layers.model': ['예보 모델', 'Forecast model'],
+  'layers.modelFailed': [
+    '{name} 자료를 지금은 받지 못했습니다. ECMWF로 보입니다',
+    '{name} isn’t available right now, so this is ECMWF',
+  ],
   'layers.how': ['어떻게 계산하나', 'How it’s worked out'],
   'layers.remove': ['{name} 끄기', 'Remove {name}'],
   'layers.key': [
