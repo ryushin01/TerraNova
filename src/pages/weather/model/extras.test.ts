@@ -15,6 +15,7 @@ describe('공유 주소', () => {
       place: { lat: 35.1796, lon: 129.0756 },
       layer: 'wave',
       overlay: 'rain',
+      model: 'gfs',
       live: ['cyclones', 'quakes'],
       time,
       flat: true,
@@ -25,14 +26,21 @@ describe('공유 주소', () => {
       place: { lat: 35.18, lon: 129.076 },
       layer: 'wave',
       overlay: 'rain',
+      model: 'gfs',
       live: ['cyclones', 'quakes'],
       time,
       flat: true,
     })
+    // 처음 값인 ECMWF는 주소에 적지 않음
+    expect(toLink('https://example.com/', { model: 'ecmwf' })).not.toContain(
+      'model',
+    )
   })
   it('모르는 값과 범위를 벗어난 값은 버린다', () => {
     expect(
-      fromLink('?at=95,10&layer=ufo&over=wind&live=ufo&time=어제&map=3d'),
+      fromLink(
+        '?at=95,10&layer=ufo&model=ufo&over=wind&live=ufo&time=어제&map=3d',
+      ),
     ).toEqual({})
     expect(fromLink('?at=,&layer=')).toEqual({})
   })

@@ -169,6 +169,43 @@ test('공유 주소가 자리·층·시각을 되살리고, 새로 복사한 주
   expect(copied).toMatch(/at=35\.1\d\d,129\.0\d\d&layer=wave&over=rain&time=/)
 })
 
+test('예보 모델을 고르면 그 모델의 그림으로 바뀌고, 없는 모델이면 알리고 ECMWF로 돌아온다', async ({
+  page,
+}) => {
+  // 표본 예보에는 다른 모델이 없으므로 ECMWF의 그림을 GFS의 것으로 내줌. ICON은 없음
+  let images = 0
+  await page.route(/\/weather\/(?:data|sample)\/gfs\//, async (route) => {
+    const url = route.request().url().replace('/gfs/', '/')
+    if (url.endsWith('.webp')) images++
+    await route.fulfill({ response: await route.fetch({ url }) })
+  })
+  await page.route(/\/weather\/(?:data|sample)\/icon\//, (route) =>
+    route.fulfill({ status: 404 }),
+  )
+  await open(page, '?layer=rain&model=gfs')
+  const time = page.getByRole('region', { name: '예보 시각' })
+  await expect(time).toContainText('NOAA GFS', SLOW)
+  await expect.poll(() => images, SLOW).toBeGreaterThan(0)
+
+  await page.getByRole('button', { name: '층 고르기' }).click()
+  const layers = page.getByRole('region', { name: '층 고르기' })
+  await layers.getByRole('tab', { name: '날씨' }).click()
+  const models = layers.getByRole('group', { name: '예보 모델' })
+  await expect(models.getByRole('button', { name: 'GFS' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await models.getByRole('button', { name: 'ICON' }).click()
+  await expect(
+    page.getByText(/DWD ICON 자료를 지금은 받지 못했습니다/),
+  ).toBeVisible(SLOW)
+  await expect(time).toContainText('ECMWF IFS')
+  await expect(models.getByRole('button', { name: 'ECMWF' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+})
+
 test('키보드만으로 시각을 옮기고 지구본을 돌려 자리를 연다', async ({
   page,
 }) => {

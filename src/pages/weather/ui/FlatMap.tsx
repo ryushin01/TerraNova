@@ -1,11 +1,21 @@
 // 평면 격자 지도: 앞으로 24시간을 네모 칸의 세기로. 지구본과 같은 자리에서 열리고, 칸을 누르면 그 자리의 날씨가 열립니다.
 
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { numberLocale } from '@/shared/i18n'
 import type { LatLon } from '@/shared/lib'
 import type { Source } from '../api/load'
-import { hoursAt } from '../model/data'
-import { GRID_HEIGHT, GRID_WIDTH, gather, toLat, toY } from '../model/grid'
+import { modelFramesQuery } from '../api/queries'
+import { MODELS, hoursAt } from '../model/data'
+import type { FrameInfo } from '../model/data'
+import {
+  GRID_HEIGHT,
+  GRID_WIDTH,
+  average,
+  gather,
+  toLat,
+  toY,
+} from '../model/grid'
 import type { GridKind } from '../model/grid'
 import type { Places } from '../model/places'
 import { set, useWeather } from '../model/store'
@@ -90,6 +100,7 @@ export function FlatMap({
   onLocate: () => void
 }) {
   const { t, locale } = useT()
+  const queryClient = useQueryClient()
   const [kind, setKind] = useState<GridKind>('rain')
   // 어느 자료까지 읽었는지. 지금 고른 것과 다르면 받는 중
   const [done, setDone] = useState<{ key: string; ok: boolean }>()
@@ -265,26 +276,46 @@ export function FlatMap({
   // 24시간 동안의 그림을 받아 셈
   useEffect(() => {
     let gone = false
-    const steps = info.steps.filter(
-      (step) => step >= first && step <= first + 24,
-    )
-    Promise.all(
-      steps.map(async (step) => {
-        const before = info.steps[info.steps.indexOf(step) - 1] ?? step
-        return {
-          values: await readGrid(
-            `${base}f/${SOURCE[kind]}/${step}.webp`,
-            info.low,
-            info.high,
-            info.curve,
-          ),
-          hours: step === first ? 0 : step - before,
-        }
-      }),
-    )
-      .then((frames) => {
+    /** 한 모델의 24시간. 평균에 더하는 모델(whole)은 24시간을 다 계산하지 않았으면 오류 */
+    const day = async (folder: string, frame: FrameInfo, whole: boolean) => {
+      const from = [...frame.steps].reverse().find((step) => step <= first) ?? 0
+      const steps = frame.steps.filter(
+        (step) => step >= from && step <= first + 24,
+      )
+      if (whole && steps.at(-1) !== first + 24)
+        throw new Error('그 시각이 없음')
+      const frames = await Promise.all(
+        steps.map(async (step) => {
+          const before = frame.steps[frame.steps.indexOf(step) - 1] ?? step
+          return {
+            values: await readGrid(
+              `${folder}f/${SOURCE[kind]}/${step}.webp`,
+              frame.low,
+              frame.high,
+              frame.curve,
+            ),
+            hours: step === from ? 0 : step - before,
+          }
+        }),
+      )
+      return gather(kind, frames)
+    }
+    const others = MODELS.filter((id) => id !== 'ecmwf').map(async (id) => {
+      const { base: folder, layers } = await queryClient.fetchQuery(
+        modelFramesQuery(source, id),
+      )
+      return day(folder, layers[SOURCE[kind]], true)
+    })
+    // ECMWF는 꼭 있어야 하고, 나머지는 받은 만큼만 함께 평균냄
+    Promise.all([day(base, info, false), Promise.allSettled(others)])
+      .then(([main, rest]) => {
         if (gone) return
-        grid.current = gather(kind, frames)
+        grid.current = average([
+          main,
+          ...rest.flatMap((one) =>
+            one.status === 'fulfilled' ? [one.value] : [],
+          ),
+        ])
         setDone({ key: wanted, ok: true })
         draw.current()
       })
@@ -294,7 +325,7 @@ export function FlatMap({
     return () => {
       gone = true
     }
-  }, [kind, first, wanted, base, info])
+  }, [kind, first, wanted, base, info, source, queryClient])
 
   useEffect(() => {
     const element = root.current

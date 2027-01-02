@@ -19,6 +19,8 @@ const metaSchema = type({
   points: type({
     names: type(['string', 'number']).array(),
     steps: 'number[]',
+    /** 5도 칸 한 변의 점 수. 20이면 0.25도 간격, 없으면 10(0.5도) */
+    'side?': '10 | 20',
   }).array(),
   credit: 'string',
   /** 바닷물 온도를 분석한 날짜와 위성 구름을 찍은 시각들(새것부터). 받지 못했으면 없음 */
@@ -27,6 +29,52 @@ const metaSchema = type({
 })
 export type Meta = typeof metaSchema.infer
 export type FrameInfo = typeof frameSchema.infer
+
+/** 지도에서 고를 수 있는 예보 모델. ECMWF가 처음 값이고, 나머지는 고른 때에만 받음 */
+export const MODELS = ['ecmwf', 'gfs', 'icon'] as const
+export type Model = (typeof MODELS)[number]
+export const MODEL_NAMES: Record<Model, string> = {
+  ecmwf: 'ECMWF IFS',
+  gfs: 'NOAA GFS',
+  icon: 'DWD ICON',
+}
+const modelSchema = type({
+  run: 'string.date.iso',
+  layers: { '[string]': frameSchema },
+})
+/** 고른 모델의 층 목록. 시각은 ECMWF와 같은 때에 시작한 계산이라 그대로 맞음 */
+export interface ModelFrames {
+  id: Model
+  base: string
+  layers: Record<string, FrameInfo>
+}
+export function parseModelFrames(value: unknown, run: string) {
+  const found = modelSchema(value)
+  // 계산을 시작한 때가 다르면(한쪽만 새로 받음) 시각이 어긋나므로 쓰지 않음
+  return found instanceof type.errors ||
+    Date.parse(found.run) !== Date.parse(run)
+    ? null
+    : found.layers
+}
+
+/** 그 층을 그 시각에 어느 모델의 그림으로 보일지: 고른 모델에 없거나(ICON의 안개 등) 끝난 뒤면 ECMWF 쪽 */
+export function framesFor(
+  meta: Meta,
+  chosen: ModelFrames | undefined,
+  layer: string,
+  hours: number,
+): { model: Model; info: FrameInfo | undefined } {
+  const info =
+    chosen && Object.hasOwn(chosen.layers, layer)
+      ? chosen.layers[layer]
+      : undefined
+  if (chosen && info && hours <= info.steps[info.steps.length - 1])
+    return { model: chosen.id, info }
+  return {
+    model: 'ecmwf',
+    info: Object.hasOwn(meta.layers, layer) ? meta.layers[layer] : undefined,
+  }
+}
 
 /** 받은 값이 기대한 모양이 아니면 null */
 export function parseMeta(value: unknown): Meta | null {
@@ -74,6 +122,30 @@ export function pointCell({ lat, lon }: LatLon) {
   }
 }
 
+/**
+ * 예보의 지점 파일이 나눈 칸. 0.25도 자료가 든 파일이면 그 간격으로 파일을 고르고,
+ * 같은 파일의 0.5도 자료는 그 안에서 가장 가까운 점을 씀
+ */
+export function forecastCell(meta: Meta, place: LatLon) {
+  if (!meta.points.some((group) => group.side === 20)) {
+    const cell = pointCell(place)
+    return { ...cell, fine: { y: cell.y, x: cell.x } }
+  }
+  const y = Math.min(719, Math.max(0, Math.round((90 - place.lat) * 4)))
+  const x = ((Math.round((place.lon + 180) * 4) % 1440) + 1440) % 1440
+  const fine = { y: y % 20, x: x % 20 }
+  const row = Math.floor(y / 20)
+  const column = Math.floor(x / 20)
+  return {
+    row,
+    column,
+    y: Math.min(9, Math.round(fine.y / 2)),
+    x: Math.min(9, Math.round(fine.x / 2)),
+    fine,
+    at: { lat: 90 - y / 4, lon: x / 4 - 180 },
+  }
+}
+
 const SIDE = 10
 const GONE = -32768
 
@@ -100,19 +172,24 @@ export function readPoint(
   meta: Meta,
   place: LatLon,
 ): PointForecast {
-  const cell = pointCell(place)
+  const cell = forecastCell(meta, place)
+  /** 0.5도 칸(y, x)의 가운데 */
+  const spot = (y: number, x: number) => ({
+    lat: 90 - cell.row * 5 - y / 2,
+    lon: cell.column * 5 - 180 + x / 2,
+  })
   const data = new Int16Array(buffer)
   const start = startOf(meta)
   // 항목마다 파일의 어디에 있는지
   const where = new Map<
     string,
-    { offset: number; scale: number; steps: readonly number[] }
+    { offset: number; scale: number; steps: readonly number[]; side: number }
   >()
   let offset = 0
-  for (const { names, steps } of meta.points)
+  for (const { names, steps, side = SIDE } of meta.points)
     for (const [name, scale] of names) {
-      where.set(name, { offset, scale, steps })
-      offset += SIDE * SIDE * steps.length
+      where.set(name, { offset, scale, steps, side })
+      offset += side * side * steps.length
     }
   const first = (name: string, y: number, x: number) => {
     const found = where.get(name)
@@ -125,10 +202,7 @@ export function readPoint(
   for (let y = 0; y < SIDE; y++)
     for (let x = 0; x < SIDE; x++) {
       if (first('wave', y, x) === GONE) continue
-      const at = {
-        lat: cell.at.lat + (cell.y - y) / 2,
-        lon: cell.at.lon + (x - cell.x) / 2,
-      }
+      const at = spot(y, x)
       const away = Math.hypot(
         (at.lat - place.lat) * 2,
         (at.lon - place.lon) * 2 * Math.cos((place.lat * Math.PI) / 180),
@@ -138,9 +212,10 @@ export function readPoint(
   wet.sort((a, b) => a.away - b.away)
   const shore = (wet.at(0)?.away ?? Infinity) <= SHORE ? wet[0] : undefined
   const series: PointForecast['series'] = {}
-  for (const [name, { offset: base, scale, steps }] of where) {
-    const { x, y } = shore && SEA.includes(name) ? shore : cell
-    const from = base + (y * SIDE + x) * steps.length
+  for (const [name, { offset: base, scale, steps, side }] of where) {
+    const { x, y } =
+      side > SIDE ? cell.fine : shore && SEA.includes(name) ? shore : cell
+    const from = base + (y * side + x) * steps.length
     const value: number[] = []
     let sum = 0
     for (let i = 0; i < steps.length; i++) {

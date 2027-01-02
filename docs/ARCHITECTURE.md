@@ -34,7 +34,7 @@
 
 흐름을 시간 순서로 그린 그림은 [시퀀스 다이어그램](sequence-diagrams.md)에 있습니다.
 
-날씨 지구본은 따로 흐릅니다. 배포 워크플로가 `scripts/weather/`로 공개 예보를 받아 층 그림(`f/<층>/<시각>.webp`, 밝기가 값)과 5도 칸마다의 지점 파일(`p/<줄>-<칸>.bin`)로 나눠 두고, 브라우저는 보는 층·시각과 고른 자리의 파일만 받습니다. 3D는 React Three Fiber 없이 three.js 클래스(`ui/globe/WeatherGlobe.ts`)가 그리고, React는 바뀐 상태만 `set()`으로 넘깁니다(매 프레임 React가 다시 그리지 않음).
+날씨 지구본은 따로 흐릅니다. 배포 워크플로가 `scripts/weather/`로 공개 예보를 받아 층 그림(`f/<층>/<시각>.webp`, 밝기가 값)과 5도 칸마다의 지점 파일(`p/<줄>-<칸>.bin`)로 나눠 두고, 미국·독일 모델은 층 그림만 같은 모양으로 `gfs/`·`icon/`에 두고 고를 때 받습니다. 브라우저는 보는 층·시각과 고른 자리의 파일만 받습니다. 3D는 React Three Fiber 없이 three.js 클래스(`ui/globe/WeatherGlobe.ts`)가 그리고, React는 바뀐 상태만 `set()`으로 넘깁니다(매 프레임 React가 다시 그리지 않음).
 
 실시간 층(1.17.0)은 켰을 때만 받습니다. 브라우저가 바로 부를 수 있는 것(레이더·번개·길)은 바로, 열쇠가 필요하거나 서비스가 브라우저를 막는 것은 중계 서버 `relay/`(Cloudflare Worker, 우리 사이트의 요청만 받음)를 거칩니다. 비행기와 특보는 GitHub 작업 `live.yml`이 15분·1시간마다 모아 릴리스 `live-data`에 올린 파일을 중계 서버가 넘깁니다(OpenSky는 Worker를 막고, 특보 원본은 160MB라 그 자리에서 풀 수 없음). 질의는 `api/now.ts`, 자료의 모양은 `model/now.ts`, 그리기는 `ui/globe/`의 `planes`·`alerts`·`radar`·`roads`, 켜고 누르는 것은 `ui/useNow.ts`·`ui/NowCard.tsx`가 맡습니다.
 

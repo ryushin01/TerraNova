@@ -23,8 +23,45 @@ jobs:
   # 빌드와 배포를 두 일(job)로 나눔(GitHub의 Pages 기본 구성).
   # 한 일 안에서 올리자마자 배포하면 올린 산출물이 목록에 아직 잡히지 않아 "산출물 0개"로 실패할 때가 있었음(2026-12-08 두 번).
   # 일이 바뀌면 올리기가 끝난 뒤에 배포가 시작되고, 배포만 다시 실행해도 산출물이 둘로 늘지 않음
+  # 지도에서 고를 수 있는 미국·독일 모델의 그림. 오래 걸려(저마다 4분쯤) 빌드와 나란히 만들고,
+  # 만들지 못하면 그 모델만 고를 때 안내가 나옴
+  models:
+    name: 다른 모델의 그림
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [gfs, icon]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: models/${{ matrix.model }}
+          key: weather-${{ matrix.model }}-${{ github.run_id }}
+          restore-keys: weather-${{ matrix.model }}-
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - id: make
+        run: |
+          pip install --quiet --requirement scripts/weather/requirements.txt
+          python scripts/weather/models.py ${{ matrix.model }} "$RUNNER_TEMP/weather" models
+      - uses: actions/cache/save@v6
+        with:
+          path: models/${{ matrix.model }}
+          key: weather-${{ matrix.model }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weather-${{ matrix.model }}
+          path: models
+          retention-days: 1
+
   build:
     name: 사이트 빌드
+    needs: models
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -63,12 +100,23 @@ jobs:
         with:
           path: public/weather/data
           key: weather-${{ github.run_id }}
+      # 고를 수 있는 다른 모델의 그림. 없어도 배포는 함
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: weather-*
+          merge-multiple: true
+          path: public/weather/data
       # 저장소 이름 하위 경로(https://ryushin01.github.io/TerraNova/)에 맞춰 빌드, Storybook은 /storybook/
       # 경로는 저장소 이름에서 계산하므로 이름을 바꿔도 고칠 필요가 없음
       # 없는 주소에 내주는 404.html(SPA 셸)도 빌드가 만듦
       - run: pnpm build:all
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+      # Storybook은 public/을 통째로 베끼므로 예보가 두 벌이 됨. Pages의 1GB 한도를 지키려 빼고, 스토리는 표본 예보를 씀
+      - run: |
+          rm -rf dist/client/storybook/weather/data
+          du -sh dist/client
       # 배포 뒤 운영 주소가 이번 배포의 것인지 알아보는 표식(커밋·실행 번호). 예약 배포는 커밋이 같아 실행 번호가 필요함
       - run: echo "$GITHUB_SHA $GITHUB_RUN_ID" > dist/client/deploy.txt
       - uses: actions/upload-pages-artifact@v5

@@ -11,11 +11,19 @@ const OUT = process.argv[2] ?? 'public/weather/data'
 const PLACES = 'public/weather/places.json'
 const HEADERS = { 'User-Agent': 'TerraNova static site build' }
 
-async function get(url: string): Promise<Response> {
-  const response = await fetch(url, {
-    headers: HEADERS,
-    signal: AbortSignal.timeout(180_000),
-  })
+/** 연결이 잠깐 끊기면(GitHub 서버에서 Open-Meteo가 가끔 그럼) 쉬었다 두 번 더 */
+async function get(url: string, left = 2): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(url, {
+      headers: HEADERS,
+      signal: AbortSignal.timeout(180_000),
+    })
+  } catch (error) {
+    if (!left) throw error
+    await new Promise((resolve) => setTimeout(resolve, 15_000))
+    return get(url, left - 1)
+  }
   if (!response.ok) throw new Error(`${response.status} ${url}`)
   return response
 }

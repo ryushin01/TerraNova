@@ -35,6 +35,7 @@ const meta = {
       place: undefined,
       layer: 'temp',
       overlay: undefined,
+      model: 'ecmwf',
       live: [],
       own: [],
       saved: [],
@@ -180,6 +181,33 @@ export const FlatGrid: Story = {
     await canvas.findByRole('complementary', {}, SLOW)
     await userEvent.keyboard('{Escape}')
     await userEvent.click(canvas.getByRole('button', { name: '지구본으로' }))
+  },
+}
+
+export const Models: Story = {
+  play: async ({ canvasElement }) => {
+    // 표본에는 다른 모델이 없으므로 ECMWF의 그림을 GFS의 것으로 내줌. ICON은 없는 채로 둠
+    const real = window.fetch.bind(window)
+    spyOn(window, 'fetch').mockImplementation((input, init) => {
+      const url = input instanceof Request ? input.url : String(input)
+      return url.includes('/gfs/')
+        ? real(url.replace('/gfs/', '/'))
+        : real(input, init)
+    })
+    const canvas = await ready(canvasElement)
+    const time = canvas.getByRole('region', { name: '예보 시각' })
+    await userEvent.click(canvas.getByRole('button', { name: '층 고르기' }))
+    const panel = within(canvas.getByRole('region', { name: '층 고르기' }))
+    await userEvent.click(panel.getByRole('tab', { name: '날씨' }))
+    await userEvent.click(panel.getByRole('button', { name: 'GFS' }))
+    await waitFor(() => expect(time).toHaveTextContent('NOAA GFS'), SLOW)
+    await userEvent.click(panel.getByRole('button', { name: 'ICON' }))
+    await canvas.findByText(/^DWD ICON 자료를 지금은 받지 못했습니다/, {}, SLOW)
+    await expect(time).toHaveTextContent('ECMWF IFS')
+    await expect(panel.getByRole('button', { name: 'ECMWF' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   },
 }
 
