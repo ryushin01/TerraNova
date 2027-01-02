@@ -211,16 +211,18 @@ export const Models: Story = {
   },
 }
 
+/** 우주 지도에서 미션을 이어 넘어온 주소로 엶. 끝나면 되돌림 */
+function arriveWith(mission: string, run: string) {
+  const before = window.location.href
+  const url = new URL(before)
+  url.searchParams.set('mission', mission)
+  url.searchParams.set('run', run)
+  window.history.replaceState(null, '', url)
+  return () => window.history.replaceState(null, '', before)
+}
+
 export const RescueMission: Story = {
-  beforeEach: () => {
-    // 우주 지도에서 넘어온 주소로 열고, 끝나면 되돌림
-    const before = window.location.href
-    const url = new URL(before)
-    url.searchParams.set('mission', 'rescue')
-    url.searchParams.set('run', 'moon.slow.60.20')
-    window.history.replaceState(null, '', url)
-    return () => window.history.replaceState(null, '', before)
-  },
+  beforeEach: () => arriveWith('rescue', 'moon.slow.60.20'),
   play: async ({ canvasElement }) => {
     const canvas = await ready(canvasElement)
     const mission = within(
@@ -255,6 +257,112 @@ export const RescueMission: Story = {
     await expect(
       canvas.queryByRole('region', { name: '귀환선 구조' }),
     ).not.toBeInTheDocument()
+  },
+}
+
+export const StormMission: Story = {
+  beforeEach: () => arriveWith('storm', 'strong.k9.21.20'),
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement)
+    const mission = within(
+      await canvas.findByRole('region', { name: '태양 폭풍 추적' }, SLOW),
+    )
+    const cities = ['스톡홀름', '시카고', '호바트', '이르쿠츠크']
+    for (const name of cities)
+      await userEvent.click(await mission.findByRole('button', { name }, SLOW))
+    // 네 곳을 다 고르면 나머지는 잠기고, 하나를 빼면 다시 열림
+    const last = mission.getByRole('button', { name: '몬트리올' })
+    await expect(last).toBeDisabled()
+    await userEvent.click(mission.getByRole('button', { name: '이르쿠츠크' }))
+    await userEvent.click(last)
+    await expect(
+      mission.getByRole('button', { name: '오로라를 볼 자리 고르기' }),
+    ).toBeDisabled()
+    set({ place: { lat: 35.1, lon: 129.1 } })
+    const send = await mission.findByRole(
+      'button',
+      { name: '경보를 보내고 하늘 보기' },
+      SLOW,
+    )
+    await userEvent.click(send)
+    const result = within(await canvas.findByRole('dialog', {}, SLOW))
+    // 부산은 자기 위도가 낮아 오로라가 보이지 않음. 경보는 모두 맞음
+    await expect(result.getByText('오로라를 놓쳤습니다')).toBeVisible()
+    await expect(result.getByText('36/36')).toBeVisible()
+    await userEvent.click(result.getByText('왜 그 도시가 위험할까요?'))
+    await expect(result.getByText('58°')).toBeVisible()
+    await userEvent.click(
+      result.getByRole('button', { name: '다시 골라 보기' }),
+    )
+    await userEvent.click(
+      mission.getByRole('button', { name: '미션 그만두기' }),
+    )
+  },
+}
+
+export const VoyagerMission: Story = {
+  beforeEach: () => arriveWith('voyager', 'start.launch.24.0'),
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement)
+    const mission = within(
+      await canvas.findByRole('region', { name: '보이저의 길' }, SLOW),
+    )
+    await mission.findByText('번개 가능성', {}, SLOW)
+    // 쏠 수 있는 때까지 시각을 옮김
+    const when = mission.getByRole('slider', { name: '발사 시각(현지)' })
+    const launch = () => mission.queryByRole('button', { name: '발사' })
+    for (let i = 1; i < 40 && !launch(); i++)
+      await fireEvent.change(when, { target: { value: String(i) } })
+    await userEvent.click(mission.getByRole('button', { name: '발사' }))
+    await mission.findByRole('button', { name: '하늘로 올라갑니다…' })
+    // 스토리북에는 우주 지도가 없어 지구에 머물고, 다시 쏠 수 있음
+    await canvas.findByText(/우주 지도에 닿을 수 없어/, {}, SLOW)
+    await waitFor(() => expect(launch()).toBeEnabled(), SLOW)
+    await userEvent.click(
+      mission.getByRole('button', { name: '미션 그만두기' }),
+    )
+    await expect(
+      canvas.queryByRole('region', { name: '보이저의 길' }),
+    ).not.toBeInTheDocument()
+  },
+}
+
+export const AsteroidMission: Story = {
+  beforeEach: () => arriveWith('asteroid', 'long.sahara.48.24'),
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement)
+    const mission = within(
+      await canvas.findByRole('region', { name: '소행성 막기' }, SLOW),
+    )
+    await mission.findByText(/흐르는 줄을 따라가 보고/, {}, SLOW)
+    await expect(
+      mission.getByRole('button', { name: '먼지가 갈 곳 고르기' }),
+    ).toBeDisabled()
+    set({ place: { lat: 18, lon: 4 } })
+    // 표본에는 사하라의 칸이 없으므로 까닭을 알리고 다시 누를 수 있게 둠
+    const go = await mission.findByRole('button', { name: '먼지의 길 보기' })
+    await userEvent.click(go)
+    await mission.findByText(/바람 자료를 받지 못했습니다/, {}, SLOW)
+    await expect(go).toBeEnabled()
+
+    // 이번에는 어느 칸을 물어도 서울 둘레의 바람으로 답함
+    const real = window.fetch.bind(window)
+    spyOn(window, 'fetch').mockImplementation((input, init) => {
+      const url = input instanceof Request ? input.url : String(input)
+      const asked = /p\/\d+-\d+\.bin/
+      return asked.test(url)
+        ? real(url.replace(asked, 'p/10-61.bin'))
+        : real(input, init)
+    })
+    await userEvent.click(go)
+    const result = within(await canvas.findByRole('dialog', {}, SLOW))
+    await expect(result.getByText('먼지가 갈 곳 맞히기')).toBeVisible()
+    await userEvent.click(
+      result.getByRole('button', { name: '지도에서 길 보기' }),
+    )
+    await expect(
+      mission.getByRole('button', { name: '우주 지도에서 새로 시작' }),
+    ).toBeVisible()
   },
 }
 
