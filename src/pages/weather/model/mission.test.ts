@@ -75,6 +75,22 @@ describe('미션 주소', () => {
       points: 30,
     })
   })
+  it('우주 지도가 보내는 모든 판을 읽는다', () => {
+    // Original Universe의 src/pages/cosmos/model/mission.ts와 같은 값. 한쪽을 고치면 함께 고침
+    for (const query of [
+      'mission=rescue&run=moon.fast.60.30',
+      'mission=rescue&run=webb.slow.168.4',
+      'mission=rescue&run=hubble.steady.36.26',
+      'mission=storm&run=strong.k9.21.24',
+      'mission=storm&run=middle.k8.32.16',
+      'mission=storm&run=slow.k7.52.2',
+      'mission=voyager&run=start.launch.24.0',
+      'mission=asteroid&run=early.siberia.30.24',
+      'mission=asteroid&run=long.sahara.48.8',
+      'mission=asteroid&run=late.patagonia.72.24',
+    ])
+      expect(runFrom(`?from=cosmos&${query}`), query).toBeDefined()
+  })
   it('모르는 값이나 범위를 벗어난 값이면 미션이 없는 것으로 본다', () => {
     for (const query of [
       '?mission=rescue',
