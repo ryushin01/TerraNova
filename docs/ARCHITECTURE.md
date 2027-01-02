@@ -36,6 +36,8 @@
 
 날씨 지구본은 따로 흐릅니다. 배포 워크플로가 `scripts/weather/`로 공개 예보를 받아 층 그림(`f/<층>/<시각>.webp`, 밝기가 값)과 5도 칸마다의 지점 파일(`p/<줄>-<칸>.bin`)로 나눠 두고, 미국·독일 모델은 층 그림만 같은 모양으로 `gfs/`·`icon/`에 두고 고를 때 받습니다. 브라우저는 보는 층·시각과 고른 자리의 파일만 받습니다. 3D는 React Three Fiber 없이 three.js 클래스(`ui/globe/WeatherGlobe.ts`)가 그리고, React는 바뀐 상태만 `set()`으로 넘깁니다(매 프레임 React가 다시 그리지 않음).
 
+미션은 형제 사이트 Original Universe의 우주 지도와 이어집니다. 우주 지도가 주소에 `mission`과 `run=<판>.<길>.<시간>.<점수>`를 담아 보내면 `model/mission.ts`가 검사해 읽고, 고른 자리의 지점 예보로 판정합니다. 가장 좋은 점수는 두 사이트가 함께 보는 `localStorage`의 `terranova:missions`에 남습니다. 미션 창은 미션을 열 때만 받습니다.
+
 실시간 층(1.17.0)은 켰을 때만 받습니다. 브라우저가 바로 부를 수 있는 것(레이더·번개·길)은 바로, 열쇠가 필요하거나 서비스가 브라우저를 막는 것은 중계 서버 `relay/`(Cloudflare Worker, 우리 사이트의 요청만 받음)를 거칩니다. 비행기와 특보는 GitHub 작업 `live.yml`이 15분·1시간마다 모아 릴리스 `live-data`에 올린 파일을 중계 서버가 넘깁니다(OpenSky는 Worker를 막고, 특보 원본은 160MB라 그 자리에서 풀 수 없음). 질의는 `api/now.ts`, 자료의 모양은 `model/now.ts`, 그리기는 `ui/globe/`의 `planes`·`alerts`·`radar`·`roads`, 켜고 누르는 것은 `ui/useNow.ts`·`ui/NowCard.tsx`가 맡습니다.
 
 ## 배포 구조

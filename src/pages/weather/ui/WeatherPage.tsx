@@ -19,6 +19,8 @@ import { loadLines, loadPlaces, loadSource } from '../api/load'
 import type { Source } from '../api/load'
 import { MODEL_NAMES, endOf, startOf } from '../model/data'
 import { fromLink } from '../model/link'
+import { runFrom } from '../model/mission'
+import type { Run } from '../model/mission'
 import { nearestCity, searchCities } from '../model/places'
 import type { City, Places } from '../model/places'
 import {
@@ -61,6 +63,16 @@ const PlacePanel = lazy(loadPanel)
 const NowCard = lazy(() =>
   import('./NowCard').then((module) => ({ default: module.NowCard })),
 )
+const MissionPanel = lazy(() =>
+  import('./mission/MissionPanel').then((module) => ({
+    default: module.MissionPanel,
+  })),
+)
+const Capsule = lazy(() =>
+  import('./mission/MissionPanel').then((module) => ({
+    default: module.Capsule,
+  })),
+)
 const loadEngine = () => import('./globe/WeatherGlobe')
 
 const LOOK = ['제주', '도쿄', '레이캬비크', '카이로', '시드니']
@@ -89,6 +101,9 @@ export function WeatherPage() {
   const [panel, setPanel] = useState(false)
   const [say, setSay] = useState('')
   const [leaving, setLeaving] = useState(0)
+  /** 우주 지도에서 이어진 미션 */
+  const [mission, setMission] = useState<Run>()
+  const [falling, setFalling] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const place = useWeather((s) => s.place)
   const flat = useWeather((s) => s.flat)
@@ -145,6 +160,7 @@ export function WeatherPage() {
     const shared = fromLink(window.location.search)
     // 공유받은 자리는 도시 이름까지 찾은 뒤에 엶
     sharedPlace.current = shared.place
+    const asked = runFrom(window.location.search)
     Promise.all([
       loadSource(),
       loadPlaces(),
@@ -171,6 +187,13 @@ export function WeatherPage() {
         setSource(found)
         if (names) setPlaces(names)
         setCoast(lines)
+        setMission(asked)
+        if (asked) {
+          // 새로 고치면 미션이 되풀이되지 않게 주소를 정리
+          const url = new URL(window.location.href)
+          for (const key of ['mission', 'run']) url.searchParams.delete(key)
+          window.history.replaceState(null, '', url)
+        }
         setPhase('ready')
         loadPanel().catch(() => {})
         try {
@@ -343,8 +366,10 @@ export function WeatherPage() {
   useEffect(() => {
     // 좁은 화면에서는 아래가 막대나 창에 가려지므로 그만큼 지구를 올림
     const narrow = window.innerWidth <= 900
-    globe.current?.setShift(!narrow ? 0.012 : place || panel ? 0.185 : 0.1)
-  }, [place, panel, phase])
+    globe.current?.setShift(
+      !narrow ? 0.012 : place || panel || mission ? 0.185 : 0.1,
+    )
+  }, [place, panel, phase, mission])
   useEffect(() => {
     if (globe.current) globe.current.live.still = still
   }, [still, phase])
@@ -458,8 +483,8 @@ export function WeatherPage() {
     <main
       ref={page}
       className={css.page}
-      data-place={Boolean(place)}
-      data-panel={panel}
+      data-place={Boolean(place) && !mission}
+      data-panel={panel || Boolean(mission)}
       data-flat={flat}
     >
       <script dangerouslySetInnerHTML={{ __html: COVER_FIRST }} />
@@ -493,6 +518,11 @@ export function WeatherPage() {
                 : coordinates(place)}
             </span>
           )}
+          {falling && (
+            <Suspense>
+              <Capsule />
+            </Suspense>
+          )}
         </div>
       </div>
       {flat && source && (
@@ -511,6 +541,7 @@ export function WeatherPage() {
         onPhoto={() => void photo()}
         onSay={setSay}
         onLeave={() => void leave()}
+        onMission={() => void leave('&mission=rescue')}
         places={look.map((city) => ({
           name: pick(city.name),
           go: () => visit(city),
@@ -528,6 +559,26 @@ export function WeatherPage() {
           />
         }
       />
+      {mission && source && !flat && (
+        <Suspense>
+          <MissionPanel
+            run={mission}
+            hidden={panel}
+            source={source}
+            places={places}
+            onFall={(now) => {
+              setFalling(now)
+              const at = useWeather.getState().place
+              if (now && at) globe.current?.flyTo(at)
+            }}
+            onClose={() => {
+              setMission(undefined)
+              set({ place: undefined })
+            }}
+            onAgain={() => void leave('&mission=rescue')}
+          />
+        </Suspense>
+      )}
       {panel && !flat && (
         <LayerPanel source={source} onClose={() => setPanel(false)} />
       )}
@@ -552,7 +603,7 @@ export function WeatherPage() {
           </nav>
         </div>
       )}
-      {source && place && (
+      {source && place && !mission && (
         <Suspense>
           <PlacePanel
             // 자리가 바뀌면 창 안의 재생·펼침을 처음으로
@@ -568,7 +619,7 @@ export function WeatherPage() {
         </Suspense>
       )}
       {/* 휴대폰에서 자리 창이 아래 막대를 가렸을 때 층을 여는 단추 */}
-      {source && place && !panel && !flat && (
+      {source && place && !panel && !flat && !mission && (
         <button
           type="button"
           className={css.float}

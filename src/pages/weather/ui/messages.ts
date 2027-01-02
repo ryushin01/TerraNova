@@ -61,6 +61,11 @@ export const MESSAGES = {
   ],
   'explore.cosmos': ['우주 지도', 'Map of the universe'],
   'explore.cosmosNote': ['별에서 우주의 끝까지', 'From the stars to the edge'],
+  'explore.mission': ['미션: 귀환선 구조', 'Mission: bring Dawn 7 home'],
+  'explore.missionNote': [
+    '우주에서 찾아 실제 예보로 고른 바다에 내리기',
+    'Find it in space, then land it on a sea picked from the real forecast',
+  ],
   'explore.places': ['가 볼 곳', 'Places to look'],
 
   'search.label': ['도시 찾기', 'Find a city'],

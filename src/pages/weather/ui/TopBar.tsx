@@ -291,12 +291,14 @@ export function TopBar({
   onPhoto,
   onSay,
   onLeave,
+  onMission,
   places,
 }: {
   search: ReactNode
   onPhoto: () => void
   onSay: (text: string) => void
   onLeave: () => void
+  onMission: () => void
   places: readonly { name: string; go: () => void }[]
 }) {
   const { t } = useT()
@@ -398,6 +400,18 @@ export function TopBar({
                   >
                     <b>{t('explore.cosmos')}</b>
                     <small>{t('explore.cosmosNote')}</small>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close()
+                      onMission()
+                    }}
+                  >
+                    <b>{t('explore.mission')}</b>
+                    <small>{t('explore.missionNote')}</small>
                   </button>
                 </li>
               </ul>
