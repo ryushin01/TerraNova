@@ -35,6 +35,7 @@ import { sunUnder } from '../../model/sky'
 import { FlowLines, readField } from './flow'
 import type { Focus } from './flow'
 import { LiveLayers } from './live'
+import { RoadTiles } from './roads'
 import { Frames, asField, loadBitmap } from './frames'
 import { CloudShell } from './clouds'
 import {
@@ -152,6 +153,7 @@ export class WeatherGlobe {
   readonly live = new LiveLayers()
   private readonly outlines?: LineSegments<BufferGeometry, ShaderMaterial>
   private roads?: LineSegments<BufferGeometry, ShaderMaterial>
+  private tiles?: RoadTiles
   private asked = false
   private readonly cover = new CloudShell(1.011)
   private readonly empty = blank()
@@ -340,6 +342,8 @@ export class WeatherGlobe {
     if (this.disposed) return
     this.roads = this.coast(lines)
     this.scene.add(this.roads)
+    this.tiles = new RoadTiles(this.roads.material)
+    this.scene.add(this.tiles.group)
   }
 
   /** 땅과 고른 층의 첫 그림까지 입혀져 보여 줄 만한지. 그림이 끊겨도 4초 뒤에는 보임 */
@@ -429,6 +433,7 @@ export class WeatherGlobe {
     this.flow.dispose()
     this.live.dispose()
     this.cover.dispose()
+    this.tiles?.dispose()
     for (const lines of [this.outlines, this.roads]) {
       lines?.geometry.dispose()
       lines?.material.dispose()
@@ -610,6 +615,11 @@ export class WeatherGlobe {
     return 0.0036 * Math.min(1.3, (this.distance - 1) / 3.05)
   }
 
+  /** 보고 있는 가운데(도)와 화면에 드는 반지름(라디안) */
+  private seen() {
+    return { lat: this.lat, lon: this.lon, reach: this.focus().reach }
+  }
+
   private focus(): Focus {
     // 화면에 드는 지구의 반지름(라디안)
     const reach = Math.min(
@@ -706,8 +716,10 @@ export class WeatherGlobe {
       lines.material.uniforms.uNear.value = near
       lines.material.uniforms.uClose.value = close
     }
-    if (this.roads) this.roads.visible = state.roads && near > 0
-    else if (near > 0 && state.roads && !this.asked) {
+    if (this.roads) {
+      this.tiles?.update(this.last, state.roads && near > 0, this.seen())
+      this.roads.visible = state.roads && near > 0 && !this.tiles?.ready
+    } else if (near > 0 && state.roads && !this.asked) {
       this.asked = true
       this.callbacks.onNear()
     }
@@ -715,7 +727,12 @@ export class WeatherGlobe {
     this.cover.show(cover, sun)
     if (state.cover) this.cover.loadPattern(TEXTURES.clouds)
     this.blow(layer, seconds)
-    this.live.update(state.time, this.last, sun)
+    this.live.update(state.time, this.last, sun, {
+      ...this.seen(),
+      distance: this.distance,
+      width: this.width,
+      height: this.height,
+    })
     this.renderer.render(this.scene, this.camera)
   }
 

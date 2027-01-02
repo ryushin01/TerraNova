@@ -282,6 +282,16 @@
   background: var(--glass);
   font-size: 0.8125rem;
 
+  /* 비행기·특보·웹캠은 내용이 길어 위로 늘어나고 그 안에서 굴림 */
+  &[data-card='true'] {
+    align-items: flex-start;
+    width: 23rem;
+    max-height: min(24rem, calc(100dvh - 22rem));
+    padding: 0.875rem 0.5rem 0.875rem 1rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
   & h2 {
     font-size: 0.9375rem;
     font-weight: 600;
@@ -1118,6 +1128,158 @@
     &:hover {
       text-decoration: underline;
     }
+  }
+}
+
+.more {
+  min-height: 2.25rem;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--sky);
+  font-size: 0.8125rem;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--sky);
+  }
+}
+
+.planes {
+  padding-bottom: 0.875rem;
+
+  & > p {
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+
+  & > input {
+    width: 100%;
+    min-height: 2.5rem;
+    margin: 0.5rem 0;
+    padding: 0 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: rgb(255 255 255 / 5%);
+    color: inherit;
+
+    /* 16px보다 작으면 아이폰이 화면을 확대함 */
+    font-size: 1rem;
+  }
+
+  & > ul {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.375rem;
+    list-style: none;
+  }
+
+  & button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.25rem;
+    width: 100%;
+    height: 100%;
+    min-height: 4.25rem;
+    padding: 0.5rem 0.125rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: rgb(255 255 255 / 4%);
+    color: var(--muted);
+    font-size: 0.6875rem;
+    line-height: 1.25;
+    word-break: keep-all;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      border-color: var(--sky);
+      background: rgb(90 170 255 / 18%);
+      color: #fff;
+    }
+  }
+
+  & svg {
+    width: 1.625rem;
+    height: 1.625rem;
+    fill: currentcolor;
+  }
+}
+
+.card {
+  flex: 1;
+  min-width: 0;
+
+  & h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+
+    & i {
+      flex: none;
+      width: 0.625rem;
+      height: 0.625rem;
+      border-radius: 50%;
+    }
+  }
+
+  & ul {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0.5rem 0;
+    list-style: none;
+  }
+
+  & summary {
+    padding: 0.25rem 0;
+    color: var(--sky);
+    font-size: 0.7812rem;
+    cursor: pointer;
+  }
+
+  & a {
+    color: var(--sky);
+  }
+
+  & img {
+    width: 100%;
+    height: auto;
+    margin: 0.5rem 0 0.25rem;
+    border-radius: 0.75rem;
+  }
+
+  & dl {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem 0.75rem;
+    margin: 0.625rem 0;
+  }
+
+  & dt {
+    color: var(--dim);
+    font-size: 0.6875rem;
+  }
+
+  & dd {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+}
+
+/* 둘을 합쳐 적어 .item p보다 앞서게 */
+.card .route {
+  margin-top: 0.375rem;
+  color: #fff;
+  font-size: 0.8438rem;
+
+  & span {
+    margin: 0 0.5rem;
+    color: var(--sky);
   }
 }
 

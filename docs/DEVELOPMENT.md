@@ -115,6 +115,7 @@
 
 - **구조**: `model/`(층의 색·눈금, 지점 예보 읽기, 평년·물때·파도타기·위성 계산, 공유 주소), `api/`(자료 파일을 받아 풀기), `ui/globe/`(three.js 지구. 시뮬레이터와 달리 React Three Fiber 없이 `WeatherGlobe` 클래스 하나가 그림), `ui/panel/`(자리 창), `ui/FlatMap.tsx`(평면 격자). 3D와 평면 지도는 필요할 때 따로 받습니다.
 - **자료 세 벌**: `public/weather/data/`(배포 때 새로 받는 예보, 커밋하지 않음)가 있으면 그것을, 없으면 `public/weather/sample/`(커밋한 작은 표본)을 읽습니다. 그래서 CI와 새로 받은 저장소에서도 화면이 뜹니다. 평년·물때·도시·선은 바뀌지 않아 커밋해 둡니다.
+- **실시간 층**: 비행기·특보 파일은 `node scripts/weather/now.ts planes <폴더>`·`alerts <폴더>`로 만들어 볼 수 있습니다. 중계 서버는 `cd relay && npx wrangler@4 deploy`(로그인 필요)로 올리고, 로컬 개발 서버(`localhost`)의 요청도 받습니다. 화면 시험(스토리 `RightNow`)은 가짜 응답으로 돕니다.
 - **새 예보로 보기**: `data-sources.md`의 명령으로 `public/weather/data/`를 만들고 `pnpm dev`. 표본으로 시험할 때는 그 폴더를 밖으로 치웁니다.
 - **휴대폰 창**: 층 창과 자리 창은 `useSheet`가 높이를 정합니다(처음 54%·47%, 손잡이를 끌거나 누름).
 - **테스트**: `model/*.test.ts`(물때는 NOAA 공식 예측과 견줌), `WeatherPage.stories.tsx`(실제 지구로 층·자리·시각을 눌러 봄, 시각 회귀에서는 뺌), `e2e/weather.spec.ts`, `e2e/no-webgl.spec.ts`, `e2e/offline.spec.ts`(끊겼을 때의 안내).
@@ -164,7 +165,7 @@
 ### 오프라인 동작
 
 - **RSS 피드**(`feed.xml`): `vite.config.ts`의 `feedPlugin()`(`scripts/vite-feed.ts`)이 브라우저용 빌드(client)에만 파일을 냅니다. 입력은 `public/data/today.json`(최근 지진 30건·최근 24시간 Kp 최댓값)과 `CHANGELOG.md`(최근 릴리스 10건, "## x.y.z - 날짜" 절의 첫 문단이 요약)이고, 현재 시각을 쓰지 않아 같은 입력이면 같은 결과입니다(갱신 시각은 자료를 받은 시각). 항목 상한은 41개입니다. CHANGELOG 절 제목 형식을 바꾸면 릴리스 항목이 사라지니 `scripts/vite-feed.test.ts`가 실패합니다. 서비스 워커의 미리 받기 목록에는 넣지 않습니다.
-- 방문자 브라우저는 외부 API·CDN·분석·오류 수집 서비스를 부르지 않습니다. 글꼴(Epilogue·페이퍼로지)·텍스처·고도 패치·오늘의 지구 자료가 모두 사이트 안 파일이고, 비밀값(`.env`) 없이 `pnpm install → pnpm dev`, `pnpm build → pnpm preview`가 바로 동작합니다. 외부 네트워크는 배포할 때 오늘의 지구 자료를 받는 `scripts/fetch-today.ts`만 쓰며, 실패하면 저장소의 마지막 자료로 배포합니다.
+- 방문자 브라우저는 외부 API·CDN·분석·오류 수집 서비스를 부르지 않습니다(예외: 날씨 지구본의 실시간 층). 글꼴(Epilogue·페이퍼로지)·텍스처·고도 패치·오늘의 지구 자료가 모두 사이트 안 파일이고, 비밀값(`.env`) 없이 `pnpm install → pnpm dev`, `pnpm build → pnpm preview`가 바로 동작합니다. 외부 네트워크는 배포할 때 오늘의 지구 자료를 받는 `scripts/fetch-today.ts`만 쓰며, 실패하면 저장소의 마지막 자료로 배포합니다.
 - 오늘의 지구 자료 파일(`data/today.json`)까지 받지 못하면(서비스 워커 캐시도 없는 첫 방문 중 끊김 등) 코드에 넣어 둔 스냅숏(`api/today-snapshot.json`, 필요할 때만 받는 조각)을 보여 주고 "오프라인 자료로 표시 중"을 `role="status"`로 알립니다. "다시 시도"나 다음 불러오기에서 사이트 자료를 다시 받습니다. 스냅숏은 커밋할 때의 자료라 기준 시각이 오래될 수 있어, 큰 변경 때 `public/data/today.json`을 복사해 갱신합니다.
 - `e2e/offline.spec.ts`(CI의 `pnpm test:e2e`에 포함):
   - 첫 방문: 서비스 워커를 막고 localhost 밖 요청을 모두 중단한 채 재해 8종(해수면·화산·쓰나미·지진·소행성·태양 폭풍·산불·가뭄)·구조물·배출 정책·미션·훈련 장면·오늘의 지구·공유 링크·영어·모바일·404가 내용과 함께 뜨고, 화면마다 axe(WCAG 2.2 AA)를 통과하며, 외부 요청과 페이지 오류가 하나도 없는지 봅니다.

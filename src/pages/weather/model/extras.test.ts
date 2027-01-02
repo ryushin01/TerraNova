@@ -32,7 +32,7 @@ describe('공유 주소', () => {
   })
   it('모르는 값과 범위를 벗어난 값은 버린다', () => {
     expect(
-      fromLink('?at=95,10&layer=ufo&over=wind&live=planes&time=어제&map=3d'),
+      fromLink('?at=95,10&layer=ufo&over=wind&live=ufo&time=어제&map=3d'),
     ).toEqual({})
     expect(fromLink('?at=,&layer=')).toEqual({})
   })

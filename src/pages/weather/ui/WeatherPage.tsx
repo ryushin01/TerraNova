@@ -34,8 +34,8 @@ import warp from './warp/warp.module.css'
 import { useLeave } from './useLeave'
 import { useClock } from './panel/clock'
 import { useLive } from './useLive'
+import { useNow } from './useNow'
 import type { LiveItem } from './useLive'
-import { PlacePanel } from './panel/PlacePanel'
 import { LayerBar, LayerPanel } from './LayerBar'
 import { SearchBox } from './SearchBox'
 import { Timeline } from './Timeline'
@@ -49,6 +49,15 @@ import css from './weather.module.css'
 // 3D 엔진(three.js)과 평면 지도는 글과 단추가 뜬 뒤에 받음
 const FlatMap = lazy(() =>
   import('./FlatMap').then((module) => ({ default: module.FlatMap })),
+)
+// 자리 창은 크므로 따로 두고, 첫 화면이 뜬 뒤 미리 받아 눌렀을 때 기다리지 않게 함
+const loadPanel = () =>
+  import('./panel/PlacePanel').then((module) => ({
+    default: module.PlacePanel,
+  }))
+const PlacePanel = lazy(loadPanel)
+const NowCard = lazy(() =>
+  import('./NowCard').then((module) => ({ default: module.NowCard })),
 )
 const loadEngine = () => import('./globe/WeatherGlobe')
 
@@ -85,7 +94,17 @@ export function WeatherPage() {
   const liveLayer = useRef<HTMLDivElement>(null)
   const [item, setItem] = useState<LiveItem>()
   const currentGlobe = useCallback(() => globe.current, [])
-  const live = useLive(source, currentGlobe)
+  /** 다가가서 보고 있는 곳(1도 칸). 둘레의 웹캠을 더 받는 데 씀 */
+  const [close, setClose] = useState<LatLon>()
+  const fresh = useNow(Boolean(source), currentGlobe, close)
+  const live = useLive(source, currentGlobe, fresh.path)
+  const [opened, setOpened] = useState(0)
+  const [radarAt, setRadarAt] = useState<number>()
+  const show = useCallback((next?: LiveItem) => {
+    setItem(next)
+    setOpened(Date.now())
+    set({ plane: next?.plane })
+  }, [])
   const clock = useClock()
   const still = usePrefersReducedMotion()
   const [drawn, setDrawn] = useState(false)
@@ -93,10 +112,13 @@ export function WeatherPage() {
   const [cloud, setCloud] = useState<number>()
   // 매 프레임 도는 엔진이 늘 최신 자료를 읽도록
   const liveRef = useRef(live)
+  const freshRef = useRef(fresh)
   useEffect(() => {
     liveRef.current = live
+    freshRef.current = fresh
   })
   const saved = useWeather((s) => s.saved)
+  const roads = useWeather((s) => s.settings.roads)
 
   const openPlace = useCallback((at: LatLon, city?: City) => {
     set({
@@ -143,6 +165,7 @@ export function WeatherPage() {
         if (names) setPlaces(names)
         setCoast(lines)
         setPhase('ready')
+        loadPanel().catch(() => {})
         try {
           if (!engine) throw new Error('3D 코드를 받지 못함')
           globe.current = new engine.WeatherGlobe(
@@ -155,8 +178,14 @@ export function WeatherPage() {
             {
               onTap: (at, x, y) => {
                 const hit = nearestLive(x, y)
-                setItem(hit)
-                if (!hit && at) openPlaceRef.current(at)
+                const alerts = !hit && at ? freshRef.current.alertsAt(at) : []
+                show(
+                  hit ??
+                    (at && alerts.length
+                      ? { ...at, title: '', note: '', alerts }
+                      : undefined),
+                )
+                if (!hit && at && !alerts.length) openPlaceRef.current(at)
               },
               onLeave: setLeaving,
               onMove: () => {
@@ -168,10 +197,12 @@ export function WeatherPage() {
                 moveLive()
                 setDrawn(globe.current?.ready ?? false)
                 setCloud(globe.current?.live.shown)
+                setRadarAt(globe.current?.live.radar.shown)
+                watch()
               },
               onNear: () =>
                 void loadLines('roads')
-                  .then((roads) => globe.current?.addRoads(roads))
+                  .then((coarse) => globe.current?.addRoads(coarse))
                   .catch(() => {}),
             },
           )
@@ -196,6 +227,7 @@ export function WeatherPage() {
       let best: { one: LiveItem; gap: number } | undefined
       for (const one of [
         ...items,
+        ...freshRef.current.spots(),
         ...everySatellite(useWeather.getState().time),
       ]) {
         const at = globe.current?.screenOf(one, one.radius)
@@ -204,6 +236,18 @@ export function WeatherPage() {
         if (gap < (best?.gap ?? 16)) best = { one, gap }
       }
       return best?.one
+    }
+    const watch = () => {
+      const at = globe.current
+      if (!at) return
+      const next =
+        at.distance < 2.1
+          ? { lat: Math.round(at.lat), lon: Math.round(at.lon) }
+          : undefined
+      // 값이 그대로면 앞의 것을 돌려줘 다시 그리지 않음
+      setClose((old) =>
+        old?.lat === next?.lat && old?.lon === next?.lon ? old : next,
+      )
     }
     // 태풍과 우주 정거장의 이름표. 몇 개뿐이라 매번 다시 놓음
     const moveLive = () => {
@@ -242,7 +286,7 @@ export function WeatherPage() {
       globe.current = undefined
       labels.current = undefined
     }
-  }, [attempt])
+  }, [attempt, show])
 
   // 지도를 눌렀을 때: 가까운 도시가 있으면 그 이름을 씀
   const openPlaceRef = useRef(openPlace)
@@ -269,13 +313,13 @@ export function WeatherPage() {
   }, [places, openPlace, phase])
 
   // 상태가 바뀔 때마다 엔진에 알림
-  useEffect(
-    () =>
-      useWeather.subscribe(() =>
-        globe.current?.set(stateOf(source && `${source.base}photo.jpg`)),
-      ),
-    [source],
-  )
+  useEffect(() => {
+    const tell = () =>
+      globe.current?.set(stateOf(source && `${source.base}photo.jpg`))
+    // 공유 주소의 자리는 여기보다 먼저 정해지므로 한 번 바로 알림(아니면 고른 자리를 두고 계속 돎)
+    tell()
+    return useWeather.subscribe(tell)
+  }, [source])
   useEffect(() => labels.current?.clear(), [locale])
   useEffect(() => {
     // 좁은 화면에서는 아래가 막대나 창에 가려지므로 그만큼 지구를 올림
@@ -477,6 +521,12 @@ export function WeatherPage() {
             <a href="https://github.com/ryushin01/TerraNova/blob/main/docs/data-sources.md">
               {t('nav.sources')}
             </a>
+            {/* 길 타일의 이용 조건: 보이는 동안 출처를 적음 */}
+            {close && roads && (
+              <a href="https://www.openstreetmap.org/copyright">
+                {t('map.credit')}
+              </a>
+            )}
             <button type="button" onClick={() => void leave()}>
               {t('nav.leave')}
             </button>
@@ -484,17 +534,19 @@ export function WeatherPage() {
         </div>
       )}
       {source && place && (
-        <PlacePanel
-          // 자리가 바뀌면 창 안의 재생·펼침을 처음으로
-          key={`${place.lat},${place.lon}`}
-          source={source}
-          place={place}
-          countryName={countryName}
-          saved={saved.some(
-            (one) => one.lat === place.lat && one.lon === place.lon,
-          )}
-          onSave={() => toggleSaved(place)}
-        />
+        <Suspense>
+          <PlacePanel
+            // 자리가 바뀌면 창 안의 재생·펼침을 처음으로
+            key={`${place.lat},${place.lon}`}
+            source={source}
+            place={place}
+            countryName={countryName}
+            saved={saved.some(
+              (one) => one.lat === place.lat && one.lon === place.lon,
+            )}
+            onSave={() => toggleSaved(place)}
+          />
+        </Suspense>
       )}
       {/* 휴대폰에서 자리 창이 아래 막대를 가렸을 때 층을 여는 단추 */}
       {source && place && !panel && !flat && (
@@ -541,24 +593,46 @@ export function WeatherPage() {
         </div>
       )}
       {item ? (
-        <section className={css.item} aria-label={item.title} data-ui>
-          <div>
-            <h2>{item.title}</h2>
-            <p>{item.note}</p>
-          </div>
+        <section
+          key={`${item.lat},${item.lon}`}
+          className={css.item}
+          data-card={Boolean(item.plane ?? item.cam ?? item.alerts)}
+          aria-label={item.title || t('live.card')}
+          data-ui
+        >
+          {source && (item.plane ?? item.cam ?? item.alerts) ? (
+            <Suspense fallback={<div className={css.card} />}>
+              <NowCard
+                item={item}
+                source={source}
+                opened={opened}
+                onForecast={() => {
+                  show()
+                  pickPlace(item)
+                }}
+              />
+            </Suspense>
+          ) : (
+            <div>
+              <h2>{item.title}</h2>
+              <p>{item.note}</p>
+            </div>
+          )}
           <button
             type="button"
             className={css.bare}
             aria-label={t('place.close')}
-            onClick={() => setItem(undefined)}
+            onClick={() => show()}
           >
             <Icon name="close" size={17} />
           </button>
         </section>
-      ) : live.calm || live.failed ? (
+      ) : live.calm || live.failed || fresh.failed ? (
         <p role="status" className={css.item}>
-          {t(live.failed ? 'live.failed' : 'live.calm')}
+          {t(live.failed || fresh.failed ? 'live.failed' : 'live.calm')}
         </p>
+      ) : fresh.radar && radarAt !== undefined ? (
+        <p className={css.item}>{t('radar.at', { d: clock.full(radarAt) })}</p>
       ) : (
         live.clouds &&
         cloud !== undefined && (

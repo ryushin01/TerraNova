@@ -6,6 +6,7 @@ import type { LatLon } from '@/shared/lib'
 import { startOf } from './data'
 import type { Meta } from './data'
 import type { Live } from './layers'
+import type { Plane } from './now'
 import type { OwnLayer } from './own'
 import type { UnitSystem } from './units'
 
@@ -46,6 +47,12 @@ interface WeatherState {
   layer: string
   overlay?: string
   live: readonly Live[]
+  /** 비행기 거르기: 갈래(비었으면 모두)와 찾는 글 */
+  planes: { kinds: readonly number[]; query: string }
+  /** 길을 그릴, 지금 고른 비행기 */
+  plane?: Plane
+  /** 비 레이더를 되풀이해 흘릴지 */
+  radarLoop: boolean
   /** 내가 올린 층(이 화면에만 있고 밖으로 보내지 않음) */
   own: readonly OwnLayer[]
   place?: Place
@@ -78,6 +85,8 @@ export const useWeather = create<WeatherState>()(() => ({
   speed: 1,
   layer: 'temp',
   live: [],
+  planes: { kinds: [], query: '' },
+  radarLoop: false,
   own: [],
   saved: [],
   flat: false,

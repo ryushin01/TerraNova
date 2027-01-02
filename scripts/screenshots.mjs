@@ -361,6 +361,8 @@ for (const [name, query, role, ready, size = { width: 1440, height: 900 }] of [
   ['weather', '', 'slider', '예보 시각'],
   ['weather-city', '?at=35.1,129.04', 'tab', '예보'],
   ['weather-grid', '', 'button', '평면 격자 지도'],
+  ['weather-planes', '?live=planes', 'button', '층 고르기'],
+  ['weather-alerts', '?live=alerts', 'slider', '예보 시각'],
   [
     'weather-mobile',
     '?at=37.57,126.98',
@@ -381,6 +383,15 @@ for (const [name, query, role, ready, size = { width: 1440, height: 900 }] of [
   const target = page.getByRole(role, { name: ready, exact: true })
   await target.waitFor({ timeout: 60_000 })
   if (name === 'weather-grid') await target.click()
+  // 비행기와 특보는 그때그때 달라 찍을 때마다 그림이 바뀜
+  if (name === 'weather-planes') {
+    await target.click()
+    await page.getByRole('tab', { name: '지금' }).click()
+  }
+  if (name === 'weather-alerts') {
+    await page.waitForTimeout(8000)
+    await page.mouse.click(740, 135)
+  }
   await shot(page, name, 8000)
   await context.close()
 }
