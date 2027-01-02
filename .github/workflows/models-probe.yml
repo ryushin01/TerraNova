@@ -26,3 +26,21 @@ jobs:
           name: ${{ matrix.model }}
           path: out
           retention-days: 2
+  points:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: pip install --quiet --requirement scripts/weather/requirements.txt
+      - run: |
+          time python scripts/weather/forecast.py "$RUNNER_TEMP/w" "$RUNNER_TEMP/grib" out
+          du -sh out out/p
+          mkdir keep && cp out/meta.json keep/ && mkdir keep/p && for n in 10-61 10-62 7-35 7-36 13-42; do cp out/p/$n.bin keep/p/; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: points
+          path: keep
+          retention-days: 2
