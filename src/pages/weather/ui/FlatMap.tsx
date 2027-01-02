@@ -276,13 +276,14 @@ export function FlatMap({
   // 24시간 동안의 그림을 받아 셈
   useEffect(() => {
     let gone = false
-    /** 한 모델의 24시간. 그 시각을 모두 계산하지 않았으면 오류 */
-    const day = async (folder: string, frame: FrameInfo) => {
+    /** 한 모델의 24시간. 평균에 더하는 모델(whole)은 24시간을 다 계산하지 않았으면 오류 */
+    const day = async (folder: string, frame: FrameInfo, whole: boolean) => {
       const from = [...frame.steps].reverse().find((step) => step <= first) ?? 0
       const steps = frame.steps.filter(
         (step) => step >= from && step <= first + 24,
       )
-      if (steps.at(-1) !== first + 24) throw new Error('그 시각이 없음')
+      if (whole && steps.at(-1) !== first + 24)
+        throw new Error('그 시각이 없음')
       const frames = await Promise.all(
         steps.map(async (step) => {
           const before = frame.steps[frame.steps.indexOf(step) - 1] ?? step
@@ -303,10 +304,10 @@ export function FlatMap({
       const { base: folder, layers } = await queryClient.fetchQuery(
         modelFramesQuery(source, id),
       )
-      return day(folder, layers[SOURCE[kind]])
+      return day(folder, layers[SOURCE[kind]], true)
     })
     // ECMWF는 꼭 있어야 하고, 나머지는 받은 만큼만 함께 평균냄
-    Promise.all([day(base, info), Promise.allSettled(others)])
+    Promise.all([day(base, info, false), Promise.allSettled(others)])
       .then(([main, rest]) => {
         if (gone) return
         grid.current = average([
