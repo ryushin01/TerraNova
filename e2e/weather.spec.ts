@@ -240,6 +240,54 @@ for (const [name, viewport] of [
     expect(errors).toEqual([])
   })
 
+test('휴대폰: 폭풍 미션에서 도시 네 곳에 경보를 내고 하늘을 본다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { errors } = await watch(page)
+  await page.goto('/weather?mission=storm&run=strong.k9.21.20')
+  const mission = page.getByRole('region', { name: '태양 폭풍 추적' })
+  await expect(mission).toBeVisible(SLOW)
+  for (const name of ['스톡홀름', '시카고', '호바트', '몬트리올'])
+    await mission.getByRole('button', { name }).click()
+  await expectAccessible(page, '폭풍 미션')
+  const box = page.getByRole('combobox', { name: '도시 찾기' })
+  await box.fill('부산')
+  await box.press('Enter')
+  const send = mission.getByRole('button', { name: '경보를 보내고 하늘 보기' })
+  await expect(send).toBeEnabled(SLOW)
+  // 읽은 값까지 창이 저절로 내려가 있어야 함
+  await expect(mission.getByText('자기 위도')).toBeInViewport()
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+  await send.click()
+  const result = page.getByRole('dialog')
+  await result.getByText('왜 그 도시가 위험할까요?').click()
+  await expectAccessible(page, '폭풍 미션 결과')
+  expect(errors).toEqual([])
+})
+
+test('보이저 미션에서 발사할 때를 정해 쏘아 올리면 우주 지도로 이어진다', async ({
+  page,
+}) => {
+  await page.route('**/Original_Universe/cosmos/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<title>우주 지도</title>',
+    }),
+  )
+  await page.goto('/weather?mission=voyager&run=start.launch.24.0')
+  const mission = page.getByRole('region', { name: '보이저의 길' })
+  await expect(mission.getByText('번개 가능성')).toBeVisible(SLOW)
+  await expectAccessible(page, '보이저 미션')
+  // 밤에는 창이 닫혀 있으므로 쏠 수 있는 때까지 시각을 옮김
+  const when = mission.getByRole('slider', { name: '발사 시각(현지)' })
+  const launch = mission.getByRole('button', { name: '발사', exact: true })
+  for (let i = 0; i < 40 && !(await launch.isVisible()); i++)
+    await when.press('ArrowRight')
+  await launch.click()
+  await page.waitForURL(/mission=voyager&run=launch\.\d+$/)
+})
+
 test('키보드만으로 시각을 옮기고 지구본을 돌려 자리를 연다', async ({
   page,
 }) => {

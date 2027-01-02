@@ -175,6 +175,10 @@ node scripts/weather/live.ts public/weather/data          # 지금 자료, 모�
 python scripts/weather/sample.py public/weather/data public/weather/sample
 ```
 
+미션 "태양 폭풍 추적"의 자기 위도는 지구 자기장 쌍극자의 2025년 북쪽 끝(북위 80.8도, 서경 72.7도, [IGRF-14](https://www.ncei.noaa.gov/products/international-geomagnetic-reference-field))으로, 오로라가 내려오는 선은 [NOAA 우주기상예측센터의 Kp 표](https://www.swpc.noaa.gov/content/tips-viewing-aurora)로 셈합니다. 전력망이 위험한 선(오로라보다 3도 낮은 자기 위도)은 어림입니다.
+
+미션 "소행성 막기"의 먼지 길은 받아 둔 지점 예보의 땅 위 10m 바람을 세 시간씩 이어 셈합니다. 먼지가 뜬 높이의 바람을 땅의 1.5배로 어림한 것이라 실제 먼지 확산 예보가 아닙니다.
+
 색 막대의 범위와 배치는 참고한 화면을 잰 값입니다([대조표](WEATHER-REFERENCE.md)).
 
 ## 3D 모형(glTF)

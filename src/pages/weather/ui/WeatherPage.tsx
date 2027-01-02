@@ -19,7 +19,7 @@ import { loadLines, loadPlaces, loadSource } from '../api/load'
 import type { Source } from '../api/load'
 import { MODEL_NAMES, endOf, startOf } from '../model/data'
 import { fromLink } from '../model/link'
-import { runFrom } from '../model/mission'
+import { magneticRings, ovalOf, riskOf, runFrom } from '../model/mission'
 import type { Run } from '../model/mission'
 import { nearestCity, searchCities } from '../model/places'
 import type { City, Places } from '../model/places'
@@ -47,6 +47,7 @@ import { TopBar } from './TopBar'
 import { useT } from './i18n'
 import { Icon } from './icons'
 import { Labels } from './globe/Labels'
+import type { Way } from './globe/live'
 import type { GlobeState, WeatherGlobe } from './globe/WeatherGlobe'
 import css from './weather.module.css'
 
@@ -69,8 +70,13 @@ const MissionPanel = lazy(() =>
   })),
 )
 const Capsule = lazy(() =>
-  import('./mission/MissionPanel').then((module) => ({
+  import('./mission/Capsule').then((module) => ({
     default: module.Capsule,
+  })),
+)
+const Rocket = lazy(() =>
+  import('./mission/Capsule').then((module) => ({
+    default: module.Rocket,
   })),
 )
 const loadEngine = () => import('./globe/WeatherGlobe')
@@ -104,6 +110,8 @@ export function WeatherPage() {
   /** 우주 지도에서 이어진 미션 */
   const [mission, setMission] = useState<Run>()
   const [falling, setFalling] = useState(false)
+  /** 미션이 지구 위에 그리는 선(먼지의 길 등) */
+  const [missionWays, setMissionWays] = useState<readonly Way[]>([])
   const [attempt, setAttempt] = useState(0)
   const place = useWeather((s) => s.place)
   const flat = useWeather((s) => s.flat)
@@ -114,7 +122,26 @@ export function WeatherPage() {
   /** 다가가서 보고 있는 곳(1도 칸). 둘레의 웹캠을 더 받는 데 씀 */
   const [close, setClose] = useState<LatLon>()
   const fresh = useNow(Boolean(source), currentGlobe, close)
-  const live = useLive(source, currentGlobe, fresh.path)
+  // 폭풍 미션: 오로라가 내려오는 선과 전력망이 위험한 선
+  const paths = useMemo(
+    (): Way[] =>
+      mission?.mission !== 'storm'
+        ? [...fresh.path, ...missionWays]
+        : [
+            ...fresh.path,
+            ...magneticRings(ovalOf(mission.kp)).map((points): Way => ({
+              points,
+              colour: [0.42, 1, 0.66],
+            })),
+            ...magneticRings(riskOf(mission.kp)).map((points): Way => ({
+              points,
+              colour: [1, 0.62, 0.3],
+              dashed: true,
+            })),
+          ],
+    [fresh.path, mission, missionWays],
+  )
+  const live = useLive(source, currentGlobe, paths)
   const [opened, setOpened] = useState(0)
   const [radarAt, setRadarAt] = useState<number>()
   const show = useCallback((next?: LiveItem) => {
@@ -520,7 +547,7 @@ export function WeatherPage() {
           )}
           {falling && (
             <Suspense>
-              <Capsule />
+              {mission?.mission === 'voyager' ? <Rocket /> : <Capsule />}
             </Suspense>
           )}
         </div>
@@ -541,7 +568,7 @@ export function WeatherPage() {
         onPhoto={() => void photo()}
         onSay={setSay}
         onLeave={() => void leave()}
-        onMission={() => void leave('&mission=rescue')}
+        onMission={() => void leave('&mission=list')}
         places={look.map((city) => ({
           name: pick(city.name),
           go: () => visit(city),
@@ -566,6 +593,8 @@ export function WeatherPage() {
             hidden={panel}
             source={source}
             places={places}
+            onWays={setMissionWays}
+            onShow={(at) => globe.current?.flyTo(at, 3.2)}
             onFall={(now) => {
               setFalling(now)
               const at = useWeather.getState().place
@@ -573,9 +602,11 @@ export function WeatherPage() {
             }}
             onClose={() => {
               setMission(undefined)
+              setMissionWays([])
               set({ place: undefined })
             }}
-            onAgain={() => void leave('&mission=rescue')}
+            onLeave={(more) => void leave(more)}
+            onAgain={() => void leave(`&mission=${mission.mission}`)}
           />
         </Suspense>
       )}
