@@ -18,7 +18,8 @@ export function RootDocument({ children }: { children: ReactNode }) {
   useReloadOnStaleBuild()
   return (
     // 첫 값은 한국어. 저장된 언어는 useLocaleSync가 브라우저에서 바꿉니다
-    <html lang="ko">
+    // 우주에서 넘어오면 첫 화면을 덮으려고 이 태그에 표시가 먼저 달림(pages/weather/ui/warp/frame.ts)
+    <html lang="ko" suppressHydrationWarning>
       <head>
         {/* 라우트의 head()가 정한 제목·메타·스타일 링크가 여기에 들어감 */}
         <HeadContent />
