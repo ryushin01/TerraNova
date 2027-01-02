@@ -19,19 +19,23 @@ export type Trip = 'leave' | 'hold' | 'arrive'
 /** ready: 지구(또는 3D를 못 쓴다는 안내)가 그려져 보여 줄 만한지 */
 export function useLeave(onStay: () => void, ready: boolean) {
   const [phase, setPhase] = useState<Trip>()
-  const leave = useCallback(async () => {
-    const open = await http
-      .head(COSMOS, { timeout: 4000 })
-      .then((response) => response.ok)
-      .catch(() => false)
-    // 우주 지도가 열리지 않으면 이 자리에 머묾
-    if (!open) return onStay()
-    setPhase('leave')
-    setTimeout(() => {
-      handOver()
-      window.location.assign(COSMOS_PATH)
-    }, COVER)
-  }, [onStay])
+  /** more: 우주 지도에 함께 넘길 값(예: 바로 시작할 미션) */
+  const leave = useCallback(
+    async (more = '') => {
+      const open = await http
+        .head(COSMOS, { timeout: 4000 })
+        .then((response) => response.ok)
+        .catch(() => false)
+      // 우주 지도가 열리지 않으면 이 자리에 머묾
+      if (!open) return onStay()
+      setPhase('leave')
+      setTimeout(() => {
+        handOver()
+        window.location.assign(COSMOS_PATH + more)
+      }, COVER)
+    },
+    [onStay],
+  )
 
   useEffect(() => {
     const url = new URL(window.location.href)

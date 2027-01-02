@@ -206,6 +206,40 @@ test('예보 모델을 고르면 그 모델의 그림으로 바뀌고, 없는 �
   )
 })
 
+for (const [name, viewport] of [
+  ['PC', { width: 1440, height: 900 }],
+  ['휴대폰', { width: 390, height: 844 }],
+] as const)
+  test(`${name}: 우주에서 이어진 구조 미션에서 바다를 골라 귀환선을 내린다`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport)
+    const { outside, errors } = await watch(page)
+    // 휴대폰에서는 미션 창이 시간 막대 자리에 올라오므로 창이 뜨기를 기다림
+    await page.goto('/weather?mission=rescue&run=moon.slow.60.20')
+    const mission = page.getByRole('region', { name: '귀환선 구조' })
+    await expect(mission).toBeVisible(SLOW)
+    await expectAccessible(page, '미션')
+    // 부산 앞바다는 표본에 든 자리
+    const box = page.getByRole('combobox', { name: '도시 찾기' })
+    await box.fill('부산')
+    await box.press('Enter')
+    const go = mission.getByRole('button', { name: '여기에 내리기' })
+    await expect(go).toBeEnabled(SLOW)
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+    await expectAccessible(page, '미션 자리')
+    await go.click()
+    const result = page.getByRole('dialog')
+    await expect(result).toBeVisible(SLOW)
+    await expectAccessible(page, '미션 결과')
+    await page.keyboard.press('Escape')
+    await expect(result).toHaveCount(0)
+    await mission.getByRole('button', { name: '미션 그만두기' }).click()
+    await expect(mission).toHaveCount(0)
+    expect(outside).toEqual([])
+    expect(errors).toEqual([])
+  })
+
 test('키보드만으로 시각을 옮기고 지구본을 돌려 자리를 연다', async ({
   page,
 }) => {

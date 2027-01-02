@@ -211,6 +211,53 @@ export const Models: Story = {
   },
 }
 
+export const RescueMission: Story = {
+  beforeEach: () => {
+    // 우주 지도에서 넘어온 주소로 열고, 끝나면 되돌림
+    const before = window.location.href
+    const url = new URL(before)
+    url.searchParams.set('mission', 'rescue')
+    url.searchParams.set('run', 'moon.slow.60.20')
+    window.history.replaceState(null, '', url)
+    return () => window.history.replaceState(null, '', before)
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement)
+    const mission = within(
+      await canvas.findByRole('region', { name: '귀환선 구조' }, SLOW),
+    )
+    await expect(window.location.search).not.toContain('mission')
+    const go = mission.getByRole('button', { name: '여기에 내리기' })
+    await expect(go).toBeDisabled()
+    await userEvent.click(mission.getByRole('button', { name: '파도 높이' }))
+    await fireEvent.change(
+      mission.getByRole('slider', { name: /내리는 시각/ }),
+      { target: { value: '2' } },
+    )
+    // 표본에 든 지점: 서울은 땅이라 내릴 수 없고, 부산은 앞이 바다
+    set({ place: { lat: 37.57, lon: 126.98 } })
+    await mission.findByText(/땅 위에는 내릴 수 없습니다/, {}, SLOW)
+    set({ place: { lat: 35.1, lon: 129.1 } })
+    await waitFor(() => expect(go).toBeEnabled(), SLOW)
+    await userEvent.click(go)
+    const result = within(await canvas.findByRole('dialog', {}, SLOW))
+    await expect(result.getByText('점수')).toBeVisible()
+    await userEvent.click(
+      result.getByRole('button', { name: '다른 바다에 내려 보기' }),
+    )
+    // 층 창을 여는 동안 비켜났다가 닫으면 그대로 돌아옴
+    await userEvent.click(canvas.getByRole('button', { name: /^층 고르기/ }))
+    await expect(go).not.toBeVisible()
+    await userEvent.click(canvas.getAllByRole('button', { name: '층 닫기' })[0])
+    await userEvent.click(
+      mission.getByRole('button', { name: '미션 그만두기' }),
+    )
+    await expect(
+      canvas.queryByRole('region', { name: '귀환선 구조' }),
+    ).not.toBeInTheDocument()
+  },
+}
+
 export const TimeAndMenus: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await ready(canvasElement)

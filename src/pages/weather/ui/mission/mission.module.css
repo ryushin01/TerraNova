@@ -1,0 +1,291 @@
+/* 미션 창과 결과 창. 틀은 층 창(weather.module.css의 panel)과 같고, 금빛은 우주 지도의 미션 단추와 같은 색 */
+
+/* stylelint-disable selector-class-pattern, no-descending-specificity --
+   CSS 모듈이라 이름은 TypeScript에서 쓰는 꼴로 적고, 창과 결과 창의 선택자는 서로 겹치지 않음 */
+
+.panel {
+  &[data-aside='true'] {
+    display: none;
+  }
+
+  & header {
+    align-items: center;
+    padding-bottom: 0.25rem;
+  }
+
+  & header small {
+    color: var(--dim);
+    font-size: 0.75rem;
+  }
+
+  & header h2 {
+    font: 600 1.25rem/1.35 var(--head);
+    letter-spacing: -0.02em;
+  }
+}
+
+.body {
+  display: grid;
+  flex: 1;
+  gap: 0.875rem;
+  align-content: start;
+  min-height: 0;
+  padding: 0.25rem 1rem 1rem;
+  overflow-y: auto;
+  font-size: 0.875rem;
+  line-height: 1.6;
+
+  & > p {
+    color: var(--soft);
+  }
+}
+
+.body .limits {
+  color: #ffd596;
+  font-size: 0.8125rem;
+}
+
+.when {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+
+  & output {
+    font-family: var(--mono);
+  }
+
+  & input {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 1.75rem;
+    accent-color: #ffc46b;
+    cursor: pointer;
+  }
+}
+
+.spot {
+  min-height: 8rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+
+  & h3 {
+    font: 500 0.9375rem/1.5 var(--mono);
+  }
+
+  & p {
+    color: var(--muted);
+  }
+}
+
+.checks {
+  margin: 0.25rem 0 0;
+
+  & > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.4375rem 0;
+    border-bottom: 1px solid rgb(150 190 255 / 7%);
+  }
+
+  & dt {
+    color: var(--muted);
+  }
+
+  & dd {
+    display: flex;
+    gap: 0.75rem;
+    align-items: baseline;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.8125rem;
+  }
+
+  & em {
+    min-width: 3.25rem;
+    font-family: Geist, Paperlogy, sans-serif;
+    font-style: normal;
+    font-weight: 600;
+    text-align: right;
+    color: #9df2c4;
+  }
+
+  & b {
+    min-width: 2.75rem;
+    font-weight: 500;
+    text-align: right;
+    color: var(--text);
+  }
+
+  & [data-grade='close'] em {
+    color: #ffd27a;
+  }
+
+  & [data-grade='bad'] em {
+    color: #ff9d8a;
+  }
+}
+
+.foot {
+  padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+
+.go {
+  width: 100%;
+  min-height: 2.875rem;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #ffe2a3, #ffc46b);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #1a1204;
+
+  &:hover {
+    filter: brightness(1.06);
+  }
+
+  &:disabled {
+    background: rgb(150 190 255 / 12%);
+    color: var(--muted);
+    cursor: default;
+    filter: none;
+  }
+}
+
+.result {
+  width: min(27rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.5rem;
+  border: 1px solid rgb(150 190 255 / 18%);
+  border-radius: 1.5rem;
+  background: #0b1322;
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-y: auto;
+
+  &::backdrop {
+    background: rgb(2 4 10 / 62%);
+  }
+
+  & h2 {
+    font: 600 1.5rem/1.35 var(--head);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  & > p {
+    margin-top: 0.5rem;
+    color: var(--soft);
+  }
+}
+
+.result .score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 1rem 0 0.5rem;
+
+  & strong {
+    font: 600 3.5rem/1 var(--head);
+    letter-spacing: -0.04em;
+    color: #ffcf7d;
+  }
+
+  &[data-ending='lost'] strong {
+    color: #ff9d8a;
+  }
+
+  & small {
+    margin-left: auto;
+    font-family: var(--mono);
+    color: var(--muted);
+  }
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+
+  & .go {
+    grid-column: 1 / -1;
+  }
+
+  & button:not(.go) {
+    min-height: 2.75rem;
+    border: 1px solid rgb(150 190 255 / 18%);
+    border-radius: 999px;
+
+    &:hover {
+      background: rgb(124 176 236 / 14%);
+    }
+  }
+}
+
+.capsule {
+  position: absolute;
+  bottom: -0.5rem;
+  left: -2.75rem;
+  width: 5.5rem;
+  max-width: none;
+  transform-origin: 50% 0;
+  animation: fall 3.2s cubic-bezier(0.25, 0.7, 0.4, 1) both;
+}
+
+@media (width <= 900px) {
+  .panel .body {
+    gap: 0.625rem;
+  }
+
+  /* 휴대폰: 읽은 값이 굴리지 않고도 보이게 두 칸씩 */
+  .spot .checks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1rem;
+
+    & > div {
+      flex-wrap: wrap;
+      gap: 0 0.5rem;
+    }
+
+    & dd {
+      justify-content: space-between;
+      width: 100%;
+    }
+  }
+}
+
+@keyframes fall {
+  0% {
+    opacity: 0;
+    transform: translateY(-46dvh) scale(0.55) rotate(-5deg);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  35% {
+    transform: translateY(-26dvh) scale(0.75) rotate(4deg);
+  }
+
+  65% {
+    transform: translateY(-9dvh) scale(0.92) rotate(-3deg);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capsule {
+    animation: none;
+  }
+}

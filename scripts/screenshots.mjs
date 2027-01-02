@@ -363,6 +363,12 @@ for (const [name, query, role, ready, size = { width: 1440, height: 900 }] of [
   ['weather-grid', '', 'button', '평면 격자 지도'],
   ['weather-planes', '?live=planes', 'button', '층 고르기'],
   ['weather-models', '?layer=wind&model=gfs', 'button', '층 고르기'],
+  [
+    'weather-mission',
+    '?mission=rescue&run=moon.steady.60.20',
+    'button',
+    '여기에 내리기',
+  ],
   ['weather-alerts', '?live=alerts', 'slider', '예보 시각'],
   [
     'weather-mobile',
@@ -396,11 +402,17 @@ for (const [name, query, role, ready, size = { width: 1440, height: 900 }] of [
       .getByRole('group', { name: '예보 모델' })
       .scrollIntoViewIfNeeded()
   }
+  if (name === 'weather-mission') {
+    await page.waitForTimeout(8000)
+    await page.mouse.click(893, 558)
+    await target.click()
+  }
   if (name === 'weather-alerts') {
     await page.waitForTimeout(8000)
     await page.mouse.click(740, 135)
   }
-  await shot(page, name, 8000)
+  // 미션은 내려오는 동안을 찍음
+  await shot(page, name, name === 'weather-mission' ? 2000 : 8000)
   await context.close()
 }
 

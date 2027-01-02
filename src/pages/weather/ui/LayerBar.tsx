@@ -214,6 +214,8 @@ function Blend() {
         <output>{percent}%</output>
         <input
           type="range"
+          // output도 이름표를 받는 요소라 label만으로는 이 칸에 이름이 붙지 않음
+          aria-label={t('layers.strength')}
           min={20}
           max={100}
           value={percent}
