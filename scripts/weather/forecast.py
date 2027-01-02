@@ -475,7 +475,9 @@ def already():
         meta = json.loads((FINAL / "meta.json").read_text())
     except (OSError, ValueError):
         return False
-    return meta.get("run") == f"{RUN:%Y-%m-%dT%H:%M:%SZ}" and {"sea", "clouds"} <= meta.keys() and "fog" in meta["layers"]
+    # 지점 간격이 0.5도이던 때 만든 것이면 다시 만듦
+    fine = any(group.get("side") == 20 for group in meta["points"])
+    return fine and meta.get("run") == f"{RUN:%Y-%m-%dT%H:%M:%SZ}" and {"sea", "clouds"} <= meta.keys() and "fog" in meta["layers"]
 
 
 if __name__ == "__main__":
