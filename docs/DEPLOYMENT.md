@@ -30,10 +30,11 @@ BASE_PATH=/TerraNova/ pnpm build:all
 
 ## 날씨 지구본의 예보
 
-배포 일이 빌드 전에 `scripts/weather/forecast.py`와 `scripts/weather/live.ts`로 예보를 받아 `public/weather/data/`(약 200MB)에 만듭니다. main 푸시마다, 그리고 매일 한국 시각 오전 6시와 오후 6시에 돕니다.
+배포 일이 빌드 전에 `scripts/weather/forecast.py`와 `scripts/weather/live.ts`로 예보를 받아 `public/weather/data/`(약 350MB)에 만듭니다. 지도에서 고르는 미국·독일 모델의 그림(`scripts/weather/models.py`, 약 120MB)은 오래 걸려 `models` 작업이 나란히 만들고, 빌드가 산출물로 받아 `gfs/`·`icon/`에 넣습니다. main 푸시마다, 그리고 매일 한국 시각 오전 6시와 오후 6시에 돕니다.
 
 - 비밀값이 없습니다(모두 로그인 없는 공개 자료). 파이썬 꾸러미는 `scripts/weather/requirements.txt`에만 있고 사이트에는 들어가지 않습니다.
-- 앞 배포에서 만든 예보를 Actions 캐시(`weather-*`)에 남겨 둡니다. 새 계산이 아직 없으면 다시 받지 않고 그대로 쓰며, 받다가 실패해도(30분 제한) 배포는 지난 예보로 이어집니다. 캐시도 없으면 저장소의 표본이 "지난 표본" 안내와 함께 나옵니다.
+- GitHub Pages는 1GB까지입니다. Storybook이 `public/`을 통째로 베껴 예보가 두 벌이 되므로 올리기 전에 `storybook/weather/data`를 지웁니다(스토리는 표본 예보를 씀). 전체 크기는 그 단계의 기록에 남습니다.
+- 앞 배포에서 만든 예보를 Actions 캐시(`weather-*`)에 남겨 둡니다. 새 계산이 아직 없으면 다시 받지 않고 그대로 쓰며, 받다가 실패해도(30분 제한) 배포는 지난 예보로 이어집니다. 미국·독일 모델은 만들지 못하면 그 모델을 고를 때 안내가 나오고 ECMWF로 돌아옵니다. 캐시도 없으면 저장소의 표본이 "지난 표본" 안내와 함께 나옵니다.
 - GitHub Pages는 사이트 1GB, 한 달 전송 100GB가 권장 한도입니다. 첫 화면에 받는 예보는 약 1MB이고, 층을 바꾸거나 재생할 때 한 장에 수십 KB씩 더 받습니다.
 
 ## 검색·공유

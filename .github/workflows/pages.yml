@@ -113,6 +113,10 @@ jobs:
       - run: pnpm build:all
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+      # Storybook은 public/을 통째로 베끼므로 예보가 두 벌이 됨. Pages의 1GB 한도를 지키려 빼고, 스토리는 표본 예보를 씀
+      - run: |
+          rm -rf dist/client/storybook/weather/data
+          du -sh dist/client
       # 배포 뒤 운영 주소가 이번 배포의 것인지 알아보는 표식(커밋·실행 번호). 예약 배포는 커밋이 같아 실행 번호가 필요함
       - run: echo "$GITHUB_SHA $GITHUB_RUN_ID" > dist/client/deploy.txt
       - uses: actions/upload-pages-artifact@v5

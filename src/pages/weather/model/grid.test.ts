@@ -1,4 +1,12 @@
-import { GRID_HEIGHT, GRID_WIDTH, gather, strength, toLat, toY } from './grid'
+import {
+  GRID_HEIGHT,
+  GRID_WIDTH,
+  average,
+  gather,
+  strength,
+  toLat,
+  toY,
+} from './grid'
 
 const frame = (value: number, hours: number) => ({
   values: new Float32Array(GRID_WIDTH * GRID_HEIGHT).fill(value),
@@ -21,6 +29,12 @@ describe('격자 지도', () => {
     expect(gather('change', [frame(4, 0), frame(1, 3), frame(-3, 3)])[5]).toBe(
       -7,
     )
+  })
+
+  it('여러 모델은 칸마다 평균을 낸다', () => {
+    const grids = [3, 6, 0].map((value) => new Float32Array([value, value * 2]))
+    expect([...average(grids)]).toEqual([3, 6])
+    expect([...average(grids.slice(0, 1))]).toEqual([3, 6])
   })
 
   it('메르카토르로 갔다 오면 위도가 그대로다', () => {

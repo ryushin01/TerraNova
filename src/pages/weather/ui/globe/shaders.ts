@@ -204,8 +204,12 @@ export const FLOW_VERTEX = /* glsl */ `
 attribute float aAlpha;
 varying float vAlpha;
 void main() {
-  vAlpha = aAlpha;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // 땅에서 조금 떠 있어, 지구 테두리 밖으로 나온 줄이 흰 테로 보이지 않게 지움.
+  // 눈에서 그 점을 지나는 곧은 길이 지구 가운데에서 1(반지름)보다 멀면 테두리 밖
+  vec3 place = (modelMatrix * vec4(position, 1.0)).xyz;
+  float off = length(cross(place, normalize(place - cameraPosition)));
+  vAlpha = aAlpha * (1.0 - smoothstep(0.985, 1.0, off));
+  gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0);
 }`
 export const FLOW_FRAGMENT = /* glsl */ `
 precision highp float;
