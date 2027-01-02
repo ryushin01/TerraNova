@@ -91,7 +91,7 @@ const KP_OF: Record<string, Kp | undefined> = { k7: 7, k8: 8, k9: 9 }
 /** 주소에 담겨 온 미션. 모르는 값이면 없는 것으로 봄 */
 export function runFrom(search: string): Run | undefined {
   const query = new URLSearchParams(search)
-  const found = /^[a-z]{1,12}\.([a-z\d]{1,8})\.(\d{1,3})\.(\d{1,2})$/.exec(
+  const found = /^[a-z]{1,12}\.([a-z\d]{1,12})\.(\d{1,3})\.(\d{1,2})$/.exec(
     query.get('run') ?? '',
   )
   if (!found) return undefined
