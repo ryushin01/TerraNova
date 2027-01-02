@@ -546,3 +546,182 @@ export const EnglishImperial: Story = {
     await expect(canvas.queryByRole('alert')).not.toBeInTheDocument()
   },
 }
+
+/** 비행기 한 대, 온 세계를 덮은 특보, 카메라 한 대, 빈 레이더를 돌려주는 가짜 서버 */
+const SKY = {
+  planes: {
+    at: 0,
+    types: ['B77W'],
+    // 처음 화면의 한가운데(북위 28도, 동경 127도)에 멈춰 있음
+    rows: [
+      ['71be1c', 'KAL085', 28, 127, 10_000, 0, 90, 0, 0, 5, 1, 0, 'HL7611'],
+    ],
+  },
+  alerts: {
+    at: 0,
+    shapes: [[[60, -40, 179, -40, 179, 70, 60, 70, 60, -40]]],
+    rows: [
+      [0, 2, 'Gale Warning', 'Stay inside.', 'Everywhere', 0, 1, 'kr-kma'],
+    ],
+  },
+  cam: {
+    webcamId: 7,
+    title: '시험 카메라',
+    status: 'active',
+    location: { latitude: 28, longitude: 127 },
+    images: { current: { preview: 'https://cams.example/now.jpg' } },
+    urls: { detail: 'https://cams.example/7' },
+    lastUpdatedOn: '2027-01-02T08:37:40.000Z',
+  },
+  route: {
+    response: {
+      flightroute: {
+        airline: { name: 'Korean Air' },
+        origin: {
+          iata_code: 'PUS',
+          municipality: 'Busan',
+          latitude: 35.2,
+          longitude: 128.9,
+        },
+        destination: {
+          iata_code: 'ICN',
+          municipality: 'Seoul',
+          latitude: 37.5,
+          longitude: 126.5,
+        },
+      },
+    },
+  },
+}
+const answer = (url: URL): unknown => {
+  const [, kind] = url.pathname.split('/')
+  const now = Date.now() / 1000
+  if (url.host.startsWith('terranova-relay')) {
+    if (kind === 'planes') return { ...SKY.planes, at: now }
+    if (kind === 'alerts')
+      return {
+        ...SKY.alerts,
+        rows: SKY.alerts.rows.map((row) =>
+          row.map((value, i) => (i === 5 ? now : i === 6 ? now + 3600 : value)),
+        ),
+      }
+    if (kind === 'cams') return { webcams: [SKY.cam] }
+    return kind === 'cam' ? SKY.cam : SKY.route
+  }
+  if (url.host === 'api.rainviewer.com')
+    return {
+      host: 'https://tiles.example',
+      radar: {
+        past: [
+          { time: now - 600, path: '/a' },
+          { time: now, path: '/b' },
+        ],
+      },
+    }
+  return undefined
+}
+
+export const RightNow: Story = {
+  beforeEach: () => {
+    const real = window.fetch
+    window.fetch = (input, init) => {
+      const url = new URL(
+        input instanceof Request ? input.url : input,
+        window.location.href,
+      )
+      if (url.origin === window.location.origin) return real(input, init)
+      const body = answer(url)
+      // 그림(번개·레이더 타일)은 투명한 한 점
+      return body === undefined
+        ? real(
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+          )
+        : Promise.resolve(Response.json(body))
+    }
+    return () => {
+      window.fetch = real
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await ready(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: '층 고르기' }))
+    const panel = within(canvas.getByRole('region', { name: '층 고르기' }))
+    await userEvent.click(panel.getByRole('tab', { name: '지금' }))
+    const turn = (name: RegExp) =>
+      userEvent.click(panel.getByRole('switch', { name }))
+    const globe = canvas.getByRole('group', { name: /지구본/ })
+    /** 지구 한가운데를 누름 */
+    const tap = async (x = 0.5, y = 0.5) => {
+      const box = globe.getBoundingClientRect()
+      const at = {
+        clientX: box.left + box.width * x,
+        clientY: box.top + box.height * y,
+        pointerId: 1,
+        bubbles: true,
+      }
+      globe.setPointerCapture = () => {}
+      globe.dispatchEvent(new PointerEvent('pointerdown', at))
+      globe.dispatchEvent(new PointerEvent('pointerup', at))
+      await new Promise((done) => setTimeout(done, 300))
+    }
+
+    await turn(/^비행기/)
+    await panel.findByText(/^하늘에 1대 ·/, {}, SLOW)
+    await userEvent.type(
+      panel.getByRole('searchbox', { name: '편명·기종·등록 부호' }),
+      'AAR',
+    )
+    await panel.findByText(/^하늘에 0대 ·/)
+    await userEvent.clear(panel.getByRole('searchbox'))
+    const wide = panel.getByRole('button', { name: '대형 여객기' })
+    await userEvent.click(wide)
+    await expect(wide).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(wide)
+    await waitFor(async () => {
+      await tap()
+      await expect(
+        canvas.getByRole('heading', { name: 'KAL085' }),
+      ).toBeVisible()
+    }, SLOW)
+    await expect(
+      await canvas.findByText('Busan', { exact: false }),
+    ).toBeVisible()
+    await turn(/^비행기/)
+
+    await turn(/^기상 특보/)
+    await waitFor(async () => {
+      await tap()
+      await expect(
+        canvas.getByRole('heading', { name: '강풍 특보 · 주황' }),
+      ).toBeVisible()
+    }, SLOW)
+    await userEvent.click(canvas.getByText('원문 읽기'))
+    await expect(canvas.getByText('Stay inside.')).toBeVisible()
+    await userEvent.click(
+      canvas.getByRole('button', { name: '이 자리의 예보 보기' }),
+    )
+    await canvas.findByRole('complementary', {}, SLOW)
+    await userEvent.keyboard('{Escape}')
+    await turn(/^기상 특보/)
+
+    await turn(/^웹캠/)
+    await waitFor(async () => {
+      await tap()
+      await expect(
+        canvas.getByRole('img', { name: '시험 카메라 웹캠의 지금 모습' }),
+      ).toBeInTheDocument()
+    }, SLOW)
+    await userEvent.click(canvas.getByRole('button', { name: '닫기' }))
+    await turn(/^웹캠/)
+
+    await turn(/^번개/)
+    await turn(/^비 레이더/)
+    await userEvent.click(
+      panel.getByRole('button', { name: '지난 한 시간 되풀이' }),
+    )
+    await expect(
+      panel.getByRole('button', { name: '가장 새 모습에 멈춤' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await canvas.findByText(/^비 레이더 \d/, {}, SLOW)
+  },
+}

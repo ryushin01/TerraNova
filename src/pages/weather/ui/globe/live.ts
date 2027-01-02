@@ -1,4 +1,5 @@
-// '지금' 자료를 지구에 그림: 지진·산불은 점, 위성은 실제 높이에서 움직이는 점, 오로라는 극지방의 막.
+// '지금' 자료를 지구에 그림: 지진·산불·번개·웹캠은 점, 위성은 실제 높이에서 움직이는 점, 오로라는 극지방의 막.
+// 비행기·특보·비 레이더는 따로 둔 파일(planes·alerts·radar)이 그립니다.
 
 import {
   AdditiveBlending,
@@ -21,7 +22,11 @@ import { latLonToVector3 } from '@/shared/lib'
 import type { LatLon } from '@/shared/lib'
 import { satellitePlace } from '../../model/sky'
 import type { OrbitRow } from '../../model/sky'
+import type { Cam, Spark } from '../../model/now'
+import { AlertAreas } from './alerts'
 import { CloudShell } from './clouds'
+import { PlaneSwarm } from './planes'
+import { RadarShell } from './radar'
 import { GLOBE_VERTEX } from './shaders'
 
 const EARTH_KM = 6371
@@ -30,8 +35,12 @@ const DOT_VERTEX = /* glsl */ `
 attribute float aSize;
 attribute vec3 aColor;
 varying vec3 vColor;
+uniform float uBlink;
+uniform float uTime;
 void main() {
-  vColor = aColor;
+  // 번개는 저마다 다른 때에 짧게 번쩍임
+  float beat = fract(uTime * 0.45 + fract(sin(dot(position, vec3(127.1, 311.7, 74.7))) * 43758.5453));
+  vColor = aColor * mix(1.0, 0.35 + 1.5 * exp(-beat * 7.0), uBlink);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   gl_PointSize = aSize;
 }`
@@ -101,7 +110,11 @@ function makeDots(ring: boolean) {
     new ShaderMaterial({
       vertexShader: DOT_VERTEX,
       fragmentShader: DOT_FRAGMENT,
-      uniforms: { uRing: { value: ring ? 1 : 0 } },
+      uniforms: {
+        uRing: { value: ring ? 1 : 0 },
+        uBlink: { value: 0 },
+        uTime: { value: 0 },
+      },
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
@@ -141,6 +154,11 @@ export class LiveLayers {
   private readonly aurora: Mesh<SphereGeometry, ShaderMaterial>
   private readonly marks = makeDots(false)
   private readonly swarm = makeDots(false)
+  private readonly sparks = makeDots(false)
+  private readonly cams = makeDots(true)
+  readonly planes = new PlaneSwarm()
+  readonly alerts = new AlertAreas()
+  readonly radar = new RadarShell()
   private readonly ways = new LineSegments(
     new BufferGeometry(),
     new LineBasicMaterial({
@@ -178,13 +196,19 @@ export class LiveLayers {
     )
     this.aurora.visible = false
     this.ways.frustumCulled = false
+    this.sparks.material.uniforms.uBlink.value = 1
     this.group.add(
+      this.alerts.group,
+      this.radar.mesh,
       this.clouds.mesh,
       this.ways,
       this.quakes,
       this.fires,
       this.marks,
       this.swarm,
+      this.sparks,
+      this.cams,
+      this.planes.points,
       this.satellites,
       this.aurora,
     )
@@ -198,6 +222,32 @@ export class LiveLayers {
   setFires(list: readonly Dot[] | undefined, pixel: number) {
     this.fires.visible = Boolean(list?.length)
     if (list) fill(this.fires, list, 1.003, pixel)
+  }
+
+  setSparks(list: readonly Spark[] | undefined, pixel: number) {
+    this.sparks.visible = Boolean(list?.length)
+    if (!list) return
+    fill(
+      this.sparks,
+      list.map((spark) => ({
+        ...spark,
+        size: 8 + spark.strength * 8,
+        colour: [1, 0.95 - spark.strength * 0.3, 0.45],
+      })),
+      1.008,
+      pixel,
+    )
+  }
+
+  setCams(list: readonly Cam[] | undefined, pixel: number) {
+    this.cams.visible = Boolean(list?.length)
+    if (!list) return
+    fill(
+      this.cams,
+      list.map((cam) => ({ ...cam, size: 11, colour: [1, 0.62, 0.36] })),
+      1.005,
+      pixel,
+    )
   }
 
   setSatellites(rows: readonly OrbitRow[] | undefined, pixel: number) {
@@ -281,7 +331,24 @@ export class LiveLayers {
     this.aurora.material.uniforms.uChance.value = texture
   }
 
-  update(time: number, now: number, sun: readonly [number, number, number]) {
+  update(
+    time: number,
+    now: number,
+    sun: readonly [number, number, number],
+    view: {
+      lat: number
+      lon: number
+      reach: number
+      distance: number
+      width: number
+      height: number
+    },
+  ) {
+    // 비행기·번개·레이더는 예보 시각과 상관없이 늘 지금
+    this.planes.update(Date.now(), view.width, view.height, view.distance)
+    this.radar.update(now, view, this.still)
+    if (this.sparks.visible && !this.still)
+      this.sparks.material.uniforms.uTime.value = now / 1000
     if (this.aurora.visible) {
       this.aurora.material.uniforms.uSun.value.set(...sun)
       this.aurora.material.uniforms.uTime.value = now / 1000
@@ -315,10 +382,15 @@ export class LiveLayers {
       this.marks,
       this.swarm,
       this.ways,
+      this.sparks,
+      this.cams,
     ]) {
       item.geometry.dispose()
       item.material.dispose()
     }
     this.clouds.dispose()
+    this.planes.dispose()
+    this.alerts.dispose()
+    this.radar.dispose()
   }
 }

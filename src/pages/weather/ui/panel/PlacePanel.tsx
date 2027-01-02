@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Source } from '../../api/load'
+import { spotModelsQuery } from '../../api/now'
 import { modelsQuery, pointQuery, stationsQuery } from '../../api/queries'
 import {
   conditionAt,
@@ -55,10 +56,16 @@ export function PlacePanel({
     isPending,
   } = useQuery(pointQuery(source, place))
   const { data: stations } = useQuery(stationsQuery(source))
-  const { data: models } = useQuery(modelsQuery(source))
+  const stored = useQuery(modelsQuery(source))
   const clock = useClock(place.zone)
   const near = stations && nearestStation(stations, place)
-  const comparison = models ? comparisonAt(models, place) : undefined
+  const nearby = stored.data ? comparisonAt(stored.data, place) : undefined
+  // 받아 둔 도시에서 멀면 그 자리를 바로 물어봄
+  const spot = useQuery({
+    ...spotModelsQuery(place),
+    enabled: !stored.isLoading && (nearby?.away ?? 999) > 25,
+  })
+  const comparison = (spot.data && comparisonAt(spot.data, place)) ?? nearby
   // 바다 자료가 있는 자리에서만 바다 탭을 보임
   const sea = Boolean(point?.series.wave?.value.some(Number.isFinite))
   const shownTabs = TABS.filter((id) => id !== 'sea' || sea)

@@ -1,4 +1,4 @@
-// 날씨 지구본의 중계 서버(Cloudflare Workers 무료). 비밀값 WINDY_KEY·KMA_KEY는 wrangler secret으로만 둡니다.
+// 날씨 지구본의 중계 서버(Cloudflare Workers 무료). 비밀값 WINDY_KEY는 wrangler secret으로만 둡니다.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "terranova-relay",

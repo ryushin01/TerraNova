@@ -542,9 +542,9 @@ export const SCENES: readonly Scene[] = [
   {
     id: 'storm',
     name: text('폭풍 살피기', 'Storm watch'),
-    note: text('비와 태풍', 'Rain and cyclones'),
+    note: text('특보와 비, 번개, 태풍', 'Warnings, rain, lightning, cyclones'),
     layer: 'rain',
-    live: ['cyclones'],
+    live: ['alerts', 'lightning', 'cyclones'],
     sample: '#6a3fa0, #3a63d0 50%, #e9dc78',
   },
   {
@@ -561,17 +561,21 @@ export const SCENES: readonly Scene[] = [
   {
     id: 'gale',
     name: text('강풍 살피기', 'Gale watch'),
-    note: text('돌풍과 바람의 흐름', 'Gusts and wind flow'),
+    note: text('돌풍과 바람의 흐름, 특보', 'Gusts, wind flow and warnings'),
     layer: 'gust',
+    live: ['alerts'],
     flow: true,
     sample: '#3a4480, #5b8fd8 45%, #f2b04a 72%, #e2553f',
   },
   {
     id: 'thunder',
     name: text('뇌우 살피기', 'Thunder watch'),
-    note: text('비와 뇌우가 자랄 힘', 'Rain, and the energy for thunder'),
-    layer: 'cape',
-    overlay: 'rain',
+    note: text(
+      '비와 지금 치는 번개, 특보',
+      'Rain, live lightning and warnings',
+    ),
+    layer: 'rain',
+    live: ['lightning', 'alerts'],
     sample: '#1a1240, #5b3fb0 50%, #e9d878',
   },
   {
@@ -594,8 +598,9 @@ export const SCENES: readonly Scene[] = [
   {
     id: 'blizzard',
     name: text('눈보라', 'Blizzard'),
-    note: text('눈과 바람의 흐름', 'Snowfall and wind flow'),
+    note: text('눈과 바람의 흐름, 특보', 'Snowfall, wind flow and warnings'),
     layer: 'snow',
+    live: ['alerts'],
     flow: true,
     sample: '#5a6a98, #c9d6ee 55%, #ffffff',
   },
@@ -672,11 +677,16 @@ export const SCENES: readonly Scene[] = [
 
 /** 켜고 끄는 '지금' 자료 */
 export const LIVE = [
+  'alerts',
+  'planes',
   'cyclones',
+  'lightning',
+  'radar',
   'clouds',
   'aurora',
   'fires',
   'quakes',
   'satellites',
+  'cams',
 ] as const
 export type Live = (typeof LIVE)[number]

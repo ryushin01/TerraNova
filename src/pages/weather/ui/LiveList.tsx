@@ -1,8 +1,9 @@
-// '지금' 탭: 태풍·위성 구름·오로라·산불·지진·위성을 켜고 끄고, 내 파일의 점과 선을 올립니다.
+// '지금' 탭: 특보·비행기·태풍·번개·비 레이더·위성 구름·오로라·산불·지진·위성·웹캠을 켜고 끄고, 내 파일의 점과 선을 올립니다.
 
-import { useId, useState } from 'react'
+import { Fragment, Suspense, lazy, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Source } from '../api/load'
+import { planesQuery } from '../api/now'
 import { quakesQuery } from '../api/queries'
 import { LIVE } from '../model/layers'
 import type { Live } from '../model/layers'
@@ -14,10 +15,61 @@ import { useT } from './i18n'
 import { Icon } from './icons'
 import css from './weather.module.css'
 
+// 비행기를 켰을 때만 받음
+const PlaneFilter = lazy(() =>
+  import('./PlaneFilter').then((module) => ({ default: module.PlaneFilter })),
+)
+
 export const LIVE_NAMES: Record<
   Live,
-  { name: Text; note: Text; colour: string }
+  { name: Text; note: Text; colour: string; where?: Text }
 > = {
+  alerts: {
+    colour: '#ff9a3c',
+    name: { ko: '기상 특보', en: 'Weather warnings' },
+    where: { ko: '50개 나라쯤', en: 'About 50 countries' },
+    note: {
+      ko: '지금이나 하루 안에 걸리는 공식 특보를 노랑·주황·빨강으로. 세계기상기구가 모은 나라마다의 기상청과 일본 기상청. 구역 안을 누르면 읽을 수 있습니다. 색이 없다고 안전한 것은 아니며, 빠진 나라도 있습니다.',
+      en: 'Official warnings in force now or within a day, in yellow, orange and red, from national weather services gathered by the WMO, and Japan’s JMA. Tap inside an area to read the warning. No colour doesn’t mean no danger: some countries aren’t covered.',
+    },
+  },
+  planes: {
+    colour: '#a9b8ff',
+    name: { ko: '비행기', en: 'Live planes' },
+    note: {
+      ko: '지금 하늘에 있는 수천 대. 누르면 어디에서 어디로 가는지, 바깥 온도와 내릴 곳의 날씨를 알려 줍니다. 15분쯤마다 새로 받고 그 사이는 날던 대로 움직입니다. OpenSky Network.',
+      en: 'Thousands of planes in the air now. Tap one for its route, the temperature outside and the weather where it’s landing. Refreshed about every 15 minutes, and moved along its course in between. From the OpenSky Network.',
+    },
+  },
+  lightning: {
+    colour: '#ffe666',
+    name: { ko: '번개', en: 'Lightning' },
+    where: {
+      ko: '아메리카·태평양·동아시아·유럽·아프리카',
+      en: 'Americas, Pacific, East Asia, Europe, Africa',
+    },
+    note: {
+      ko: '지난 15분쯤 번개가 친 곳. 밝고 클수록 잦습니다. NOAA의 땅 위 관측망과 EUMETSAT의 위성.',
+      en: 'Where lightning struck in about the last 15 minutes; bigger and brighter means more often. From NOAA’s ground networks and EUMETSAT’s satellite.',
+    },
+  },
+  radar: {
+    colour: '#4fd0a0',
+    name: { ko: '비 레이더', en: 'Rain radar' },
+    where: { ko: '레이더가 있는 나라', en: 'Countries with radar' },
+    note: {
+      ko: '지금 비가 내리는 곳, 몇 분 전 모습. 켜면 지난 한 시간을 한 번 보여 줍니다. 연한 하늘색은 눈입니다. 바다 한가운데와 레이더가 없는 나라는 비어 있습니다. RainViewer.',
+      en: 'Where rain is falling now, minutes old. Switching it on plays the last hour once; pale blue is snow. Open ocean and countries without radar stay empty. From RainViewer.',
+    },
+  },
+  cams: {
+    colour: '#ff9e5c',
+    name: { ko: '웹캠', en: 'Webcams' },
+    note: {
+      ko: '산과 바다, 도시와 길의 지금 모습. 다가가면 그 둘레의 카메라가 더 나옵니다. 누르면 봅니다. Windy.com.',
+      en: 'The view right now from mountains, coasts, cities and roads. Zoom in for more cameras nearby. Tap one to look. From Windy.com.',
+    },
+  },
   cyclones: {
     colour: '#f2603c',
     name: { ko: '태풍·허리케인', en: 'Cyclones' },
@@ -71,34 +123,56 @@ export const LIVE_NAMES: Record<
 export function LiveList({ source }: { source?: Source }) {
   const { t, pick } = useT()
   const live = useWeather((s) => s.live)
+  const loop = useWeather((s) => s.radarLoop)
   const [now] = useState(() => Date.now() / 1000)
   const quakes = useQuery({
     ...quakesQuery(source ?? NONE),
     enabled: Boolean(source),
   })
+  const sky = useQuery({ ...planesQuery, enabled: live.includes('planes') })
+  const count = live.includes('planes') ? sky.data?.list.length : undefined
   const strong = quakes.data?.filter(
     ([, , size, , seconds]) => size >= 5 && now - seconds < 86_400,
   ).length
   return (
     <>
       {LIVE.map((id) => (
-        <Toggle
-          key={id}
-          colour={LIVE_NAMES[id].colour}
-          label={pick(LIVE_NAMES[id].name)}
-          tag={
-            id === 'quakes' && strong !== undefined
-              ? t('live.strong', { n: strong })
-              : undefined
-          }
-          note={pick(LIVE_NAMES[id].note)}
-          checked={live.includes(id)}
-          onChange={(on) =>
-            set({
-              live: on ? [...live, id] : live.filter((item) => item !== id),
-            })
-          }
-        />
+        <Fragment key={id}>
+          <Toggle
+            colour={LIVE_NAMES[id].colour}
+            label={pick(LIVE_NAMES[id].name)}
+            tag={
+              id === 'quakes' && strong !== undefined
+                ? t('live.strong', { n: strong })
+                : id === 'planes' && count
+                  ? t('plane.air', { n: count.toLocaleString('en-US') })
+                  : LIVE_NAMES[id].where && pick(LIVE_NAMES[id].where)
+            }
+            note={pick(LIVE_NAMES[id].note)}
+            checked={live.includes(id)}
+            onChange={(on) =>
+              set({
+                live: on ? [...live, id] : live.filter((item) => item !== id),
+                ...(id === 'radar' && { radarLoop: false }),
+              })
+            }
+          />
+          {id === 'planes' && live.includes('planes') && (
+            <Suspense>
+              <PlaneFilter />
+            </Suspense>
+          )}
+          {id === 'radar' && live.includes('radar') && (
+            <button
+              type="button"
+              className={css.more}
+              aria-pressed={loop}
+              onClick={() => set({ radarLoop: !loop })}
+            >
+              {t(loop ? 'radar.stop' : 'radar.loop')}
+            </button>
+          )}
+        </Fragment>
       ))}
       <OwnLayers />
       <p className={css.stamp}>{t('live.stamp')}</p>

@@ -23,6 +23,11 @@ BASE_PATH=/TerraNova/ pnpm build:all
 - 없는 주소에는 GitHub Pages가 `404.html`을 내줍니다. 이 파일은 빌드가 TanStack Start의 SPA 셸(본문 없이 문서 틀만 있는 HTML, `vite.config.ts`의 `spa`)로 만들고, 브라우저에서 라우터가 404 안내를 그립니다. 첫 화면(`index.html`)은 지금처럼 내용까지 사전 렌더링합니다.
 - 공유 링크(`?s=`)는 현재 주소를 바탕으로 만들므로 하위 경로에서도 그대로 동작합니다.
 
+## 날씨 지구본의 실시간 자료
+
+- `.github/workflows/live.yml`이 15분마다 비행기를, 한 시간마다 특보를 모아 릴리스 `live-data`(시험판으로 표시, 버전이 아님)의 파일을 갈아 끼웁니다. 사이트는 다시 배포하지 않습니다.
+- 중계 서버는 `https://terranova-relay.ryushin01.workers.dev`(`relay/`)입니다. 코드를 바꾸면 이 Mac에서 `cd relay && npx wrangler@4 deploy`로 올립니다. 비밀값은 `WINDY_KEY` 하나입니다.
+
 ## 날씨 지구본의 예보
 
 배포 일이 빌드 전에 `scripts/weather/forecast.py`와 `scripts/weather/live.ts`로 예보를 받아 `public/weather/data/`(약 200MB)에 만듭니다. main 푸시마다, 그리고 매일 한국 시각 오전 6시와 오후 6시에 돕니다.

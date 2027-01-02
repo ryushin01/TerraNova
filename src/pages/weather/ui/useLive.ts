@@ -14,6 +14,7 @@ import {
   volcanoesQuery,
 } from '../api/queries'
 import type { Live } from '../model/layers'
+import type { Alert, Cam, Plane } from '../model/now'
 import { satelliteName, satellitePlace } from '../model/sky'
 import type { OrbitRow } from '../model/sky'
 import { useWeather } from '../model/store'
@@ -42,11 +43,16 @@ export interface LiveItem extends LatLon {
   note: string
   /** 지구 중심에서의 거리(지구 반지름 = 1). 없으면 땅 위 */
   radius?: number
+  plane?: Plane
+  cam?: Cam
+  alerts?: readonly Alert[]
 }
 
 export function useLive(
   source: Source | undefined,
   globe: () => WeatherGlobe | undefined,
+  /** 고른 비행기의 길 */
+  path: readonly Way[],
 ) {
   const { t, pick } = useT()
   const live = useWeather((s) => s.live)
@@ -127,9 +133,12 @@ export function useLive(
   useEffect(() => {
     const layers = globe()?.live
     if (!layers) return
-    const ways: Way[] = own.flatMap((layer) =>
-      layer.ways.map((points) => ({ points, colour: [1, 0.88, 0.54] })),
-    )
+    const ways: Way[] = [
+      ...path,
+      ...own.flatMap((layer) =>
+        layer.ways.map((points): Way => ({ points, colour: [1, 0.88, 0.54] })),
+      ),
+    ]
     for (const [lat, lon, , , , , track] of (showStorms && storms.data) || []) {
       const points = track.map(([y, x]) => ({ lat: y, lon: x }))
       // 지금 자리와 가장 가까운 점에서 지나온 길과 예보를 가름
@@ -156,7 +165,7 @@ export function useLive(
       })),
     ]
     layers.setOwn(dots, ways, Math.min(2, window.devicePixelRatio || 1))
-  }, [globe, own, showStorms, storms.data, showQuakes, volcanoes.data])
+  }, [globe, path, own, showStorms, storms.data, showQuakes, volcanoes.data])
 
   const items = useMemo((): LiveItem[] => {
     const join = (...parts: (string | number | false | null)[]) =>

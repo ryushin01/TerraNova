@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Source } from '../../api/load'
+import { spotRecentQuery } from '../../api/now'
 import { normalsQuery, recentQuery } from '../../api/queries'
 import type { Day } from '../../model/forecast'
 import { normalOn, rank, recentAt } from '../../model/normals'
@@ -34,12 +35,22 @@ export function NormalCard({
   const clock = useClock(place.zone)
   const [year, setYear] = useState(false)
   const { data: months } = useQuery(normalsQuery(place))
-  const { data: recent } = useQuery(recentQuery(source))
+  const stored = useQuery(recentQuery(source))
+  const nearby = stored.data ? recentAt(stored.data, place) : []
+  // 받아 둔 도시에서 멀면 그 자리를 바로 물어봄(평년값이 있는 땅만)
+  const spot = useQuery({
+    ...spotRecentQuery(place),
+    enabled: Boolean(months) && !stored.isLoading && !nearby.length,
+  })
   // 바다 위에는 평년값이 없음
   if (!months || !days.length) return null
   const today = days[0]
   const normal = normalOn(months, today.noon)
-  const past = recent ? recentAt(recent, place) : []
+  const past = nearby.length
+    ? nearby
+    : spot.data
+      ? recentAt(spot.data, place)
+      : []
   const { from } = measure('temp', units)
   const gap = Math.round(from(today.high)) - Math.round(from(normal.high))
   const place10 = rank(today.high, normal)
